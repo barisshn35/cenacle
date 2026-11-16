@@ -307,6 +307,39 @@ type DirectorySyncState struct {
 	SyncedAt pgtype.Timestamptz `json:"synced_at"`
 }
 
+type Doc struct {
+	ID        pgtype.UUID `json:"id"`
+	ChannelID pgtype.UUID `json:"channel_id"`
+	Kind      string      `json:"kind"`
+	CreatedBy pgtype.UUID `json:"created_by"`
+	CreatedAt time.Time   `json:"created_at"`
+	State     []byte      `json:"state"`
+	StateSeq  int64       `json:"state_seq"`
+	Text      string      `json:"text"`
+	LastSeq   int64       `json:"last_seq"`
+	LogCount  int32       `json:"log_count"`
+	LogBytes  int64       `json:"log_bytes"`
+	UpdatedAt time.Time   `json:"updated_at"`
+}
+
+type DocUpdate struct {
+	DocID     pgtype.UUID `json:"doc_id"`
+	Seq       int64       `json:"seq"`
+	Data      []byte      `json:"data"`
+	UserID    pgtype.UUID `json:"user_id"`
+	CreatedAt time.Time   `json:"created_at"`
+}
+
+type DocVersion struct {
+	ID        pgtype.UUID `json:"id"`
+	DocID     pgtype.UUID `json:"doc_id"`
+	Seq       int64       `json:"seq"`
+	State     []byte      `json:"state"`
+	Text      string      `json:"text"`
+	CreatedBy pgtype.UUID `json:"created_by"`
+	CreatedAt time.Time   `json:"created_at"`
+}
+
 type E2eBackup struct {
 	ID        pgtype.UUID `json:"id"`
 	UserID    pgtype.UUID `json:"user_id"`

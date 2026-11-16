@@ -266,6 +266,12 @@ type MeetingsArgs struct{}
 // Kind implements river.JobArgs.
 func (MeetingsArgs) Kind() string { return "meetings" }
 
+// PruneDocVersionsArgs deletes old versions of shared documents.
+type PruneDocVersionsArgs struct{}
+
+// Kind implements river.JobArgs.
+func (PruneDocVersionsArgs) Kind() string { return "prune_doc_versions" }
+
 // EmailNotificationsArgs e-mails people about what they missed.
 type EmailNotificationsArgs struct{}
 
@@ -397,6 +403,8 @@ type Deps struct {
 	Directory Directory
 	// Profiles is optional.
 	Profiles Profiles
+	// DocVersions prunes old versions of shared documents (ADR 0058).
+	DocVersions Runner
 	// Push and Email are optional (web push, e-mail notifications).
 	Push  Runner
 	Email Runner
@@ -465,6 +473,10 @@ func NewClient(pool *pgxpool.Pool, d Deps) (*river.Client[pgx.Tx], error) {
 			periodic(ScheduledInterval, SendScheduledArgs{}),
 			periodic(24*time.Hour, PruneDeliveriesArgs{}),
 			periodic(time.Hour, PruneFilesArgs{}))
+	}
+	if d.DocVersions != nil {
+		river.AddWorker(workers, &runnerWorker[PruneDocVersionsArgs]{r: d.DocVersions, what: "old document versions pruned", log: d.Log})
+		jobs = append(jobs, periodic(24*time.Hour, PruneDocVersionsArgs{}))
 	}
 	if d.Push != nil {
 		river.AddWorker(workers, &runnerWorker[PushNotificationsArgs]{r: d.Push, what: "web push sent", log: d.Log, timeout: NotifyTimeout})

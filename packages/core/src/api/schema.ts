@@ -605,6 +605,131 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/docs/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * A shared document as a snapshot and the updates after it (ADR 0058)
+     * @description Yjs: apply `state`, then `updates` in order. When `more` is set, fetch
+     *     the rest with GET /api/docs/{id}/updates?after=<last seq received>.
+     */
+    get: operations['getDoc'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/docs/{id}/updates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** The updates of a shared document after a number */
+    get: operations['listDocUpdates'];
+    put?: never;
+    /**
+     * Add an update (a batch of one person's changes) to a shared document
+     * @description The members of the channel get it as `doc.updated`. 409 `snapshot_needed`:
+     *     the log is full, post a snapshot first; 409 `doc_updates_folded` on GET:
+     *     the asked updates are in the snapshot now, load the document again.
+     */
+    post: operations['postDocUpdate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/docs/{id}/snapshot': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Fold the updates up to a number into a snapshot (kept as a version) */
+    post: operations['postDocSnapshot'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/docs/{id}/presence': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Tell the others where one is in a shared document (cursor, selection; not stored) */
+    post: operations['postDocPresence'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/docs/{id}/versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /** The kept versions of a shared document, newest first */
+    get: operations['listDocVersions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/docs/{id}/versions/{version_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        version_id: string;
+      };
+      cookie?: never;
+    };
+    /** One kept version of a shared document */
+    get: operations['getDocVersion'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/calls/{id}/reactions': {
     parameters: {
       query?: never;
@@ -6446,6 +6571,51 @@ export interface components {
       /** @description The server's own settings (CENACLE_SMTP_*) name the mail server; it cannot be changed here. */
       readonly managed?: boolean;
     };
+    Doc: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      channel_id: string;
+      /** @enum {string} */
+      kind: 'canvas' | 'page' | 'whiteboard';
+      /**
+       * Format: byte
+       * @description The latest snapshot (a Yjs update); null before the first.
+       */
+      state: string | null;
+      /** Format: int64 */
+      state_seq: number;
+      updates: components['schemas']['DocUpdate'][];
+      /**
+       * Format: int64
+       * @description The number of the newest update.
+       */
+      last_seq: number;
+      /** @description More updates follow than were sent. */
+      more: boolean;
+      can_edit: boolean;
+    };
+    DocUpdate: {
+      /** Format: int64 */
+      seq: number;
+      /** Format: byte */
+      data: string;
+    };
+    DocUpdates: {
+      updates: components['schemas']['DocUpdate'][];
+      /** Format: int64 */
+      last_seq: number;
+      more: boolean;
+    };
+    DocVersion: {
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      seq: number;
+      /** Format: date-time */
+      created_at: string;
+      author_name: string;
+    };
     Bot: {
       /** Format: uuid */
       id: string;
@@ -9133,6 +9303,234 @@ export interface operations {
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       409: components['responses']['Problem'];
+    };
+  };
+  getDoc: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The document. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Doc'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listDocUpdates: {
+    parameters: {
+      query: {
+        after: number;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The updates, in order. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocUpdates'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  postDocUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * Format: byte
+           * @description A Yjs update (base64), at most 64 KiB.
+           */
+          data: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Stored. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** Format: int64 */
+            seq: number;
+          };
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      429: components['responses']['Problem'];
+    };
+  };
+  postDocSnapshot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * Format: int64
+           * @description The last update the snapshot contains.
+           */
+          seq: number;
+          /**
+           * Format: byte
+           * @description The whole document as one Yjs update (base64), at most 8 MiB.
+           */
+          state: string;
+          /** @description Its plain text, for search, export and AI. */
+          text: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Stored. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      429: components['responses']['Problem'];
+    };
+  };
+  postDocPresence: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * Format: byte
+           * @description A y-protocols awareness update (base64), at most 4 KiB.
+           */
+          data: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Sent */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listDocVersions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The versions. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            versions: components['schemas']['DocVersion'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  getDocVersion: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        version_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The version. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocVersion'] & {
+            /** Format: byte */
+            state: string;
+            text: string;
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
     };
   };
   sendCallReaction: {

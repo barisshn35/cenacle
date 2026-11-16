@@ -969,6 +969,27 @@ func (e DialogElementType) Valid() bool {
 	}
 }
 
+// Defines values for DocKind.
+const (
+	DocKindCanvas     DocKind = "canvas"
+	DocKindPage       DocKind = "page"
+	DocKindWhiteboard DocKind = "whiteboard"
+)
+
+// Valid indicates whether the value is a known member of the DocKind enum.
+func (e DocKind) Valid() bool {
+	switch e {
+	case DocKindCanvas:
+		return true
+	case DocKindPage:
+		return true
+	case DocKindWhiteboard:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventMe.
 const (
 	EventMeDeclined EventMe = "declined"
@@ -3641,6 +3662,49 @@ type DialogElement struct {
 // DialogElementType defines model for DialogElement.Type.
 type DialogElementType string
 
+// Doc defines model for Doc.
+type Doc struct {
+	CanEdit   bool               `json:"can_edit"`
+	ChannelId openapi_types.UUID `json:"channel_id"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      DocKind            `json:"kind"`
+
+	// LastSeq The number of the newest update.
+	LastSeq int64 `json:"last_seq"`
+
+	// More More updates follow than were sent.
+	More bool `json:"more"`
+
+	// State The latest snapshot (a Yjs update); null before the first.
+	State    *[]byte     `json:"state"`
+	StateSeq int64       `json:"state_seq"`
+	Updates  []DocUpdate `json:"updates"`
+}
+
+// DocKind defines model for Doc.Kind.
+type DocKind string
+
+// DocUpdate defines model for DocUpdate.
+type DocUpdate struct {
+	Data []byte `json:"data"`
+	Seq  int64  `json:"seq"`
+}
+
+// DocUpdates defines model for DocUpdates.
+type DocUpdates struct {
+	LastSeq int64       `json:"last_seq"`
+	More    bool        `json:"more"`
+	Updates []DocUpdate `json:"updates"`
+}
+
+// DocVersion defines model for DocVersion.
+type DocVersion struct {
+	AuthorName string             `json:"author_name"`
+	CreatedAt  time.Time          `json:"created_at"`
+	Id         openapi_types.UUID `json:"id"`
+	Seq        int64              `json:"seq"`
+}
+
 // E2EDevice defines model for E2EDevice.
 type E2EDevice struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -5730,6 +5794,35 @@ type SubmitDialogJSONBody struct {
 	Values map[string]string `json:"values"`
 }
 
+// PostDocPresenceJSONBody defines parameters for PostDocPresence.
+type PostDocPresenceJSONBody struct {
+	// Data A y-protocols awareness update (base64), at most 4 KiB.
+	Data []byte `json:"data"`
+}
+
+// PostDocSnapshotJSONBody defines parameters for PostDocSnapshot.
+type PostDocSnapshotJSONBody struct {
+	// Seq The last update the snapshot contains.
+	Seq int64 `json:"seq"`
+
+	// State The whole document as one Yjs update (base64), at most 8 MiB.
+	State []byte `json:"state"`
+
+	// Text Its plain text, for search, export and AI.
+	Text string `json:"text"`
+}
+
+// ListDocUpdatesParams defines parameters for ListDocUpdates.
+type ListDocUpdatesParams struct {
+	After int64 `form:"after" json:"after"`
+}
+
+// PostDocUpdateJSONBody defines parameters for PostDocUpdate.
+type PostDocUpdateJSONBody struct {
+	// Data A Yjs update (base64), at most 64 KiB.
+	Data []byte `json:"data"`
+}
+
 // RegisterE2EDeviceJSONBody defines parameters for RegisterE2EDevice.
 type RegisterE2EDeviceJSONBody struct {
 	// Name How the device is called, e.g. "Firefox on Linux".
@@ -6480,6 +6573,15 @@ type MarkUnreadJSONRequestBody MarkUnreadJSONBody
 
 // SubmitDialogJSONRequestBody defines body for SubmitDialog for application/json ContentType.
 type SubmitDialogJSONRequestBody SubmitDialogJSONBody
+
+// PostDocPresenceJSONRequestBody defines body for PostDocPresence for application/json ContentType.
+type PostDocPresenceJSONRequestBody PostDocPresenceJSONBody
+
+// PostDocSnapshotJSONRequestBody defines body for PostDocSnapshot for application/json ContentType.
+type PostDocSnapshotJSONRequestBody PostDocSnapshotJSONBody
+
+// PostDocUpdateJSONRequestBody defines body for PostDocUpdate for application/json ContentType.
+type PostDocUpdateJSONRequestBody PostDocUpdateJSONBody
 
 // RegisterE2EDeviceJSONRequestBody defines body for RegisterE2EDevice for application/json ContentType.
 type RegisterE2EDeviceJSONRequestBody RegisterE2EDeviceJSONBody
@@ -7253,6 +7355,27 @@ type ServerInterface interface {
 	// SubmitDialog Submit a dialog a bot opened
 	// (POST /api/dialogs/{dialog_id})
 	SubmitDialog(w http.ResponseWriter, r *http.Request, dialogId openapi_types.UUID)
+	// GetDoc A shared document as a snapshot and the updates after it (ADR 0058)
+	// (GET /api/docs/{id})
+	GetDoc(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PostDocPresence Tell the others where one is in a shared document (cursor, selection; not stored)
+	// (POST /api/docs/{id}/presence)
+	PostDocPresence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PostDocSnapshot Fold the updates up to a number into a snapshot (kept as a version)
+	// (POST /api/docs/{id}/snapshot)
+	PostDocSnapshot(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListDocUpdates The updates of a shared document after a number
+	// (GET /api/docs/{id}/updates)
+	ListDocUpdates(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListDocUpdatesParams)
+	// PostDocUpdate Add an update (a batch of one person's changes) to a shared document
+	// (POST /api/docs/{id}/updates)
+	PostDocUpdate(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListDocVersions The kept versions of a shared document, newest first
+	// (GET /api/docs/{id}/versions)
+	ListDocVersions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetDocVersion One kept version of a shared document
+	// (GET /api/docs/{id}/versions/{version_id})
+	GetDocVersion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, versionId openapi_types.UUID)
 	// ListE2EDevices This person's devices that hold end-to-end encryption keys
 	// (GET /api/e2e/devices)
 	ListE2EDevices(w http.ResponseWriter, r *http.Request)
@@ -8816,6 +8939,48 @@ func (_ Unimplemented) MarkUnread(w http.ResponseWriter, r *http.Request, channe
 // SubmitDialog Submit a dialog a bot opened
 // (POST /api/dialogs/{dialog_id})
 func (_ Unimplemented) SubmitDialog(w http.ResponseWriter, r *http.Request, dialogId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDoc A shared document as a snapshot and the updates after it (ADR 0058)
+// (GET /api/docs/{id})
+func (_ Unimplemented) GetDoc(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostDocPresence Tell the others where one is in a shared document (cursor, selection; not stored)
+// (POST /api/docs/{id}/presence)
+func (_ Unimplemented) PostDocPresence(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostDocSnapshot Fold the updates up to a number into a snapshot (kept as a version)
+// (POST /api/docs/{id}/snapshot)
+func (_ Unimplemented) PostDocSnapshot(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDocUpdates The updates of a shared document after a number
+// (GET /api/docs/{id}/updates)
+func (_ Unimplemented) ListDocUpdates(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListDocUpdatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostDocUpdate Add an update (a batch of one person's changes) to a shared document
+// (POST /api/docs/{id}/updates)
+func (_ Unimplemented) PostDocUpdate(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDocVersions The kept versions of a shared document, newest first
+// (GET /api/docs/{id}/versions)
+func (_ Unimplemented) ListDocVersions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDocVersion One kept version of a shared document
+// (GET /api/docs/{id}/versions/{version_id})
+func (_ Unimplemented) GetDocVersion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, versionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14447,6 +14612,213 @@ func (siw *ServerInterfaceWrapper) SubmitDialog(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SubmitDialog(w, r, dialogId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDoc operation middleware
+func (siw *ServerInterfaceWrapper) GetDoc(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDoc(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostDocPresence operation middleware
+func (siw *ServerInterfaceWrapper) PostDocPresence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostDocPresence(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostDocSnapshot operation middleware
+func (siw *ServerInterfaceWrapper) PostDocSnapshot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostDocSnapshot(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDocUpdates operation middleware
+func (siw *ServerInterfaceWrapper) ListDocUpdates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDocUpdatesParams
+
+	// ------------- Required query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDocUpdates(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostDocUpdate operation middleware
+func (siw *ServerInterfaceWrapper) PostDocUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostDocUpdate(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDocVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListDocVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDocVersions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDocVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetDocVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version_id" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version_id", chi.URLParam(r, "version_id"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDocVersion(w, r, id, versionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20388,6 +20760,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/admin/mail-server", wrapper.SetMailServer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/docs/{id}", wrapper.GetDoc)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/docs/{id}/updates", wrapper.ListDocUpdates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/docs/{id}/updates", wrapper.PostDocUpdate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/docs/{id}/snapshot", wrapper.PostDocSnapshot)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/docs/{id}/presence", wrapper.PostDocPresence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/docs/{id}/versions", wrapper.ListDocVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/docs/{id}/versions/{version_id}", wrapper.GetDocVersion)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/calls/{id}/reactions", wrapper.SendCallReaction)

@@ -823,6 +823,171 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/docs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: getDoc
+      summary: A shared document as a snapshot and the updates after it (ADR 0058)
+      description: |
+        Yjs: apply `state`, then `updates` in order. When `more` is set, fetch
+        the rest with GET /api/docs/{id}/updates?after=<last seq received>.
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Doc' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/docs/{id}/updates:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listDocUpdates
+      summary: The updates of a shared document after a number
+      parameters:
+        - { name: after, in: query, required: true, schema: { type: integer, format: int64, minimum: 0 } }
+      responses:
+        '200':
+          description: The updates, in order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocUpdates' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [collaboration]
+      operationId: postDocUpdate
+      summary: Add an update (a batch of one person's changes) to a shared document
+      description: |
+        The members of the channel get it as `doc.updated`. 409 `snapshot_needed`:
+        the log is full, post a snapshot first; 409 `doc_updates_folded` on GET:
+        the asked updates are in the snapshot now, load the document again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data: { type: string, format: byte, maxLength: 87384, description: 'A Yjs update (base64), at most 64 KiB.' }
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seq]
+                properties:
+                  seq: { type: integer, format: int64 }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/docs/{id}/snapshot:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [collaboration]
+      operationId: postDocSnapshot
+      summary: Fold the updates up to a number into a snapshot (kept as a version)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seq, state, text]
+              properties:
+                seq: { type: integer, format: int64, minimum: 1, description: The last update the snapshot contains. }
+                state: { type: string, format: byte, description: 'The whole document as one Yjs update (base64), at most 8 MiB.' }
+                text: { type: string, maxLength: 1000000, description: 'Its plain text, for search, export and AI.' }
+      responses:
+        '204': { description: Stored. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/docs/{id}/presence:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [collaboration]
+      operationId: postDocPresence
+      summary: Tell the others where one is in a shared document (cursor, selection; not stored)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data: { type: string, format: byte, maxLength: 5464, description: 'A y-protocols awareness update (base64), at most 4 KiB.' }
+      responses:
+        '204': { description: Sent, or dropped when sent too often. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/docs/{id}/versions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listDocVersions
+      summary: The kept versions of a shared document, newest first
+      responses:
+        '200':
+          description: The versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions]
+                properties:
+                  versions:
+                    type: array
+                    items: { $ref: '#/components/schemas/DocVersion' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/docs/{id}/versions/{version_id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: version_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: getDocVersion
+      summary: One kept version of a shared document
+      responses:
+        '200':
+          description: The version.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/DocVersion' }
+                  - type: object
+                    required: [state, text]
+                    properties:
+                      state: { type: string, format: byte }
+                      text: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/calls/{id}/reactions:
     post:
       tags: [chat]
@@ -9333,6 +9498,44 @@ components:
           type: boolean
           readOnly: true
           description: The server's own settings (CENACLE_SMTP_*) name the mail server; it cannot be changed here.
+    Doc:
+      type: object
+      required: [id, channel_id, kind, state, state_seq, updates, last_seq, more, can_edit]
+      properties:
+        id: { type: string, format: uuid }
+        channel_id: { type: string, format: uuid }
+        kind: { type: string, enum: [canvas, page, whiteboard] }
+        state: { type: string, format: byte, nullable: true, description: The latest snapshot (a Yjs update); null before the first. }
+        state_seq: { type: integer, format: int64 }
+        updates:
+          type: array
+          items: { $ref: '#/components/schemas/DocUpdate' }
+        last_seq: { type: integer, format: int64, description: The number of the newest update. }
+        more: { type: boolean, description: More updates follow than were sent. }
+        can_edit: { type: boolean }
+    DocUpdate:
+      type: object
+      required: [seq, data]
+      properties:
+        seq: { type: integer, format: int64 }
+        data: { type: string, format: byte }
+    DocUpdates:
+      type: object
+      required: [updates, last_seq, more]
+      properties:
+        updates:
+          type: array
+          items: { $ref: '#/components/schemas/DocUpdate' }
+        last_seq: { type: integer, format: int64 }
+        more: { type: boolean }
+    DocVersion:
+      type: object
+      required: [id, seq, created_at, author_name]
+      properties:
+        id: { type: string, format: uuid }
+        seq: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        author_name: { type: string }
     Bot:
       type: object
       required: [id, user_id, name, description, disabled, created_at]

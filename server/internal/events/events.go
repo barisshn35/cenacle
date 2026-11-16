@@ -107,6 +107,10 @@ const (
 	TabsChanged   = "tabs.changed"
 	CanvasUpdated = "canvas.updated"
 	ListChanged   = "list.changed"
+	// DocUpdated (a shared document changed; the update inline when small)
+	// and DocPresence (someone's cursor) go to the channel's members, short-lived.
+	DocUpdated  = "doc.updated"
+	DocPresence = "doc.presence"
 	// MeetingChanged (a meeting one is invited to was planned, changed,
 	// answered or cancelled) and MeetingReminder (one starts soon) go to the
 	// people named in "to".

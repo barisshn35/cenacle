@@ -70,6 +70,7 @@ type Querier interface {
 	// AdvanceMLSGroup moves a group to the next epoch when it is still at the
 	// epoch the commit was made in (else another commit came first).
 	AdvanceMLSGroup(ctx context.Context, arg AdvanceMLSGroupParams) (int64, error)
+	AppendDocUpdate(ctx context.Context, arg AppendDocUpdateParams) (int64, error)
 	// ApplySoundDefaults gives everyone who saved their own settings the
 	// installation's sounds and volume; their other settings stay.
 	ApplySoundDefaults(ctx context.Context, arg ApplySoundDefaultsParams) (int64, error)
@@ -205,6 +206,7 @@ type Querier interface {
 	CreateCustomEmoji(ctx context.Context, arg CreateCustomEmojiParams) (CustomEmoji, error)
 	CreateDevice(ctx context.Context, arg CreateDeviceParams) (E2eDevice, error)
 	CreateDialog(ctx context.Context, arg CreateDialogParams) (pgtype.UUID, error)
+	CreateDoc(ctx context.Context, arg CreateDocParams) (Doc, error)
 	// ----------------------------------------------------------------- events ---
 	CreateEvent(ctx context.Context, arg CreateEventParams) (Event, error)
 	CreateFederationConnection(ctx context.Context, arg CreateFederationConnectionParams) (FederationConnection, error)
@@ -263,6 +265,7 @@ type Querier interface {
 	DeleteChannelTab(ctx context.Context, id pgtype.UUID) error
 	DeleteCustomEmoji(ctx context.Context, id pgtype.UUID) error
 	DeleteDialog(ctx context.Context, id pgtype.UUID) error
+	DeleteDocUpdatesUpTo(ctx context.Context, arg DeleteDocUpdatesUpToParams) error
 	DeleteEscrowKey(ctx context.Context) error
 	// DeleteExpiredSessions removes the sessions GetActiveSession no longer
 	// accepts (the session policy included), so what hangs on a session (push
@@ -318,6 +321,8 @@ type Querier interface {
 	// version (from its user agent, "CenacleDesktop/<version>") and system.
 	DesktopAppVersions(ctx context.Context) ([]DesktopAppVersionsRow, error)
 	DetachMessageFiles(ctx context.Context, messageID pgtype.UUID) ([]DetachMessageFilesRow, error)
+	// DocUpdatesAfter lists the updates after a number, in order, up to a limit.
+	DocUpdatesAfter(ctx context.Context, arg DocUpdatesAfterParams) ([]DocUpdatesAfterRow, error)
 	// DropRenamedChannelGroupMappings is DropRenamedWorkspaceGroupMappings for channels.
 	DropRenamedChannelGroupMappings(ctx context.Context, arg DropRenamedChannelGroupMappingsParams) ([]DropRenamedChannelGroupMappingsRow, error)
 	DropRenamedUserGroups(ctx context.Context, arg DropRenamedUserGroupsParams) error
@@ -470,6 +475,8 @@ type Querier interface {
 	GetDialog(ctx context.Context, arg GetDialogParams) (GetDialogRow, error)
 	GetDirectoryPhoto(ctx context.Context, id pgtype.UUID) (GetDirectoryPhotoRow, error)
 	GetDirectorySyncState(ctx context.Context) (DirectorySyncState, error)
+	GetDoc(ctx context.Context, id pgtype.UUID) (Doc, error)
+	GetDocVersion(ctx context.Context, arg GetDocVersionParams) (DocVersion, error)
 	GetEmailNotification(ctx context.Context, userID pgtype.UUID) (GetEmailNotificationRow, error)
 	GetEscrowKey(ctx context.Context) (E2eEscrow, error)
 	GetEvent(ctx context.Context, id pgtype.UUID) (Event, error)
@@ -566,6 +573,8 @@ type Querier interface {
 	InCall(ctx context.Context, arg InCallParams) (bool, error)
 	InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) error
 	InsertBackup(ctx context.Context, arg InsertBackupParams) (pgtype.UUID, error)
+	InsertDocUpdate(ctx context.Context, arg InsertDocUpdateParams) error
+	InsertDocVersion(ctx context.Context, arg InsertDocVersionParams) (InsertDocVersionRow, error)
 	InsertMLSCommit(ctx context.Context, arg InsertMLSCommitParams) error
 	// InsertOutboxEvent records an event and wakes the relay (notifications are
 	// delivered when the transaction commits).
@@ -663,6 +672,7 @@ type Querier interface {
 	ListConversationParticipants(ctx context.Context, userID pgtype.UUID) ([]ListConversationParticipantsRow, error)
 	ListCustomEmoji(ctx context.Context, workspaceID pgtype.UUID) ([]CustomEmoji, error)
 	ListDeliveries(ctx context.Context, arg ListDeliveriesParams) ([]EventDelivery, error)
+	ListDocVersions(ctx context.Context, arg ListDocVersionsParams) ([]ListDocVersionsRow, error)
 	// ListEditsOfMessages returns the earlier versions of messages, oldest first.
 	ListEditsOfMessages(ctx context.Context, messageIds []pgtype.UUID) ([]ListEditsOfMessagesRow, error)
 	ListEnabledAutomodRules(ctx context.Context, workspaceID pgtype.UUID) ([]AutomodRule, error)
@@ -811,6 +821,9 @@ type Querier interface {
 	LocalMessageOf(ctx context.Context, arg LocalMessageOfParams) (pgtype.UUID, error)
 	LockCall(ctx context.Context, id pgtype.UUID) (Call, error)
 	LockCallCreation(ctx context.Context) error
+	// LockDoc holds the document's row until the transaction ends: updates and
+	// snapshots of one document are numbered and folded one at a time.
+	LockDoc(ctx context.Context, id pgtype.UUID) (Doc, error)
 	// LockFederationSending makes the caller's transaction the only sender of a
 	// connection (false: another one is sending). The schema is part of the key,
 	// so installations sharing a database do not wait for each other.
@@ -907,6 +920,9 @@ type Querier interface {
 	// millisecond bounds the walk along the primary key.
 	PruneAuditEvents(ctx context.Context, arg PruneAuditEventsParams) (int64, error)
 	PruneDeliveries(ctx context.Context) (int64, error)
+	// PruneDocVersions deletes versions older than the cut-off beyond the newest
+	// keep of their document, except in channels under legal hold.
+	PruneDocVersions(ctx context.Context, arg PruneDocVersionsParams) (int64, error)
 	// PruneLinkPreviews deletes up to row_limit link previews fetched before the
 	// cut-off (CENACLE_LINK_PREVIEW_RETENTION) and returns their pictures; messages
 	// that showed one show the bare link. A message posted later fetches it again.
@@ -1055,6 +1071,7 @@ type Querier interface {
 	// the writer's turn; no row means the canvas changed in between.
 	SaveCanvas(ctx context.Context, arg SaveCanvasParams) (pgtype.UUID, error)
 	SaveDirectorySyncState(ctx context.Context, cursor string) error
+	SaveDocSnapshot(ctx context.Context, arg SaveDocSnapshotParams) error
 	SaveGroupRenameCursor(ctx context.Context, cursor int64) error
 	SaveSticker(ctx context.Context, arg SaveStickerParams) error
 	SaveWorkflowRun(ctx context.Context, arg SaveWorkflowRunParams) error

@@ -10,6 +10,13 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Shared documents edited together (ADR 0058), the base for canvases, pages and whiteboards:
+  Yjs documents of a channel. The chat server numbers and stores their updates without
+  reading them, hands them out live (`doc.updated`, `doc.presence` for cursors) and on
+  request, folds them into snapshots kept as versions (the newest 50, others for 30 days,
+  all under legal hold), and asks for a snapshot when the log is full. Not in encrypted
+  channels. `@cenacle/core/collab` keeps a Yjs document in step (batching, gaps, offline
+  retries, snapshots, cursors). New dependencies: yjs, y-protocols, lib0 (MIT). Migration 00082.
 - Cenacle ID sends e-mail (ADR 0057): its own mail server, from `IDP_SMTP_*` (compose and
   Helm fall back to the chat server's `CENACLE_SMTP_*`) or set by administrators in its admin
   panel (Admin → E-mail), with a test e-mail. The password is encrypted at rest with
