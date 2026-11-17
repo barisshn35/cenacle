@@ -180,6 +180,7 @@ type Querier interface {
 	CountListItems(ctx context.Context, listID pgtype.UUID) (int32, error)
 	CountMeetingInvitees(ctx context.Context, meetingID pgtype.UUID) (int64, error)
 	CountMentionGroupManagers(ctx context.Context, groupID pgtype.UUID) (int32, error)
+	CountOAuthApps(ctx context.Context) (int64, error)
 	CountOpenCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
 	CountOpenCalls(ctx context.Context) (int64, error)
 	CountPendingScheduled(ctx context.Context, ownerID pgtype.UUID) (int64, error)
@@ -254,6 +255,10 @@ type Querier interface {
 	// CreateMessage inserts a message; with a nonce the author used before it
 	// returns nothing (see GetMessageByNonce).
 	CreateMessage(ctx context.Context, arg CreateMessageParams) (Message, error)
+	CreateOAuthApp(ctx context.Context, arg CreateOAuthAppParams) (OauthApp, error)
+	CreateOAuthCode(ctx context.Context, arg CreateOAuthCodeParams) error
+	CreateOAuthRequest(ctx context.Context, arg CreateOAuthRequestParams) (pgtype.UUID, error)
+	CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenParams) error
 	// Personal access tokens (ADR 0061).
 	CreatePersonalToken(ctx context.Context, arg CreatePersonalTokenParams) (CreatePersonalTokenRow, error)
 	CreatePlaybook(ctx context.Context, arg CreatePlaybookParams) (Playbook, error)
@@ -309,6 +314,9 @@ type Querier interface {
 	DeleteListItem(ctx context.Context, id pgtype.UUID) error
 	DeleteMentions(ctx context.Context, messageID pgtype.UUID) error
 	DeleteMessage(ctx context.Context, arg DeleteMessageParams) (Message, error)
+	DeleteOAuthApp(ctx context.Context, id pgtype.UUID) (string, error)
+	DeleteOAuthGrant(ctx context.Context, id pgtype.UUID) (DeleteOAuthGrantRow, error)
+	DeleteOAuthToken(ctx context.Context, id pgtype.UUID) error
 	DeleteOtherClassifications(ctx context.Context, arg DeleteOtherClassificationsParams) error
 	// DeleteOtherSessions ends a user's sessions except one (uuid nil: all of them).
 	DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) (int64, error)
@@ -341,6 +349,8 @@ type Querier interface {
 	DeleteUnattachedFile(ctx context.Context, arg DeleteUnattachedFileParams) (File, error)
 	DeleteUserFont(ctx context.Context, arg DeleteUserFontParams) (int64, error)
 	DeleteUserGIF(ctx context.Context, arg DeleteUserGIFParams) (int64, error)
+	DeleteUserOAuthGrant(ctx context.Context, arg DeleteUserOAuthGrantParams) (pgtype.UUID, error)
+	DeleteUserOAuthGrants(ctx context.Context, userID pgtype.UUID) error
 	DeleteUserSession(ctx context.Context, arg DeleteUserSessionParams) (int64, error)
 	DeleteUserSound(ctx context.Context, arg DeleteUserSoundParams) (int64, error)
 	DeleteWebhook(ctx context.Context, arg DeleteWebhookParams) (int64, error)
@@ -469,6 +479,9 @@ type Querier interface {
 	// GetActiveBotToken returns a usable token with its bot and the bot's user.
 	GetActiveBotToken(ctx context.Context, tokenHash []byte) (GetActiveBotTokenRow, error)
 	GetActiveDevice(ctx context.Context, arg GetActiveDeviceParams) (E2eDevice, error)
+	// An access token that works now: its app enabled and its person active and
+	// not a guest.
+	GetActiveOAuthToken(ctx context.Context, tokenHash []byte) (GetActiveOAuthTokenRow, error)
 	// A token that works now: not revoked or expired, its person active and not a
 	// guest, and the installation allowing personal tokens.
 	GetActivePersonalToken(ctx context.Context, tokenHash []byte) (GetActivePersonalTokenRow, error)
@@ -550,6 +563,11 @@ type Querier interface {
 	GetNotificationPolicy(ctx context.Context) (GetNotificationPolicyRow, error)
 	GetNotificationPrefs(ctx context.Context, userID pgtype.UUID) ([]byte, error)
 	GetNotifyCursor(ctx context.Context, name string) (GetNotifyCursorRow, error)
+	GetOAuthApp(ctx context.Context, id pgtype.UUID) (OauthApp, error)
+	// GetOAuthRequest is a request still waiting for an answer, with its app.
+	GetOAuthRequest(ctx context.Context, id pgtype.UUID) (GetOAuthRequestRow, error)
+	// GetOAuthTokenGrant is the grant of a token of the app, for revoking it.
+	GetOAuthTokenGrant(ctx context.Context, arg GetOAuthTokenGrantParams) (GetOAuthTokenGrantRow, error)
 	GetOpenUserCallParticipant(ctx context.Context, userID pgtype.UUID) (CallParticipant, error)
 	GetPersonalTokensEnabled(ctx context.Context) (bool, error)
 	GetPicture(ctx context.Context, id pgtype.UUID) (GetPictureRow, error)
@@ -776,6 +794,8 @@ type Querier interface {
 	// ListMessagesForAI returns the newest readable messages of a channel (or of
 	// a thread: its root and replies), newest first.
 	ListMessagesForAI(ctx context.Context, arg ListMessagesForAIParams) ([]ListMessagesForAIRow, error)
+	// OAuth 2.0 apps (ADR 0061).
+	ListOAuthApps(ctx context.Context) ([]ListOAuthAppsRow, error)
 	ListOpenCalls(ctx context.Context) ([]Call, error)
 	// ListOpenWorkflowTasks returns the open tasks of a person in a workspace, newest first.
 	ListOpenWorkflowTasks(ctx context.Context, arg ListOpenWorkflowTasksParams) ([]ListOpenWorkflowTasksRow, error)
@@ -839,6 +859,7 @@ type Querier interface {
 	ListUserFonts(ctx context.Context, userID pgtype.UUID) ([]ListUserFontsRow, error)
 	ListUserGIFs(ctx context.Context, userID pgtype.UUID) ([]ListUserGIFsRow, error)
 	ListUserGroups(ctx context.Context, userID pgtype.UUID) ([]string, error)
+	ListUserOAuthGrants(ctx context.Context, userID pgtype.UUID) ([]ListUserOAuthGrantsRow, error)
 	ListUserOpenCalls(ctx context.Context, userID pgtype.UUID) ([]Call, error)
 	// ListUserSessions returns a user's usable sessions, most recently used first.
 	ListUserSessions(ctx context.Context, arg ListUserSessionsParams) ([]Session, error)
@@ -975,6 +996,8 @@ type Querier interface {
 	PruneLinkPreviews(ctx context.Context, arg PruneLinkPreviewsParams) ([]pgtype.UUID, error)
 	PruneMeetingMails(ctx context.Context) error
 	PruneMeetingReminders(ctx context.Context) error
+	// PruneOAuth removes requests, codes and tokens that can no longer be used.
+	PruneOAuth(ctx context.Context) error
 	// PurgeBurned removes burn-on-read messages every other member has read and
 	// whose time is up, and any older than a week. Messages a legal hold keeps are
 	// deleted for people instead (and stay for eDiscovery).
@@ -1217,6 +1240,7 @@ type Querier interface {
 	SetNotificationPolicy(ctx context.Context, arg SetNotificationPolicyParams) error
 	SetNotificationPrefs(ctx context.Context, arg SetNotificationPrefsParams) error
 	SetNotifyCursor(ctx context.Context, arg SetNotifyCursorParams) error
+	SetOAuthAppSecret(ctx context.Context, arg SetOAuthAppSecretParams) (OauthApp, error)
 	SetOnboarded(ctx context.Context, arg SetOnboardedParams) (int64, error)
 	// SetOutOfOffice sets an absence and forgets which conversations got the
 	// automatic reply of the one before.
@@ -1257,12 +1281,19 @@ type Querier interface {
 	SetWorkspaceWelcome(ctx context.Context, arg SetWorkspaceWelcomeParams) (Workspace, error)
 	ShareChannel(ctx context.Context, arg ShareChannelParams) (SharedChannel, error)
 	SkipMeetingOccurrence(ctx context.Context, arg SkipMeetingOccurrenceParams) (Meeting, error)
+	// SpentOAuthRefreshToken finds the grant of a refresh token of the app that
+	// was already used: someone else holds a copy.
+	SpentOAuthRefreshToken(ctx context.Context, arg SpentOAuthRefreshTokenParams) (pgtype.UUID, error)
 	// SpillageExposure is who could see a channel's message when it was removed.
 	SpillageExposure(ctx context.Context, channelID pgtype.UUID) ([]SpillageExposureRow, error)
 	StartConnectedCall(ctx context.Context, id pgtype.UUID) (Call, error)
 	// TakeCanvasTurn gives the user the turn to edit when nobody else holds it;
 	// no row means someone else is editing.
 	TakeCanvasTurn(ctx context.Context, arg TakeCanvasTurnParams) (pgtype.UUID, error)
+	// TakeOAuthCode redeems a code once, for the app it was given to.
+	TakeOAuthCode(ctx context.Context, arg TakeOAuthCodeParams) (TakeOAuthCodeRow, error)
+	// TakeOAuthRequest answers a request: it can be answered once.
+	TakeOAuthRequest(ctx context.Context, id pgtype.UUID) (OauthRequest, error)
 	// ThreadSummaries counts the replies of messages and names their latest three
 	// repliers (newest first).
 	ThreadSummaries(ctx context.Context, rootIds []pgtype.UUID) ([]ThreadSummariesRow, error)
@@ -1271,6 +1302,7 @@ type Querier interface {
 	TouchBotToken(ctx context.Context, id pgtype.UUID) error
 	TouchDevice(ctx context.Context, id pgtype.UUID) error
 	TouchFederationConnection(ctx context.Context, id pgtype.UUID) error
+	TouchOAuthGrant(ctx context.Context, id pgtype.UUID) error
 	TouchPersonalToken(ctx context.Context, id pgtype.UUID) error
 	// TouchSession records use of a session at most once per minute, which keeps
 	// writes low while the idle timeout stays accurate to the minute.
@@ -1298,6 +1330,7 @@ type Querier interface {
 	// UpdateMessageByBot replaces the text and cards of a bot's message (answering
 	// an interaction); it is not marked edited.
 	UpdateMessageByBot(ctx context.Context, arg UpdateMessageByBotParams) (Message, error)
+	UpdateOAuthApp(ctx context.Context, arg UpdateOAuthAppParams) (OauthApp, error)
 	UpdatePlaybook(ctx context.Context, arg UpdatePlaybookParams) (Playbook, error)
 	UpdateProfileSettings(ctx context.Context, arg UpdateProfileSettingsParams) error
 	// UpdateUserProfile follows a change of name or address at Cenacle ID.
@@ -1305,6 +1338,7 @@ type Querier interface {
 	UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) (Workflow, error)
 	UpsertChannelOffer(ctx context.Context, arg UpsertChannelOfferParams) (ChannelOffer, error)
 	UpsertLinkPreview(ctx context.Context, arg UpsertLinkPreviewParams) (LinkPreview, error)
+	UpsertOAuthGrant(ctx context.Context, arg UpsertOAuthGrantParams) (OauthGrant, error)
 	UpsertRemoteUser(ctx context.Context, arg UpsertRemoteUserParams) (User, error)
 	UpsertSaved(ctx context.Context, arg UpsertSavedParams) (SavedMessage, error)
 	// UpsertUserFromIdentity creates the user of an identity on first sign-in and
@@ -1318,6 +1352,8 @@ type Querier interface {
 	UseGuestLink(ctx context.Context, id pgtype.UUID) (GuestLink, error)
 	// UseInvite counts one use of a valid invitation; no row when it is not valid.
 	UseInvite(ctx context.Context, id pgtype.UUID) (WorkspaceInvite, error)
+	// UseOAuthRefreshToken spends a refresh token of the app once.
+	UseOAuthRefreshToken(ctx context.Context, arg UseOAuthRefreshTokenParams) (UseOAuthRefreshTokenRow, error)
 	UserAuditEvents(ctx context.Context, userID pgtype.UUID) ([]UserAuditEventsRow, error)
 	UserByCalendarFeed(ctx context.Context, tokenHash []byte) (User, error)
 	UserCallMetadataAfter(ctx context.Context, arg UserCallMetadataAfterParams) ([]UserCallMetadataAfterRow, error)

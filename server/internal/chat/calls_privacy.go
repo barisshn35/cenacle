@@ -68,6 +68,10 @@ func eraseUserCalls(ctx context.Context, q *store.Queries, user pgtype.UUID) err
 	if err = q.RevokeUserPersonalTokens(ctx, user); err != nil {
 		return err
 	}
+	// And the apps they allowed.
+	if err = q.DeleteUserOAuthGrants(ctx, user); err != nil {
+		return err
+	}
 	_, err = q.EraseCallInitiator(ctx, user)
 	return err
 }

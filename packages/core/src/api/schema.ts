@@ -618,6 +618,125 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/oauth/requests/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * An app's request for access, to answer on the consent page (ADR 0061)
+     * @description Apps send people to `GET /api/oauth/authorize` (authorization code with PKCE S256);
+     *     Cenacle checks the request and opens its consent page with it. The token and
+     *     revocation endpoints are `POST /api/oauth/token` and `POST /api/oauth/revoke`
+     *     (forms, RFC 6749 and RFC 7009).
+     */
+    get: operations['getOAuthRequest'];
+    put?: never;
+    /** Allow or refuse an app's request (once) */
+    post: operations['answerOAuthRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/me/apps': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Apps you allowed to act for you */
+    get: operations['listAuthorizedApps'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/me/apps/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Take an app's access away (its tokens stop at once) */
+    delete: operations['disconnectAuthorizedApp'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/oauth-apps': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** OAuth apps of the installation */
+    get: operations['listOAuthApps'];
+    put?: never;
+    /** Register an OAuth app (its secret is shown once) */
+    post: operations['createOAuthApp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/oauth-apps/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Change or disable an OAuth app (whether it has a secret stays) */
+    put: operations['updateOAuthApp'];
+    post?: never;
+    /** Remove an OAuth app with everything people allowed it */
+    delete: operations['deleteOAuthApp'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/oauth-apps/{id}/secret': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Give an app a new secret (the old one stops at once; shown once) */
+    post: operations['rotateOAuthAppSecret'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/test-email': {
     parameters: {
       query?: never;
@@ -7888,6 +8007,82 @@ export interface components {
       /** Format: date-time */
       last_used_at?: string | null;
     };
+    OAuthAppSummary: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      description: string;
+      homepage_url: string;
+    };
+    OAuthConsent: {
+      /** Format: uuid */
+      id: string;
+      app: components['schemas']['OAuthAppSummary'];
+      scopes: components['schemas']['TokenScope'][];
+      /** @description Where the browser is sent back to. */
+      redirect_origin: string;
+      /** Format: date-time */
+      expires_at: string;
+    };
+    OAuthAnswer: {
+      approve: boolean;
+    };
+    OAuthRedirect: {
+      redirect_to: string;
+    };
+    AuthorizedApp: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      app_id: string;
+      name: string;
+      description: string;
+      homepage_url: string;
+      scopes: components['schemas']['TokenScope'][];
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      last_used_at?: string | null;
+    };
+    OAuthApp: {
+      /**
+       * Format: uuid
+       * @description The app's client_id.
+       */
+      id: string;
+      name: string;
+      description: string;
+      homepage_url: string;
+      redirect_uris: string[];
+      scopes: components['schemas']['TokenScope'][];
+      /** @description The app has a secret; public apps prove themselves with PKCE alone. */
+      confidential: boolean;
+      disabled: boolean;
+      /**
+       * Format: int64
+       * @description How many people allowed it.
+       */
+      people: number;
+      /** Format: date-time */
+      created_at: string;
+    };
+    OAuthAppInput: {
+      name: string;
+      description?: string;
+      homepage_url?: string;
+      redirect_uris: string[];
+      scopes: components['schemas']['TokenScope'][];
+      /** @description Only when registering. */
+      confidential: boolean;
+      disabled?: boolean;
+    };
+    OAuthAppCreated: components['schemas']['OAuthApp'] & {
+      /** @description Shown once; absent for public apps. */
+      client_secret?: string;
+    };
+    OAuthAppSecret: {
+      client_secret: string;
+    };
     PersonalTokensPolicy: {
       enabled: boolean;
     };
@@ -9694,6 +9889,235 @@ export interface operations {
       };
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
+    };
+  };
+  getOAuthRequest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The request. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OAuthConsent'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  answerOAuthRequest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthAnswer'];
+      };
+    };
+    responses: {
+      /** @description Where the browser goes next (the app's address with a code or an error). */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OAuthRedirect'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listAuthorizedApps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The apps. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            apps: components['schemas']['AuthorizedApp'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+    };
+  };
+  disconnectAuthorizedApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Disconnected. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listOAuthApps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The apps. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            apps: components['schemas']['OAuthApp'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createOAuthApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthAppInput'];
+      };
+    };
+    responses: {
+      /** @description The app; client_id is its id. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OAuthAppCreated'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  updateOAuthApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthAppInput'];
+      };
+    };
+    responses: {
+      /** @description The app. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OAuthApp'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  deleteOAuthApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  rotateOAuthAppSecret: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The new secret. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OAuthAppSecret'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
     };
   };
   sendTestEmail: {

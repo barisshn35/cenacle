@@ -579,6 +579,7 @@
     "endedOthers_one": "{{count}} cihazdan çıkış yapıldı.",
     "endedOthers_other": "{{count}} cihazdan çıkış yapıldı.",
     "tabs": {
+      "apps": "Bağlı uygulamalar",
       "tokens": "API belirteçleri",
       "assistants": "Asistanlar",
       "account": "Hesap ve cihazlar",
@@ -593,6 +594,7 @@
     "adminGroup": "Çalışma alanı · yönetici",
     "cenacleId": "Cenacle ID hesabı",
     "sections": {
+      "apps": "Sizin adınıza işlem yapmasına izin verdiğiniz uygulamalar.",
       "tokens": "Cenacle API'sini sizin adınıza çağıran betikleriniz ve araçlarınız için belirteçler.",
       "assistants": "Sizinle okuyan ve sizin için taslak hazırlayan yapay zekâ asistanlarını bağlayın (MCP).",
       "account": "Cenacle ID hesabınız ve onunla giriş yapılmış cihazlar.",
@@ -1440,6 +1442,42 @@
     "nothingPlanned": "Planlanmış bir şey yok.",
     "dayCount_one": "{{count}} toplantı",
     "dayCount_other": "{{count}} toplantı"
+  },
+  "oauth": {
+    "title": "{{app}} sizin adınıza işlem yapabilsin mi?",
+    "as": "{{name}} olarak oturum açtınız.",
+    "may": "Uygulama şunları yapabilir",
+    "back": "Ardından tarayıcınız {{origin}} adresine döner.",
+    "revoke": "Uygulamanın erişimini istediğiniz zaman Ayarlar → Bağlı uygulamalar'dan kaldırabilirsiniz.",
+    "allow": "İzin ver",
+    "refuse": "Reddet",
+    "expired": {
+      "title": "Bu istek artık açık değil",
+      "reason": "Süresi doldu ya da zaten yanıtlandı."
+    },
+    "errors": {
+      "action": "Uygulamaya dönüp yeniden başlayın.",
+      "unknown_app": {
+        "title": "Bu uygulama burada tanınmıyor",
+        "reason": "Uygulama bu sunucuda kayıtlı değil ya da yöneticiler devre dışı bıraktı."
+      },
+      "bad_redirect": {
+        "title": "Uygulamanın isteği geçerli değil",
+        "reason": "Sizi kayıtlı olmadığı bir adrese göndermek istedi; bu yüzden hiçbir şey gönderilmedi."
+      },
+      "unavailable": {
+        "title": "İstek okunamadı",
+        "reason": "Sunucu şu anda isteği denetleyemedi."
+      }
+    },
+    "connected": {
+      "hint": "İzin verdiğiniz uygulamalar, izin verdiğiniz kadarıyla sizin adınıza işlem yapar. Bir uygulamanın erişimini kaldırmak onu hemen durdurur.",
+      "none": "Henüz uygulama yok.",
+      "since": "{{date}} tarihinden beri",
+      "disconnect": "Erişimi kaldır",
+      "disconnectTitle": "{{name}} uygulamasının erişimi kaldırılsın mı?",
+      "disconnectHint": "Uygulama Cenacle'a hemen erişemez olur; yeniden kullanmak için yeniden izin verirsiniz."
+    }
   },
   "tokens": {
     "what": "API'yi kendi araçlarınızla kullanın",
@@ -2879,6 +2917,37 @@
     "choose": "Seçin…"
   },
   "console": {
+    "oauthApps": {
+      "hint": "Kişilerin kendi adlarına işlem yapmasına izin verebileceği uygulamalar (OAuth 2.0: PKCE ile yetkilendirme kodu). Uygulamalar kişileri {{authorize}} adresine gönderir; belirteçleri o kişilerin adına çalışır, hiçbir zaman sunucuyu yönetmez ve kişiler erişimi kaldırınca durur.",
+      "register": "Uygulama kaydet",
+      "registerSubmit": "Kaydet",
+      "editTitle": "{{name}} düzenle",
+      "save": "Kaydet",
+      "cancel": "Vazgeç",
+      "name": "Ad",
+      "description": "Açıklama (kişilere gösterilir)",
+      "homepage": "Ana sayfa",
+      "redirects": "Yönlendirme adresleri (her satıra bir tane)",
+      "redirectsHint": "https adresleri, kişilerin bilgisayarındaki uygulamalar için http://127.0.0.1 ya da localhost (herhangi bir bağlantı noktası) veya uygulamanın kendi şeması (ör. com.example.app:/callback).",
+      "mayAsk": "Uygulama şunları isteyebilir",
+      "hasSecret": "Uygulama bir gizli anahtar saklar",
+      "hasSecretHint": "Sunucuda çalışan uygulamalar için. Kişilerin bilgisayarlarındaki ya da telefonlarındaki uygulamalar anahtar saklayamaz; kendilerini yalnızca PKCE ile kanıtlar.",
+      "none": "Henüz uygulama yok.",
+      "confidential": "Gizli anahtarlı",
+      "public": "Herkese açık",
+      "people_one": "{{count}} kişi izin verdi",
+      "people_other": "{{count}} kişi izin verdi",
+      "disabled": "Devre dışı",
+      "clientId": "İstemci kimliği",
+      "edit": "Düzenle",
+      "newSecret": "Yeni gizli anahtar",
+      "secret": "İstemci gizli anahtarı",
+      "secretTitle": "{{name}} gizli anahtarı",
+      "secretOnce": "Şimdi kopyalayın: bir daha gösterilmez. Yeni anahtar eskisinin yerini hemen alır.",
+      "removeTitle": "{{name}} silinsin mi?",
+      "removeHint_one": "{{count}} kişinin verdiği erişim kalkar; belirteçleri hemen durur.",
+      "removeHint_other": "{{count}} kişinin verdiği erişim kalkar; belirteçleri hemen durur."
+    },
     "personalTokens": {
       "title": "Kişisel erişim belirteçleri",
       "allow": "Kişilerin kişisel erişim belirteci oluşturmasına izin ver",
@@ -2941,6 +3010,7 @@
       "overview": "Genel bakış",
       "people": "Kişiler",
       "workspaces": "Çalışma alanları",
+      "apps": "Uygulamalar",
       "bots": "Botlar",
       "jobs": "Arka plan işleri",
       "notifications": "Bildirimler",
@@ -2952,6 +3022,7 @@
       "overview": "Kurulumun özeti ve ayarları.",
       "people": "Giriş yapmış herkes, tüm çalışma alanlarında. Hesaplar Cenacle ID'de yönetilir.",
       "workspaces": "Tüm çalışma alanları ve büyüklükleri.",
+      "apps": "Kişilerin OAuth ile kendi adlarına işlem yapmasına izin verebileceği uygulamalar.",
       "bots": "Tüm çalışma alanlarının botları. Kapatılan bot anahtarlarını ve webhook'larını kullanamaz.",
       "jobs": "Sunucunun arka planda yaptığı işler, türlerine göre, ve son hatalar.",
       "notifications": "Uygulama dışındaki bildirimlerin ne gösterebileceği. Kilit ekranları ve gelen kutuları bunları gösterir.",

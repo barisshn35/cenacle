@@ -88,6 +88,11 @@ func NewRouter(d Deps) http.Handler {
 			if d.Chat != nil {
 				// Assistants over MCP (ADR 0056): GET, POST and DELETE of one address.
 				r.Handle(auth.MCPPath, d.Chat.MCP())
+				// OAuth 2.0 (ADR 0061): the protocol's own endpoints, outside the
+				// JSON API (a redirect and form posts).
+				r.Get(chat.OAuthAuthorizePath, d.Chat.OAuthAuthorize)
+				r.Post(chat.OAuthTokenPath, d.Chat.OAuthToken)
+				r.Post(chat.OAuthRevokePath, d.Chat.OAuthRevoke)
 			}
 			api.HandlerWithOptions(apiServer{a, d.Chat, d.Realtime}, api.ChiServerOptions{
 				BaseRouter:       r,

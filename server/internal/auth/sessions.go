@@ -204,6 +204,10 @@ func (s *Sessions) DeleteExpired(ctx context.Context) (int64, error) {
 	if err := s.Queries.DeleteLinkGuestSessions(ctx); err != nil {
 		return 0, fmt.Errorf("end link guest sessions: %w", err)
 	}
+	// OAuth requests, codes and tokens that can no longer be used (ADR 0061).
+	if err := s.Queries.PruneOAuth(ctx); err != nil {
+		return 0, fmt.Errorf("prune oauth: %w", err)
+	}
 	l, err := s.Limits(ctx)
 	if err != nil {
 		return 0, err

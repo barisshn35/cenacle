@@ -43,8 +43,49 @@ act as their person on the REST API and share one set of rules.
   was last used and revokes it. Making and revoking are audited; the privacy
   export lists them without their hashes.
 
+### OAuth 2.0 apps
+
+- **Why the chat server, not Cenacle ID.** ADR 0002 left Cenacle ID without a
+  consent screen for third-party clients; that still holds. Cenacle ID says
+  who people are; the chat API honours only the chat server's own opaque
+  tokens (ADR 0004), so an IdP-issued token could not reach it without an
+  exchange step, and what an app may do (scopes, revocation, the deny list) is
+  the chat server's to decide. The chat server is therefore the authorization
+  server of its own API, as it is the relying party of Cenacle ID.
+- **Registration**: administrators with `bots.manage` register up to 100 apps
+  (System console → Apps): name, description, homepage, 1–10 exact redirect
+  addresses (https; http only to this computer — `localhost`, `127.0.0.1`,
+  `[::1]`, any port, RFC 8252; or a native app's reversed-domain scheme; never a
+  fragment), the scopes it may ask for, and whether it keeps a secret
+  (`cns_`, shown once, stored hashed, rotatable). Public apps (on people's
+  computers and phones) have no secret and prove themselves with PKCE alone.
+  The client id is the app's id. Disabling or deleting an app stops its tokens.
+- **Profile (RFC 9700)**: authorization code only, PKCE with S256 for every
+  app, exact redirect matching. `GET /api/oauth/authorize` checks the request
+  first: an unknown app or a foreign redirect address shows an error page and
+  is never redirected to; other mistakes go back to the app. The checked
+  request is kept server-side for 10 minutes and the person answers it on the
+  web app's consent page (`/oauth/consent`), which names the app, what it asks
+  for and where the browser goes back to. The answer is a same-origin,
+  cookie-authenticated POST and can be given once. Codes last a minute, are
+  bound to the app, the redirect address and the PKCE challenge, and are spent
+  on first use, even with a wrong verifier. Answers carry `iss` (RFC 9207).
+- **Tokens**: `POST /api/oauth/token` (form; secret by HTTP Basic or the form)
+  gives an access token (`cno_`, an hour) and a refresh token (`cnr_`, 90
+  days). Each refresh token is used once and gives a new pair; using a spent
+  one again ends the grant with all its tokens (someone else holds a copy).
+  `POST /api/oauth/revoke` (RFC 7009) ends an access token, or with a refresh
+  token the whole grant. Tokens carry the scopes the person allowed, narrowed
+  to what the app may still ask for.
+- **People** see the apps they allowed in Settings → Connected apps and take
+  their access away; erasure removes their grants. Allowing, disconnecting
+  (by the person, the app or reuse detection) and every change of an app are
+  audited. Guests do not allow apps.
+- Browser-only apps (calling the token endpoint from a page) are not
+  supported: the endpoints send no CORS headers.
+
 ## Consequences
 
-- Migration 00085 (personal tokens), reversible.
+- Migrations 00085 (personal tokens) and 00086 (OAuth apps), reversible.
 - Scripts written against the bot API's address set work with a personal token
   as well; they act as the person, so what they post carries the person's name.

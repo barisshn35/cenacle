@@ -14,6 +14,7 @@ import {
   LogOutIcon,
   MegaphoneIcon,
   PaletteIcon,
+  PlugIcon,
   ShieldCheckIcon,
   SparklesIcon,
   TypeIcon,
@@ -25,6 +26,8 @@ import { AssistantsPanel } from '../assistants/assistants-panel';
 import { assistantsQuery } from '../assistants/assistants';
 import { TokensPanel } from '../tokens/tokens-panel';
 import { personalTokensQuery } from '../tokens/tokens';
+import { ConnectedAppsPanel } from '../oauth/connected-apps-panel';
+import { authorizedAppsQuery } from '../oauth/oauth';
 import { LANGUAGE_NAMES, LANGUAGES, setLanguage, type Language } from '../../i18n';
 import { getTimeFormat, setTimeFormat, type TimeFormat } from '../../i18n/time-format';
 import { AppearancePanel } from '../appearance/appearance-panel';
@@ -131,6 +134,7 @@ type Tab =
   | 'ai'
   | 'assistants'
   | 'tokens'
+  | 'apps'
   | 'texts'
   | 'announcements'
   | 'signIn';
@@ -156,6 +160,7 @@ export function SettingsDialog({
   const meta = useQuery(metaQuery).data;
   const assistants = useQuery({ ...assistantsQuery, enabled: open });
   const tokens = useQuery({ ...personalTokensQuery, enabled: open, retry: false });
+  const apps = useQuery({ ...authorizedAppsQuery, enabled: open, retry: false });
   const privacyUrl = meta?.privacy_url;
   const groups: { label?: string; tabs: Tab[] }[] = [
     {
@@ -169,6 +174,8 @@ export function SettingsDialog({
         ...(assistants.data?.allowed ? (['assistants'] as Tab[]) : []),
         // Only where the administrators allow personal tokens (ADR 0061).
         ...(tokens.data?.allowed ? (['tokens'] as Tab[]) : []),
+        // Once the person allowed an app (ADR 0061).
+        ...(apps.data?.length ? (['apps'] as Tab[]) : []),
       ],
     },
     ...(admin
@@ -184,6 +191,7 @@ export function SettingsDialog({
     ai: SparklesIcon,
     assistants: BotIcon,
     tokens: KeyRoundIcon,
+    apps: PlugIcon,
     texts: TypeIcon,
     announcements: MegaphoneIcon,
     signIn: ShieldCheckIcon,
@@ -266,6 +274,7 @@ export function SettingsDialog({
           {tab === 'ai' && <AISettingsPanel />}
           {tab === 'assistants' && <AssistantsPanel />}
           {tab === 'tokens' && <TokensPanel />}
+          {tab === 'apps' && <ConnectedAppsPanel />}
           {tab === 'notifications' && <NotificationsPanel />}
           {tab === 'announcements' && <AnnouncementsPanel />}
           {tab === 'signIn' && <WebAppPanel />}

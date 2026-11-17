@@ -10,6 +10,13 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- OAuth 2.0 apps (ADR 0061): administrators register apps (System console → Apps), with a
+  secret or public with PKCE alone; people allow them on a consent page and see and
+  disconnect them in Settings → Connected apps. Authorization code with PKCE S256 only, exact
+  redirect addresses, one-minute single-use codes, hour-long access tokens and refresh tokens
+  that rotate, whose reuse ends the grant; revocation per RFC 7009. App tokens follow the same
+  rules as personal tokens. Endpoints: `/api/oauth/authorize`, `/api/oauth/token`,
+  `/api/oauth/revoke`. Migration 00086.
 - Personal access tokens (ADR 0061): once administrators allow them (System console →
   Security), people make tokens in Settings → API tokens for their own scripts and tools,
   `read` or `read`+`write`, for up to a year. They act as the person on the REST API but never

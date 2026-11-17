@@ -144,6 +144,8 @@ func Authenticate(s *Sessions, c Cookies, trustProxy bool, log *slog.Logger) fun
 				p, err = s.authenticateAssistant(r.Context(), token)
 			case isPersonalToken(token):
 				p, err = s.authenticatePersonal(r.Context(), token)
+			case isOAuthAccessToken(token):
+				p, err = s.authenticateOAuth(r.Context(), token)
 			default:
 				p, err = s.Authenticate(r.Context(), token, ClientInfo{UserAgent: r.UserAgent(), IP: ip})
 			}

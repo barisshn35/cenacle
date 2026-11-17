@@ -579,6 +579,7 @@
     "endedOthers_one": "{{count}} device was signed out.",
     "endedOthers_other": "{{count}} devices were signed out.",
     "tabs": {
+      "apps": "Connected apps",
       "tokens": "API tokens",
       "assistants": "Assistants",
       "account": "Account and devices",
@@ -593,6 +594,7 @@
     "adminGroup": "Workspace · admin",
     "cenacleId": "Cenacle ID account",
     "sections": {
+      "apps": "Apps you allowed to act for you.",
       "tokens": "Tokens for your own scripts and tools that call the Cenacle API as you.",
       "assistants": "Connect AI assistants that read with you and draft for you (MCP).",
       "account": "Your Cenacle ID account and the devices signed in to it.",
@@ -1440,6 +1442,42 @@
     "nothingPlanned": "Nothing planned.",
     "dayCount_one": "{{count}} meeting",
     "dayCount_other": "{{count}} meetings"
+  },
+  "oauth": {
+    "title": "Allow {{app}} to act for you?",
+    "as": "You are signed in as {{name}}.",
+    "may": "The app may",
+    "back": "Afterwards your browser goes back to {{origin}}.",
+    "revoke": "You can take its access away at any time in Settings → Connected apps.",
+    "allow": "Allow",
+    "refuse": "Refuse",
+    "expired": {
+      "title": "This request is no longer open",
+      "reason": "It expired or was answered already."
+    },
+    "errors": {
+      "action": "Go back to the app and start again.",
+      "unknown_app": {
+        "title": "This app is not known here",
+        "reason": "The app is not registered on this server, or administrators disabled it."
+      },
+      "bad_redirect": {
+        "title": "The app's request is not valid",
+        "reason": "It asked to send you to an address it is not registered with, so nothing was sent."
+      },
+      "unavailable": {
+        "title": "The request could not be read",
+        "reason": "The server could not check it just now."
+      }
+    },
+    "connected": {
+      "hint": "Apps you allowed act for you with what you allowed. Taking an app's access away stops it at once.",
+      "none": "No apps yet.",
+      "since": "since {{date}}",
+      "disconnect": "Take access away",
+      "disconnectTitle": "Take access away from {{name}}?",
+      "disconnectHint": "The app stops reaching Cenacle at once; to use it again, you allow it again."
+    }
   },
   "tokens": {
     "what": "Use the API with your own tools",
@@ -2879,6 +2917,37 @@
     "choose": "Choose…"
   },
   "console": {
+    "oauthApps": {
+      "hint": "Apps people may allow to act for them (OAuth 2.0: authorization code with PKCE). Apps send people to {{authorize}}; their tokens act as those people, never administer, and stop when people take access away.",
+      "register": "Register an app",
+      "registerSubmit": "Register",
+      "editTitle": "Edit {{name}}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "name": "Name",
+      "description": "Description (shown to people)",
+      "homepage": "Homepage",
+      "redirects": "Redirect addresses (one per line)",
+      "redirectsHint": "https addresses, http://127.0.0.1 or localhost for apps on people's computers (any port), or an app's own scheme such as com.example.app:/callback.",
+      "mayAsk": "The app may ask to",
+      "hasSecret": "The app keeps a secret",
+      "hasSecretHint": "For apps running on a server. Apps on people's computers or phones cannot keep one and prove themselves with PKCE alone.",
+      "none": "No apps yet.",
+      "confidential": "With a secret",
+      "public": "Public",
+      "people_one": "{{count}} person allowed it",
+      "people_other": "{{count}} people allowed it",
+      "disabled": "Disabled",
+      "clientId": "Client ID",
+      "edit": "Edit",
+      "newSecret": "New secret",
+      "secret": "Client secret",
+      "secretTitle": "Secret of {{name}}",
+      "secretOnce": "Copy it now: it is not shown again. A new secret replaces the old one at once.",
+      "removeTitle": "Delete {{name}}?",
+      "removeHint_one": "{{count}} person loses the access they gave it; its tokens stop at once.",
+      "removeHint_other": "{{count}} people lose the access they gave it; its tokens stop at once."
+    },
     "personalTokens": {
       "title": "Personal access tokens",
       "allow": "Let people make personal access tokens",
@@ -2941,6 +3010,7 @@
       "overview": "Overview",
       "people": "People",
       "workspaces": "Workspaces",
+      "apps": "Apps",
       "bots": "Bots",
       "jobs": "Background jobs",
       "notifications": "Notifications",
@@ -2952,6 +3022,7 @@
       "overview": "The installation at a glance and its settings.",
       "people": "Everyone who signed in, across workspaces. Accounts are managed in Cenacle ID.",
       "workspaces": "Every workspace and its size.",
+      "apps": "Apps people may allow to act for them with OAuth.",
       "bots": "Every bot of every workspace. A bot turned off cannot use its tokens or webhooks.",
       "jobs": "Work the server does in the background, by kind, and the latest failures.",
       "notifications": "What notifications outside the app may show. Lock screens and inboxes show them.",

@@ -20,6 +20,8 @@ import { queryClient } from './query-client';
 import { ChannelIndex } from './chat/channel-index';
 import { InvitePage } from './chat/invite-page';
 import { GuestPage } from './chat/guest-links';
+import { ConsentPage } from './oauth/consent-page';
+import { validateConsentSearch } from './oauth/oauth';
 
 const rootRoute = createRootRoute({
   component: RootLayout,
@@ -62,6 +64,14 @@ const inviteRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/invite/$token',
   component: InvitePage,
+});
+
+// An app's request for access (ADR 0061), answered by the signed-in person.
+const consentRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/oauth/consent',
+  validateSearch: validateConsentSearch,
+  component: ConsentPage,
 });
 
 export interface ChannelSearch {
@@ -167,6 +177,7 @@ export const router = createRouter({
       indexRoute,
       workspaceRoute,
       inviteRoute,
+      consentRoute,
       channelRoute,
       calendarRoute,
       meetingRoute,

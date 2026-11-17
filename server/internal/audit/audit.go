@@ -54,13 +54,17 @@ const (
 	PersonalTokenCreated  = "personal_token.created" //nolint:gosec // an event name, not a credential
 	PersonalTokenRevoked  = "personal_token.revoked" //nolint:gosec // an event name, not a credential
 	PersonalTokensChanged = "personal_token.policy_changed"
-	CommandCreated        = "bot.command_created"
-	CommandDeleted        = "bot.command_deleted"
-	SubscribedTo          = "bot.subscription_created"
-	GroupMappingSet       = "workspace.group_mapping_set"
-	UITextsChanged        = "ui_texts.changed"
-	GroupMappingDeleted   = "workspace.group_mapping_deleted"
-	ChannelGroupsSet      = "channel.groups_set"
+	// OAuth apps (ADR 0061).
+	OAuthAppChanged      = "instance.oauth_app_changed"
+	OAuthAppAllowed      = "oauth.app_allowed"
+	OAuthAppDisconnected = "oauth.app_disconnected"
+	CommandCreated       = "bot.command_created"
+	CommandDeleted       = "bot.command_deleted"
+	SubscribedTo         = "bot.subscription_created"
+	GroupMappingSet      = "workspace.group_mapping_set"
+	UITextsChanged       = "ui_texts.changed"
+	GroupMappingDeleted  = "workspace.group_mapping_deleted"
+	ChannelGroupsSet     = "channel.groups_set"
 	// A group's name changed at Cenacle ID (ADR 0046): its mappings followed,
 	// gave way to a mapping of the new name, or wait for an administrator.
 	GroupMappingRenamed     = "workspace.group_mapping_renamed"

@@ -3336,6 +3336,18 @@ type Author struct {
 	IsBot *bool `json:"is_bot,omitempty"`
 }
 
+// AuthorizedApp defines model for AuthorizedApp.
+type AuthorizedApp struct {
+	AppId       openapi_types.UUID `json:"app_id"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	HomepageUrl string             `json:"homepage_url"`
+	Id          openapi_types.UUID `json:"id"`
+	LastUsedAt  *time.Time         `json:"last_used_at,omitempty"`
+	Name        string             `json:"name"`
+	Scopes      []TokenScope       `json:"scopes"`
+}
+
 // AutomodRule defines model for AutomodRule.
 type AutomodRule struct {
 	// Action block: the message is not sent; flag: it is sent and reported.
@@ -4999,6 +5011,93 @@ type NotificationSettings struct {
 
 // NotificationSound A built-in sound, 'none', or 'user:<sound id>' for one you uploaded.
 type NotificationSound = string
+
+// OAuthAnswer defines model for OAuthAnswer.
+type OAuthAnswer struct {
+	Approve bool `json:"approve"`
+}
+
+// OAuthApp defines model for OAuthApp.
+type OAuthApp struct {
+	// Confidential The app has a secret; public apps prove themselves with PKCE alone.
+	Confidential bool      `json:"confidential"`
+	CreatedAt    time.Time `json:"created_at"`
+	Description  string    `json:"description"`
+	Disabled     bool      `json:"disabled"`
+	HomepageUrl  string    `json:"homepage_url"`
+
+	// Id The app's client_id.
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+
+	// People How many people allowed it.
+	People       int64        `json:"people"`
+	RedirectUris []string     `json:"redirect_uris"`
+	Scopes       []TokenScope `json:"scopes"`
+}
+
+// OAuthAppCreated defines model for OAuthAppCreated.
+type OAuthAppCreated struct {
+	// ClientSecret Shown once; absent for public apps.
+	ClientSecret *string `json:"client_secret,omitempty"`
+
+	// Confidential The app has a secret; public apps prove themselves with PKCE alone.
+	Confidential bool      `json:"confidential"`
+	CreatedAt    time.Time `json:"created_at"`
+	Description  string    `json:"description"`
+	Disabled     bool      `json:"disabled"`
+	HomepageUrl  string    `json:"homepage_url"`
+
+	// Id The app's client_id.
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+
+	// People How many people allowed it.
+	People       int64        `json:"people"`
+	RedirectUris []string     `json:"redirect_uris"`
+	Scopes       []TokenScope `json:"scopes"`
+}
+
+// OAuthAppInput defines model for OAuthAppInput.
+type OAuthAppInput struct {
+	// Confidential Only when registering.
+	Confidential bool         `json:"confidential"`
+	Description  *string      `json:"description,omitempty"`
+	Disabled     *bool        `json:"disabled,omitempty"`
+	HomepageUrl  *string      `json:"homepage_url,omitempty"`
+	Name         string       `json:"name"`
+	RedirectUris []string     `json:"redirect_uris"`
+	Scopes       []TokenScope `json:"scopes"`
+}
+
+// OAuthAppSecret defines model for OAuthAppSecret.
+type OAuthAppSecret struct {
+	ClientSecret string `json:"client_secret"`
+}
+
+// OAuthAppSummary defines model for OAuthAppSummary.
+type OAuthAppSummary struct {
+	Description string             `json:"description"`
+	HomepageUrl string             `json:"homepage_url"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+}
+
+// OAuthConsent defines model for OAuthConsent.
+type OAuthConsent struct {
+	App       OAuthAppSummary    `json:"app"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// RedirectOrigin Where the browser is sent back to.
+	RedirectOrigin string       `json:"redirect_origin"`
+	Scopes         []TokenScope `json:"scopes"`
+}
+
+// OAuthRedirect defines model for OAuthRedirect.
+type OAuthRedirect struct {
+	RedirectTo string `json:"redirect_to"`
+}
 
 // OutOfOffice defines model for OutOfOffice.
 type OutOfOffice struct {
@@ -6876,6 +6975,12 @@ type SetMailServerJSONRequestBody = MailServer
 // SetNotificationPolicyJSONRequestBody defines body for SetNotificationPolicy for application/json ContentType.
 type SetNotificationPolicyJSONRequestBody = NotificationPolicy
 
+// CreateOAuthAppJSONRequestBody defines body for CreateOAuthApp for application/json ContentType.
+type CreateOAuthAppJSONRequestBody = OAuthAppInput
+
+// UpdateOAuthAppJSONRequestBody defines body for UpdateOAuthApp for application/json ContentType.
+type UpdateOAuthAppJSONRequestBody = OAuthAppInput
+
 // SetPersonalTokensPolicyJSONRequestBody defines body for SetPersonalTokensPolicy for application/json ContentType.
 type SetPersonalTokensPolicyJSONRequestBody = PersonalTokensPolicy
 
@@ -7170,6 +7275,9 @@ type AddGroupMembersJSONRequestBody AddGroupMembersJSONBody
 // SetGroupManagerJSONRequestBody defines body for SetGroupManager for application/json ContentType.
 type SetGroupManagerJSONRequestBody SetGroupManagerJSONBody
 
+// AnswerOAuthRequestJSONRequestBody defines body for AnswerOAuthRequest for application/json ContentType.
+type AnswerOAuthRequestJSONRequestBody = OAuthAnswer
+
 // UpdatePlaybookJSONRequestBody defines body for UpdatePlaybook for application/json ContentType.
 type UpdatePlaybookJSONRequestBody = PlaybookInput
 
@@ -7441,6 +7549,21 @@ type ServerInterface interface {
 	// SetNotificationPolicy Choose what notifications outside the app may show
 	// (PUT /api/admin/notification-policy)
 	SetNotificationPolicy(w http.ResponseWriter, r *http.Request)
+	// ListOAuthApps OAuth apps of the installation
+	// (GET /api/admin/oauth-apps)
+	ListOAuthApps(w http.ResponseWriter, r *http.Request)
+	// CreateOAuthApp Register an OAuth app (its secret is shown once)
+	// (POST /api/admin/oauth-apps)
+	CreateOAuthApp(w http.ResponseWriter, r *http.Request)
+	// DeleteOAuthApp Remove an OAuth app with everything people allowed it
+	// (DELETE /api/admin/oauth-apps/{id})
+	DeleteOAuthApp(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateOAuthApp Change or disable an OAuth app (whether it has a secret stays)
+	// (PUT /api/admin/oauth-apps/{id})
+	UpdateOAuthApp(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RotateOAuthAppSecret Give an app a new secret (the old one stops at once; shown once)
+	// (POST /api/admin/oauth-apps/{id}/secret)
+	RotateOAuthAppSecret(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AdminOverview The installation at a glance (instance administrators)
 	// (GET /api/admin/overview)
 	AdminOverview(w http.ResponseWriter, r *http.Request)
@@ -8026,6 +8149,12 @@ type ServerInterface interface {
 	// SetMyAppearance Save your appearance settings (they follow you to every device)
 	// (PUT /api/me/appearance)
 	SetMyAppearance(w http.ResponseWriter, r *http.Request)
+	// ListAuthorizedApps Apps you allowed to act for you
+	// (GET /api/me/apps)
+	ListAuthorizedApps(w http.ResponseWriter, r *http.Request)
+	// DisconnectAuthorizedApp Take an app's access away (its tokens stop at once)
+	// (DELETE /api/me/apps/{id})
+	DisconnectAuthorizedApp(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListAssistantDrafts Drafts your assistants left in message boxes
 	// (GET /api/me/assistant-drafts)
 	ListAssistantDrafts(w http.ResponseWriter, r *http.Request)
@@ -8194,6 +8323,12 @@ type ServerInterface interface {
 	// GetMeta What the server offers, before signing in
 	// (GET /api/meta)
 	GetMeta(w http.ResponseWriter, r *http.Request)
+	// GetOAuthRequest An app's request for access, to answer on the consent page (ADR 0061)
+	// (GET /api/oauth/requests/{id})
+	GetOAuthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AnswerOAuthRequest Allow or refuse an app's request (once)
+	// (POST /api/oauth/requests/{id})
+	AnswerOAuthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetPicture A profile picture or workspace icon
 	// (GET /api/pictures/{picture_id})
 	GetPicture(w http.ResponseWriter, r *http.Request, pictureId openapi_types.UUID, params GetPictureParams)
@@ -8677,6 +8812,36 @@ func (_ Unimplemented) GetNotificationPolicy(w http.ResponseWriter, r *http.Requ
 // SetNotificationPolicy Choose what notifications outside the app may show
 // (PUT /api/admin/notification-policy)
 func (_ Unimplemented) SetNotificationPolicy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOAuthApps OAuth apps of the installation
+// (GET /api/admin/oauth-apps)
+func (_ Unimplemented) ListOAuthApps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateOAuthApp Register an OAuth app (its secret is shown once)
+// (POST /api/admin/oauth-apps)
+func (_ Unimplemented) CreateOAuthApp(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteOAuthApp Remove an OAuth app with everything people allowed it
+// (DELETE /api/admin/oauth-apps/{id})
+func (_ Unimplemented) DeleteOAuthApp(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOAuthApp Change or disable an OAuth app (whether it has a secret stays)
+// (PUT /api/admin/oauth-apps/{id})
+func (_ Unimplemented) UpdateOAuthApp(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RotateOAuthAppSecret Give an app a new secret (the old one stops at once; shown once)
+// (POST /api/admin/oauth-apps/{id}/secret)
+func (_ Unimplemented) RotateOAuthAppSecret(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9850,6 +10015,18 @@ func (_ Unimplemented) SetMyAppearance(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAuthorizedApps Apps you allowed to act for you
+// (GET /api/me/apps)
+func (_ Unimplemented) ListAuthorizedApps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DisconnectAuthorizedApp Take an app's access away (its tokens stop at once)
+// (DELETE /api/me/apps/{id})
+func (_ Unimplemented) DisconnectAuthorizedApp(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAssistantDrafts Drafts your assistants left in message boxes
 // (GET /api/me/assistant-drafts)
 func (_ Unimplemented) ListAssistantDrafts(w http.ResponseWriter, r *http.Request) {
@@ -10183,6 +10360,18 @@ func (_ Unimplemented) SetGroupManager(w http.ResponseWriter, r *http.Request, g
 // GetMeta What the server offers, before signing in
 // (GET /api/meta)
 func (_ Unimplemented) GetMeta(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOAuthRequest An app's request for access, to answer on the consent page (ADR 0061)
+// (GET /api/oauth/requests/{id})
+func (_ Unimplemented) GetOAuthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AnswerOAuthRequest Allow or refuse an app's request (once)
+// (POST /api/oauth/requests/{id})
+func (_ Unimplemented) AnswerOAuthRequest(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11389,6 +11578,112 @@ func (siw *ServerInterfaceWrapper) SetNotificationPolicy(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetNotificationPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOAuthApps operation middleware
+func (siw *ServerInterfaceWrapper) ListOAuthApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOAuthApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOAuthApp operation middleware
+func (siw *ServerInterfaceWrapper) CreateOAuthApp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOAuthApp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteOAuthApp operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOAuthApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteOAuthApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOAuthApp operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOAuthApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOAuthApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateOAuthAppSecret operation middleware
+func (siw *ServerInterfaceWrapper) RotateOAuthAppSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateOAuthAppSecret(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16757,6 +17052,46 @@ func (siw *ServerInterfaceWrapper) SetMyAppearance(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListAuthorizedApps operation middleware
+func (siw *ServerInterfaceWrapper) ListAuthorizedApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAuthorizedApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectAuthorizedApp operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectAuthorizedApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectAuthorizedApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAssistantDrafts operation middleware
 func (siw *ServerInterfaceWrapper) ListAssistantDrafts(w http.ResponseWriter, r *http.Request) {
 
@@ -17954,6 +18289,58 @@ func (siw *ServerInterfaceWrapper) GetMeta(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMeta(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOAuthRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetOAuthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOAuthRequest(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerOAuthRequest operation middleware
+func (siw *ServerInterfaceWrapper) AnswerOAuthRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerOAuthRequest(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21779,6 +22166,33 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/admin/personal-tokens", wrapper.SetPersonalTokensPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/oauth/requests/{id}", wrapper.GetOAuthRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/oauth/requests/{id}", wrapper.AnswerOAuthRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/me/apps", wrapper.ListAuthorizedApps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/me/apps/{id}", wrapper.DisconnectAuthorizedApp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/oauth-apps", wrapper.ListOAuthApps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/oauth-apps", wrapper.CreateOAuthApp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/admin/oauth-apps/{id}", wrapper.DeleteOAuthApp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/oauth-apps/{id}", wrapper.UpdateOAuthApp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/oauth-apps/{id}/secret", wrapper.RotateOAuthAppSecret)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/admin/test-email", wrapper.SendTestEmail)

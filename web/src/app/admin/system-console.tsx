@@ -6,6 +6,7 @@ import {
   BuildingIcon,
   GaugeIcon,
   GlobeIcon,
+  PlugIcon,
   DownloadIcon,
   LogOutIcon,
   UserXIcon,
@@ -30,6 +31,7 @@ import { boardCell, boardRow } from '../shell/board-styles';
 import { SideNavDialog } from '../shell/side-nav-dialog';
 import { formatSize } from '../chat/files';
 import { AuditPanel } from './audit-panel';
+import { OAuthAppsPanel } from './oauth-apps';
 import { MailServerSection } from './mail-server';
 import { SoundDefaultsSection } from './sound-defaults';
 import { useSystemConsole } from './console-state';
@@ -46,6 +48,7 @@ type Section =
   | 'people'
   | 'workspaces'
   | 'bots'
+  | 'apps'
   | 'jobs'
   | 'notifications'
   | 'security'
@@ -98,6 +101,7 @@ export function SystemConsole({ onOpenChange }: { onOpenChange: (open: boolean) 
                 count: overview.data ? Number(overview.data.counts.workspaces) : undefined,
               },
               { key: 'bots', label: t('console.names.bots'), icon: BotIcon },
+              { key: 'apps', label: t('console.names.apps'), icon: PlugIcon },
               { key: 'jobs', label: t('console.names.jobs'), icon: ActivityIcon },
               { key: 'notifications', label: t('console.names.notifications'), icon: BellIcon },
               { key: 'security', label: t('console.names.security'), icon: ShieldIcon },
@@ -112,6 +116,7 @@ export function SystemConsole({ onOpenChange }: { onOpenChange: (open: boolean) 
           {section === 'people' && <PeoplePanel />}
           {section === 'workspaces' && <WorkspacesPanel />}
           {section === 'bots' && <BotsPanel />}
+          {section === 'apps' && <OAuthAppsPanel />}
           {section === 'jobs' && <JobsPanel overview={overview.data} />}
           {section === 'notifications' && <NotificationsPanel />}
           {section === 'security' && <SecurityPanel />}

@@ -865,6 +865,155 @@ paths:
               schema: { $ref: '#/components/schemas/PersonalTokensPolicy' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/oauth/requests/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [profiles]
+      operationId: getOAuthRequest
+      summary: An app's request for access, to answer on the consent page (ADR 0061)
+      description: |
+        Apps send people to `GET /api/oauth/authorize` (authorization code with PKCE S256);
+        Cenacle checks the request and opens its consent page with it. The token and
+        revocation endpoints are `POST /api/oauth/token` and `POST /api/oauth/revoke`
+        (forms, RFC 6749 and RFC 7009).
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthConsent' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [profiles]
+      operationId: answerOAuthRequest
+      summary: Allow or refuse an app's request (once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthAnswer' }
+      responses:
+        '200':
+          description: Where the browser goes next (the app's address with a code or an error).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthRedirect' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/me/apps:
+    get:
+      tags: [profiles]
+      operationId: listAuthorizedApps
+      summary: Apps you allowed to act for you
+      responses:
+        '200':
+          description: The apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apps]
+                properties:
+                  apps: { type: array, items: { $ref: '#/components/schemas/AuthorizedApp' } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/me/apps/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [profiles]
+      operationId: disconnectAuthorizedApp
+      summary: Take an app's access away (its tokens stop at once)
+      responses:
+        '204': { description: Disconnected. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/admin/oauth-apps:
+    get:
+      tags: [admin]
+      operationId: listOAuthApps
+      summary: OAuth apps of the installation
+      responses:
+        '200':
+          description: The apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apps]
+                properties:
+                  apps: { type: array, items: { $ref: '#/components/schemas/OAuthApp' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [admin]
+      operationId: createOAuthApp
+      summary: Register an OAuth app (its secret is shown once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthAppInput' }
+      responses:
+        '201':
+          description: The app; client_id is its id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthAppCreated' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/admin/oauth-apps/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [admin]
+      operationId: updateOAuthApp
+      summary: Change or disable an OAuth app (whether it has a secret stays)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthAppInput' }
+      responses:
+        '200':
+          description: The app.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthApp' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [admin]
+      operationId: deleteOAuthApp
+      summary: Remove an OAuth app with everything people allowed it
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/admin/oauth-apps/{id}/secret:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [admin]
+      operationId: rotateOAuthAppSecret
+      summary: Give an app a new secret (the old one stops at once; shown once)
+      responses:
+        '200':
+          description: The new secret.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthAppSecret' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/admin/test-email:
     post:
       tags: [admin]
@@ -10974,6 +11123,81 @@ components:
         created_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
         last_used_at: { type: string, format: date-time, nullable: true }
+    OAuthAppSummary:
+      type: object
+      required: [id, name, description, homepage_url]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        homepage_url: { type: string }
+    OAuthConsent:
+      type: object
+      required: [id, app, scopes, redirect_origin, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        app: { $ref: '#/components/schemas/OAuthAppSummary' }
+        scopes: { type: array, items: { $ref: '#/components/schemas/TokenScope' } }
+        redirect_origin: { type: string, description: Where the browser is sent back to. }
+        expires_at: { type: string, format: date-time }
+    OAuthAnswer:
+      type: object
+      required: [approve]
+      properties:
+        approve: { type: boolean }
+    OAuthRedirect:
+      type: object
+      required: [redirect_to]
+      properties:
+        redirect_to: { type: string }
+    AuthorizedApp:
+      type: object
+      required: [id, app_id, name, description, homepage_url, scopes, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        app_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        homepage_url: { type: string }
+        scopes: { type: array, items: { $ref: '#/components/schemas/TokenScope' } }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+    OAuthApp:
+      type: object
+      required: [id, name, description, homepage_url, redirect_uris, scopes, confidential, disabled, people, created_at]
+      properties:
+        id: { type: string, format: uuid, description: The app's client_id. }
+        name: { type: string }
+        description: { type: string }
+        homepage_url: { type: string }
+        redirect_uris: { type: array, items: { type: string } }
+        scopes: { type: array, items: { $ref: '#/components/schemas/TokenScope' } }
+        confidential: { type: boolean, description: The app has a secret; public apps prove themselves with PKCE alone. }
+        disabled: { type: boolean }
+        people: { type: integer, format: int64, description: How many people allowed it. }
+        created_at: { type: string, format: date-time }
+    OAuthAppInput:
+      type: object
+      required: [name, redirect_uris, scopes, confidential]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 300 }
+        homepage_url: { type: string, maxLength: 2000 }
+        redirect_uris: { type: array, items: { type: string }, minItems: 1, maxItems: 10 }
+        scopes: { type: array, items: { $ref: '#/components/schemas/TokenScope' }, minItems: 1 }
+        confidential: { type: boolean, description: Only when registering. }
+        disabled: { type: boolean }
+    OAuthAppCreated:
+      allOf:
+        - $ref: '#/components/schemas/OAuthApp'
+        - type: object
+          properties:
+            client_secret: { type: string, description: Shown once; absent for public apps. }
+    OAuthAppSecret:
+      type: object
+      required: [client_secret]
+      properties:
+        client_secret: { type: string }
     PersonalTokensPolicy:
       type: object
       required: [enabled]

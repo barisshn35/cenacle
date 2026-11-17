@@ -903,6 +903,60 @@ type NotifyCursor struct {
 	CursorUser pgtype.UUID `json:"cursor_user"`
 }
 
+type OauthApp struct {
+	ID           pgtype.UUID        `json:"id"`
+	Name         string             `json:"name"`
+	Description  string             `json:"description"`
+	HomepageUrl  string             `json:"homepage_url"`
+	RedirectUris []string           `json:"redirect_uris"`
+	Scopes       []string           `json:"scopes"`
+	SecretHash   []byte             `json:"secret_hash"`
+	CreatedBy    pgtype.UUID        `json:"created_by"`
+	CreatedAt    time.Time          `json:"created_at"`
+	UpdatedAt    time.Time          `json:"updated_at"`
+	DisabledAt   pgtype.Timestamptz `json:"disabled_at"`
+}
+
+type OauthCode struct {
+	CodeHash      []byte      `json:"code_hash"`
+	GrantID       pgtype.UUID `json:"grant_id"`
+	RedirectUri   string      `json:"redirect_uri"`
+	CodeChallenge string      `json:"code_challenge"`
+	Scopes        []string    `json:"scopes"`
+	ExpiresAt     time.Time   `json:"expires_at"`
+}
+
+type OauthGrant struct {
+	ID         pgtype.UUID        `json:"id"`
+	AppID      pgtype.UUID        `json:"app_id"`
+	UserID     pgtype.UUID        `json:"user_id"`
+	Scopes     []string           `json:"scopes"`
+	CreatedAt  time.Time          `json:"created_at"`
+	UpdatedAt  time.Time          `json:"updated_at"`
+	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
+}
+
+type OauthRequest struct {
+	ID            pgtype.UUID `json:"id"`
+	AppID         pgtype.UUID `json:"app_id"`
+	RedirectUri   string      `json:"redirect_uri"`
+	Scopes        []string    `json:"scopes"`
+	State         string      `json:"state"`
+	CodeChallenge string      `json:"code_challenge"`
+	ExpiresAt     time.Time   `json:"expires_at"`
+}
+
+type OauthToken struct {
+	ID        pgtype.UUID        `json:"id"`
+	GrantID   pgtype.UUID        `json:"grant_id"`
+	Kind      string             `json:"kind"`
+	TokenHash []byte             `json:"token_hash"`
+	Scopes    []string           `json:"scopes"`
+	CreatedAt time.Time          `json:"created_at"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	UsedAt    pgtype.Timestamptz `json:"used_at"`
+}
+
 type OooReply struct {
 	UserID    pgtype.UUID `json:"user_id"`
 	ChannelID pgtype.UUID `json:"channel_id"`

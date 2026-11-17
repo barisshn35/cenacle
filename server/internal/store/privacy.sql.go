@@ -388,6 +388,7 @@ UNION ALL SELECT 'edited_canvas', to_jsonb(c) FROM canvases c WHERE c.updated_by
 UNION ALL SELECT 'shared_document_version', to_jsonb(v) - 'state' FROM doc_versions v WHERE v.created_by = $1
 UNION ALL SELECT 'dlp_incident', to_jsonb(i) FROM dlp_incidents i WHERE i.user_id = $1
 UNION ALL SELECT 'personal_token', to_jsonb(pt) - 'token_hash' FROM personal_tokens pt WHERE pt.user_id = $1
+UNION ALL SELECT 'oauth_grant', to_jsonb(og) || jsonb_build_object('app', oa.name) FROM oauth_grants og JOIN oauth_apps oa ON oa.id = og.app_id WHERE og.user_id = $1
 UNION ALL SELECT 'admin_role', to_jsonb(ar) FROM admin_roles ar JOIN admin_role_members arm ON arm.role_id = ar.id WHERE arm.user_id = $1
 UNION ALL SELECT 'created_channel_tab', to_jsonb(t) FROM channel_tabs t WHERE t.created_by = $1
 UNION ALL SELECT 'created_channel_feed', to_jsonb(f) FROM channel_feeds f WHERE f.created_by = $1
@@ -397,6 +398,7 @@ UNION ALL SELECT 'created_sticker_pack', to_jsonb(k) FROM sticker_packs k WHERE 
 UNION ALL SELECT 'created_mention_group', to_jsonb(g) FROM mention_groups g WHERE g.created_by = $1
 UNION ALL SELECT 'created_playbook', to_jsonb(p) FROM playbooks p WHERE p.created_by = $1
 UNION ALL SELECT 'created_workflow', to_jsonb(w) - ARRAY['webhook_hash', 'secret'] FROM workflows w WHERE w.created_by = $1
+UNION ALL SELECT 'created_oauth_app', to_jsonb(a) - 'secret_hash' FROM oauth_apps a WHERE a.created_by = $1
 UNION ALL SELECT 'created_bot', to_jsonb(b) - 'interactions_secret' FROM bots b WHERE b.created_by = $1
 UNION ALL SELECT 'created_bot_token', to_jsonb(t) - 'token_hash' FROM bot_tokens t WHERE t.created_by = $1
 UNION ALL SELECT 'created_slash_command', to_jsonb(c) - 'secret' FROM slash_commands c WHERE c.created_by = $1
