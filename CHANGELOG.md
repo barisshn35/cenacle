@@ -10,6 +10,12 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Administrative roles (ADR 0060): parts of the system console for people who are not
+  instance administrators, held by people or directory groups. Built in: Viewer, User manager,
+  Compliance officer; instance administrators make more from eight permissions and alone
+  manage roles. A role never reaches people who administer. The session lists the user's
+  permissions; the console's pages per permission come with the next release of the web app.
+  Migration 00084.
 - Content policy (ADR 0059). DLP rules of a workspace (owners and admins, REST API for
   now): payment card numbers, IBANs, Turkish identity numbers, e-mail addresses, secrets and
   patterns of their own (RE2); a rule blocks or records an incident, which never holds the

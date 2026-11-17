@@ -842,7 +842,7 @@ func (h *Handlers) SetLanguage(w http.ResponseWriter, r *http.Request) {
 // SendTestEmail implements api.ServerInterface.
 func (h *Handlers) SendTestEmail(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	if h.MeetingMail == nil || !h.emailAvailable(r.Context()) {

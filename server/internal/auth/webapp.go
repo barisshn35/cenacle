@@ -132,27 +132,18 @@ func (h *Handlers) webAppSetting(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, api.WebAppSetting{Enabled: on, Forced: h.WebApp != nil && h.WebApp.Forced != nil})
 }
 
-func (h *Handlers) requireInstanceAdmin(w http.ResponseWriter, r *http.Request) (Principal, bool) {
+// requireAdmin is RequireAdmin for the request's user.
+func (h *Handlers) requireAdmin(w http.ResponseWriter, r *http.Request, perms ...string) (Principal, bool) {
 	p, ok := RequirePrincipal(w, r, h.Cookies)
 	if !ok {
 		return p, false
 	}
-	if !p.User.IsAdmin {
-		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusForbidden, Code: httpx.CodeForbidden,
-			Detail: "Only server administrators can change this."})
-		return p, false
-	}
-	if !p.AdminNetwork {
-		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusForbidden, Code: CodeAdminNetwork,
-			Detail: "The administration is not available from this network."})
-		return p, false
-	}
-	return p, true
+	return p, RequireAdmin(w, r, p, h.Users, perms...)
 }
 
 // GetWebApp implements api.ServerInterface.
 func (h *Handlers) GetWebApp(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireInstanceAdmin(w, r); !ok {
+	if _, ok := h.requireAdmin(w, r, AdminView, AdminSettings); !ok {
 		return
 	}
 	h.webAppSetting(w, r)
@@ -160,7 +151,7 @@ func (h *Handlers) GetWebApp(w http.ResponseWriter, r *http.Request) {
 
 // SetWebApp implements api.ServerInterface.
 func (h *Handlers) SetWebApp(w http.ResponseWriter, r *http.Request) {
-	p, ok := h.requireInstanceAdmin(w, r)
+	p, ok := h.requireAdmin(w, r, AdminSettings)
 	if !ok {
 		return
 	}

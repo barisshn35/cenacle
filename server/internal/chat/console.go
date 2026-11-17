@@ -39,7 +39,7 @@ func configValue(v any) string {
 // AdminOverview implements api.ServerInterface.
 func (h *Handlers) AdminOverview(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView) {
 		return
 	}
 	ctx := r.Context()
@@ -187,7 +187,7 @@ func (h *Handlers) jobStates(ctx context.Context) ([]jobRow, []failureRow, error
 // AdminListUsers implements api.ServerInterface.
 func (h *Handlers) AdminListUsers(w http.ResponseWriter, r *http.Request, params api.AdminListUsersParams) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView) {
 		return
 	}
 	arg := store.AdminListUsersParams{Q: strings.TrimSpace(deref1(params.Q))}
@@ -233,15 +233,19 @@ func (h *Handlers) AdminListUsers(w http.ResponseWriter, r *http.Request, params
 // AdminEndUserSessions implements api.ServerInterface.
 func (h *Handlers) AdminEndUserSessions(w http.ResponseWriter, r *http.Request, userID openapi_types.UUID) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSessions) {
 		return
 	}
 	ctx := r.Context()
-	if _, err := h.Queries.GetUser(ctx, pgUUID(userID)); isNoRows(err) {
+	target, err := h.Queries.GetUser(ctx, pgUUID(userID))
+	if isNoRows(err) {
 		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusNotFound, Code: httpx.CodeNotFound, Detail: "No such person."})
 		return
 	} else if err != nil {
 		h.unavailable(w, r, "get user", err)
+		return
+	}
+	if !h.mayActOn(w, r, p, target) {
 		return
 	}
 	if _, err := h.Queries.DeleteOtherSessions(ctx, store.DeleteOtherSessionsParams{UserID: pgUUID(userID), Keep: pgtype.UUID{Valid: true}}); err != nil {
@@ -258,7 +262,7 @@ func (h *Handlers) AdminEndUserSessions(w http.ResponseWriter, r *http.Request, 
 // AdminListWorkspaces implements api.ServerInterface.
 func (h *Handlers) AdminListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView) {
 		return
 	}
 	rows, err := h.Queries.AdminListWorkspaces(r.Context())
@@ -279,7 +283,7 @@ func (h *Handlers) AdminListWorkspaces(w http.ResponseWriter, r *http.Request) {
 // AdminListBots implements api.ServerInterface.
 func (h *Handlers) AdminListBots(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView) {
 		return
 	}
 	rows, err := h.Queries.AdminListBots(r.Context())
@@ -301,7 +305,7 @@ func (h *Handlers) AdminListBots(w http.ResponseWriter, r *http.Request) {
 // AdminSetBotDisabled implements api.ServerInterface.
 func (h *Handlers) AdminSetBotDisabled(w http.ResponseWriter, r *http.Request, botID openapi_types.UUID) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminBots) {
 		return
 	}
 	var in api.AdminSetBotDisabledJSONBody
@@ -323,7 +327,7 @@ func (h *Handlers) AdminSetBotDisabled(w http.ResponseWriter, r *http.Request, b
 // GetNotificationPolicy implements api.ServerInterface.
 func (h *Handlers) GetNotificationPolicy(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView, auth.AdminSettings) {
 		return
 	}
 	pol, err := h.Queries.GetNotificationPolicy(r.Context())
@@ -339,7 +343,7 @@ func (h *Handlers) GetNotificationPolicy(w http.ResponseWriter, r *http.Request)
 // GetSoundDefaults implements api.ServerInterface.
 func (h *Handlers) GetSoundDefaults(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView, auth.AdminSettings) {
 		return
 	}
 	d, err := h.Queries.GetSoundDefaults(r.Context())
@@ -366,7 +370,7 @@ func builtinOrNone(s string) bool {
 // SetSoundDefaults implements api.ServerInterface.
 func (h *Handlers) SetSoundDefaults(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	var in api.SoundDefaults
@@ -393,7 +397,7 @@ func (h *Handlers) SetSoundDefaults(w http.ResponseWriter, r *http.Request) {
 // ApplySoundDefaults implements api.ServerInterface.
 func (h *Handlers) ApplySoundDefaults(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	d, err := h.Queries.GetSoundDefaults(r.Context())
@@ -413,7 +417,7 @@ func (h *Handlers) ApplySoundDefaults(w http.ResponseWriter, r *http.Request) {
 // SetNotificationPolicy implements api.ServerInterface.
 func (h *Handlers) SetNotificationPolicy(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	var in api.NotificationPolicy

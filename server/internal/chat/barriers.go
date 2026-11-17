@@ -55,7 +55,7 @@ func (h *Handlers) barredConversation(w http.ResponseWriter, r *http.Request, pe
 // ListInfoBarriers implements api.ServerInterface.
 func (h *Handlers) ListInfoBarriers(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView, auth.AdminSecurity) {
 		return
 	}
 	rows, err := h.Queries.ListInfoBarriers(r.Context())
@@ -73,7 +73,7 @@ func (h *Handlers) ListInfoBarriers(w http.ResponseWriter, r *http.Request) {
 // CreateInfoBarrier implements api.ServerInterface.
 func (h *Handlers) CreateInfoBarrier(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSecurity) {
 		return
 	}
 	var in api.InfoBarrierInput
@@ -132,7 +132,7 @@ func (h *Handlers) CreateInfoBarrier(w http.ResponseWriter, r *http.Request) {
 // DeleteInfoBarrier implements api.ServerInterface.
 func (h *Handlers) DeleteInfoBarrier(w http.ResponseWriter, r *http.Request, barrierID openapi_types.UUID) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSecurity) {
 		return
 	}
 	barrier, err := h.Queries.DeleteInfoBarrier(r.Context(), pgUUID(barrierID))

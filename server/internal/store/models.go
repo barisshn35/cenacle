@@ -10,6 +10,26 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminRole struct {
+	ID          pgtype.UUID `json:"id"`
+	Key         pgtype.Text `json:"key"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Permissions []string    `json:"permissions"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
+type AdminRoleGroup struct {
+	RoleID    pgtype.UUID `json:"role_id"`
+	GroupName string      `json:"group_name"`
+}
+
+type AdminRoleMember struct {
+	RoleID pgtype.UUID `json:"role_id"`
+	UserID pgtype.UUID `json:"user_id"`
+}
+
 type AiConsent struct {
 	UserID    pgtype.UUID `json:"user_id"`
 	Accepted  bool        `json:"accepted"`

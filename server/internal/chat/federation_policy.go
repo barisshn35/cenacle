@@ -154,7 +154,7 @@ func (h *Handlers) overRate(ctx context.Context, c store.FederationConnection) (
 // GetFederationPolicy implements api.ServerInterface.
 func (h *Handlers) GetFederationPolicy(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView, auth.AdminSettings) {
 		return
 	}
 	pol, err := h.Queries.GetFederationPolicy(r.Context())
@@ -168,7 +168,7 @@ func (h *Handlers) GetFederationPolicy(w http.ResponseWriter, r *http.Request) {
 // SetFederationPolicy implements api.ServerInterface.
 func (h *Handlers) SetFederationPolicy(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	var in api.FederationPolicy

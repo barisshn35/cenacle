@@ -788,6 +788,77 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/roles:
+    get:
+      tags: [admin]
+      operationId: listAdminRoles
+      summary: Administrative roles and who holds them (instance administrators)
+      responses:
+        '200':
+          description: Roles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminRole' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [admin]
+      operationId: createAdminRole
+      summary: Make a role from permissions of the system console (up to 50 roles)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminRoleInput' }
+      responses:
+        '201':
+          description: The role.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRole' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/admin/roles/{role_id}:
+    parameters:
+      - { name: role_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [admin]
+      operationId: updateAdminRole
+      summary: Change a role and who holds it (a built-in role keeps its name and permissions)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminRoleInput' }
+      responses:
+        '200':
+          description: The role.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRole' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [admin]
+      operationId: deleteAdminRole
+      summary: Remove a role made by administrators
+      responses:
+        '204': { description: Removed. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/admin/barriers:
     get:
       tags: [admin]
@@ -11318,6 +11389,58 @@ components:
           description: Files can be shared (an object store is configured).
         max_file_size: { type: integer, format: int64 }
         ai: { type: boolean, description: The operator configured a model (workspaces can turn AI on). }
+        system_admin: { type: boolean, description: An instance administrator (every permission, manages roles). }
+        admin:
+          type: array
+          description: The system console's permissions the user holds (all of them for instance administrators).
+          items: { $ref: '#/components/schemas/AdminPermission' }
+    AdminPermission:
+      type: string
+      enum: [console.view, users.sessions, users.data, workspaces.create, bots.manage, settings.manage, security.manage, audit.manage]
+      description: |
+        console.view: read the system console (overview, people, workspaces, bots, settings);
+        users.sessions: sign people out everywhere; users.data: export and erase people's data;
+        workspaces.create; bots.manage: turn bots off; settings.manage: banner, terms, texts,
+        notifications, sounds, mail server, assistants, web app, federation; security.manage:
+        session policy, end-to-end escrow key, information barriers; audit.manage: the audit
+        log, its export and stream.
+    AdminRoleInput:
+      type: object
+      required: [name, permissions]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 300 }
+        permissions:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/AdminPermission' }
+        user_ids:
+          type: array
+          maxItems: 500
+          items: { type: string, format: uuid }
+        groups:
+          type: array
+          maxItems: 100
+          description: Directory groups whose people hold the role (case does not matter).
+          items: { type: string, minLength: 1, maxLength: 256 }
+    AdminRole:
+      type: object
+      required: [id, key, name, description, permissions, builtin, members, groups]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, nullable: true, enum: [viewer, user_manager, compliance_officer], description: A built-in role's key. }
+        name: { type: string }
+        description: { type: string }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/AdminPermission' }
+        builtin: { type: boolean, description: Its name and permissions are fixed and it cannot be removed. }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/Person' }
+        groups:
+          type: array
+          items: { type: string }
     Logout:
       type: object
       required: [end_session_url]

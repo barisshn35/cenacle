@@ -189,7 +189,7 @@ func (h *Handlers) DeleteAssistantDraft(w http.ResponseWriter, r *http.Request, 
 // GetAssistantsPolicy implements api.ServerInterface.
 func (h *Handlers) GetAssistantsPolicy(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView, auth.AdminSettings) {
 		return
 	}
 	on, err := h.Queries.GetAssistantsEnabled(r.Context())
@@ -203,7 +203,7 @@ func (h *Handlers) GetAssistantsPolicy(w http.ResponseWriter, r *http.Request) {
 // SetAssistantsPolicy implements api.ServerInterface.
 func (h *Handlers) SetAssistantsPolicy(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	var in api.AssistantsPolicy

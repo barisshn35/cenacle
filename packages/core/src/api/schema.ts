@@ -583,6 +583,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/roles': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Administrative roles and who holds them (instance administrators) */
+    get: operations['listAdminRoles'];
+    put?: never;
+    /** Make a role from permissions of the system console (up to 50 roles) */
+    post: operations['createAdminRole'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/roles/{role_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        role_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Change a role and who holds it (a built-in role keeps its name and permissions) */
+    put: operations['updateAdminRole'];
+    post?: never;
+    /** Remove a role made by administrators */
+    delete: operations['deleteAdminRole'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/barriers': {
     parameters: {
       query?: never;
@@ -8226,6 +8264,52 @@ export interface components {
       max_file_size: number;
       /** @description The operator configured a model (workspaces can turn AI on). */
       ai?: boolean;
+      /** @description An instance administrator (every permission */
+      system_admin?: boolean;
+      /** @description The system console's permissions the user holds (all of them for instance administrators). */
+      admin?: components['schemas']['AdminPermission'][];
+    };
+    /**
+     * @description console.view: read the system console (overview, people, workspaces, bots, settings);
+     *     users.sessions: sign people out everywhere; users.data: export and erase people's data;
+     *     workspaces.create; bots.manage: turn bots off; settings.manage: banner, terms, texts,
+     *     notifications, sounds, mail server, assistants, web app, federation; security.manage:
+     *     session policy, end-to-end escrow key, information barriers; audit.manage: the audit
+     *     log, its export and stream.
+     * @enum {string}
+     */
+    AdminPermission:
+      | 'console.view'
+      | 'users.sessions'
+      | 'users.data'
+      | 'workspaces.create'
+      | 'bots.manage'
+      | 'settings.manage'
+      | 'security.manage'
+      | 'audit.manage';
+    AdminRoleInput: {
+      name: string;
+      description?: string;
+      permissions: components['schemas']['AdminPermission'][];
+      user_ids?: string[];
+      /** @description Directory groups whose people hold the role (case does not matter). */
+      groups?: string[];
+    };
+    AdminRole: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * @description A built-in role's key.
+       * @enum {string|null}
+       */
+      key: 'viewer' | 'user_manager' | 'compliance_officer' | null;
+      name: string;
+      description: string;
+      permissions: components['schemas']['AdminPermission'][];
+      /** @description Its name and permissions are fixed and it cannot be removed. */
+      builtin: boolean;
+      members: components['schemas']['Person'][];
+      groups: string[];
     };
     Logout: {
       /** @description Sign-out page of Cenacle ID; empty if it is not known. */
@@ -9428,6 +9512,113 @@ export interface operations {
       403: components['responses']['Problem'];
       409: components['responses']['Problem'];
       502: components['responses']['Problem'];
+    };
+  };
+  listAdminRoles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Roles. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            roles: components['schemas']['AdminRole'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createAdminRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminRoleInput'];
+      };
+    };
+    responses: {
+      /** @description The role. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminRole'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  updateAdminRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        role_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminRoleInput'];
+      };
+    };
+    responses: {
+      /** @description The role. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminRole'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  deleteAdminRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        role_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
     };
   };
   listInfoBarriers: {

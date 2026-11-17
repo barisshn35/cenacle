@@ -44,7 +44,7 @@ func (h *Handlers) mailServerAPI(w http.ResponseWriter, r *http.Request) {
 // GetMailServer implements api.ServerInterface.
 func (h *Handlers) GetMailServer(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if ok && requireInstanceAdmin(w, r, p) {
+	if ok && h.requireAdmin(w, r, p, auth.AdminView, auth.AdminSettings) {
 		h.mailServerAPI(w, r)
 	}
 }
@@ -84,7 +84,7 @@ func cleanMailServer(in api.MailServer) (host, username, from, problem string) {
 // SetMailServer implements api.ServerInterface.
 func (h *Handlers) SetMailServer(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	if h.MailManaged != nil {

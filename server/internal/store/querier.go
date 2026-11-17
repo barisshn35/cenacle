@@ -29,6 +29,8 @@ type Querier interface {
 	// ActiveUserCount counts the people seen in the last 30 days. last_seen_at is
 	// written when someone goes offline, so a sign-in counts too (online since).
 	ActiveUserCount(ctx context.Context) (int64, error)
+	AddAdminRoleGroups(ctx context.Context, arg AddAdminRoleGroupsParams) error
+	AddAdminRoleMembers(ctx context.Context, arg AddAdminRoleMembersParams) error
 	// AddAllUsers makes every member of the channel's workspace a member of it
 	// (guests are added where they work, like bots).
 	AddAllUsers(ctx context.Context, channelID pgtype.UUID) (int64, error)
@@ -67,6 +69,9 @@ type Querier interface {
 	// with what the system console shows about them.
 	AdminListUsers(ctx context.Context, arg AdminListUsersParams) ([]AdminListUsersRow, error)
 	AdminListWorkspaces(ctx context.Context) ([]AdminListWorkspacesRow, error)
+	// Administrative roles (ADR 0060).
+	// The permissions of the roles a person holds, themselves or by a directory group.
+	AdminPermissionsOf(ctx context.Context, userID pgtype.UUID) ([]string, error)
 	// AdvanceMLSGroup moves a group to the next epoch when it is still at the
 	// epoch the commit was made in (else another commit came first).
 	AdvanceMLSGroup(ctx context.Context, arg AdvanceMLSGroupParams) (int64, error)
@@ -140,6 +145,8 @@ type Querier interface {
 	// ClearAdminExcept removes the administrator flag from everyone but one user,
 	// so that it can move to that user (there is at most one administrator).
 	ClearAdminExcept(ctx context.Context, id pgtype.UUID) error
+	ClearAdminRoleGroups(ctx context.Context, roleID pgtype.UUID) error
+	ClearAdminRoleMembers(ctx context.Context, roleID pgtype.UUID) error
 	ClearChannelGroupReview(ctx context.Context, arg ClearChannelGroupReviewParams) error
 	ClearCustomStatus(ctx context.Context, id pgtype.UUID) error
 	// ClearExpiredStatuses empties custom statuses whose time is up.
@@ -156,6 +163,7 @@ type Querier interface {
 	// recovery keys and history backups.
 	CountActiveDevices(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountActiveRuns(ctx context.Context, playbookID pgtype.UUID) (int32, error)
+	CountAdminRoles(ctx context.Context) (int64, error)
 	CountAssistantTokens(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountAutomodRules(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountBackupBytes(ctx context.Context, userID pgtype.UUID) (int64, error)
@@ -195,6 +203,7 @@ type Querier interface {
 	CountWorkflows(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountWorkspaceOwners(ctx context.Context, workspaceID pgtype.UUID) (int64, error)
 	CreateActiveSharedChannel(ctx context.Context, arg CreateActiveSharedChannelParams) (SharedChannel, error)
+	CreateAdminRole(ctx context.Context, arg CreateAdminRoleParams) (AdminRole, error)
 	CreateArchiveExport(ctx context.Context, arg CreateArchiveExportParams) (ArchiveExport, error)
 	// Assistants over MCP (ADR 0056).
 	CreateAssistantToken(ctx context.Context, arg CreateAssistantTokenParams) (CreateAssistantTokenRow, error)
@@ -268,6 +277,7 @@ type Querier interface {
 	CreateWorkspaceAttribute(ctx context.Context, arg CreateWorkspaceAttributeParams) error
 	CustomEmojiExists(ctx context.Context, arg CustomEmojiExistsParams) (bool, error)
 	DecideSpillageReport(ctx context.Context, arg DecideSpillageReportParams) (SpillageReport, error)
+	DeleteAdminRole(ctx context.Context, id pgtype.UUID) (AdminRole, error)
 	DeleteAssistantDraft(ctx context.Context, arg DeleteAssistantDraftParams) (int64, error)
 	DeleteAutomodRule(ctx context.Context, id pgtype.UUID) (int64, error)
 	DeleteBanner(ctx context.Context) error
@@ -463,6 +473,7 @@ type Querier interface {
 	GetActiveTerms(ctx context.Context) (TermsOfService, error)
 	// GetActiveWebhook returns a webhook of an enabled bot with the bot's user.
 	GetActiveWebhook(ctx context.Context, tokenHash []byte) (GetActiveWebhookRow, error)
+	GetAdminRole(ctx context.Context, id pgtype.UUID) (AdminRole, error)
 	GetAppearance(ctx context.Context, userID pgtype.UUID) ([]byte, error)
 	GetArchiveExport(ctx context.Context, id pgtype.UUID) (ArchiveExport, error)
 	GetAssistantsEnabled(ctx context.Context) (bool, error)
@@ -644,6 +655,9 @@ type Querier interface {
 	// first: mentions, replies in threads they follow and reactions to their
 	// messages, in channels they belong to.
 	ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error)
+	ListAdminRoleGroups(ctx context.Context) ([]AdminRoleGroup, error)
+	ListAdminRoleMembers(ctx context.Context) ([]ListAdminRoleMembersRow, error)
+	ListAdminRoles(ctx context.Context) ([]AdminRole, error)
 	// ListAllChannels returns the public channels of a workspace and its private
 	// channels the user belongs to, with the user's role ('' when not a member).
 	ListAllChannels(ctx context.Context, arg ListAllChannelsParams) ([]ListAllChannelsRow, error)
@@ -1241,6 +1255,7 @@ type Querier interface {
 	// ThreadSummaries counts the replies of messages and names their latest three
 	// repliers (newest first).
 	ThreadSummaries(ctx context.Context, rootIds []pgtype.UUID) ([]ThreadSummariesRow, error)
+	TouchAdminRole(ctx context.Context, id pgtype.UUID) error
 	TouchAssistantToken(ctx context.Context, id pgtype.UUID) error
 	TouchBotToken(ctx context.Context, id pgtype.UUID) error
 	TouchDevice(ctx context.Context, id pgtype.UUID) error
@@ -1252,6 +1267,7 @@ type Querier interface {
 	UnackMessage(ctx context.Context, arg UnackMessageParams) (int64, error)
 	UnsaveSticker(ctx context.Context, arg UnsaveStickerParams) error
 	UnshareChannel(ctx context.Context, arg UnshareChannelParams) error
+	UpdateAdminRole(ctx context.Context, arg UpdateAdminRoleParams) (AdminRole, error)
 	UpdateAutomodRule(ctx context.Context, arg UpdateAutomodRuleParams) (AutomodRule, error)
 	UpdateBot(ctx context.Context, arg UpdateBotParams) error
 	UpdateCallSettings(ctx context.Context, arg UpdateCallSettingsParams) error

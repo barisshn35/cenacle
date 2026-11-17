@@ -230,7 +230,7 @@ func (h *Handlers) writeUserFiles(ctx context.Context, out *bufio.Writer, put fu
 
 func (h *Handlers) adminTarget(w http.ResponseWriter, r *http.Request, userID openapi_types.UUID) (auth.Principal, store.User, bool) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminData) {
 		return p, store.User{}, false
 	}
 	u, err := h.Queries.GetUser(r.Context(), pgUUID(userID))
@@ -242,7 +242,7 @@ func (h *Handlers) adminTarget(w http.ResponseWriter, r *http.Request, userID op
 		h.unavailable(w, r, "get user", err)
 		return p, u, false
 	}
-	return p, u, true
+	return p, u, h.mayActOn(w, r, p, u)
 }
 
 // ExportUserData implements api.ServerInterface.

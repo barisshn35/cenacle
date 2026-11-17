@@ -500,7 +500,7 @@ func (h *Handlers) searchByMeaning(w http.ResponseWriter, r *http.Request, user 
 // GetSemanticSearchStatus implements api.ServerInterface.
 func (h *Handlers) GetSemanticSearchStatus(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminView) {
 		return
 	}
 	st, err := h.Semantic.Status(r.Context())

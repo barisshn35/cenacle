@@ -98,7 +98,7 @@ func instanceAuditParams(prefix *string, actor, workspace, before *openapi_types
 // ListInstanceAudit implements api.ServerInterface.
 func (h *Handlers) ListInstanceAudit(w http.ResponseWriter, r *http.Request, params api.ListInstanceAuditParams) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminAudit) {
 		return
 	}
 	limit := 50
@@ -133,7 +133,7 @@ func (h *Handlers) ListInstanceAudit(w http.ResponseWriter, r *http.Request, par
 // ExportInstanceAudit implements api.ServerInterface.
 func (h *Handlers) ExportInstanceAudit(w http.ResponseWriter, r *http.Request, params api.ExportInstanceAuditParams) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminAudit) {
 		return
 	}
 	const page = 500
@@ -195,7 +195,7 @@ func (h *Handlers) auditStreamAPI(w http.ResponseWriter, r *http.Request) {
 // GetAuditStream implements api.ServerInterface.
 func (h *Handlers) GetAuditStream(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if ok && requireInstanceAdmin(w, r, p) {
+	if ok && h.requireAdmin(w, r, p, auth.AdminAudit) {
 		h.auditStreamAPI(w, r)
 	}
 }
@@ -228,7 +228,7 @@ func (h *Handlers) cleanStreamAddress(kind api.AuditStreamKind, address string) 
 // SetAuditStream implements api.ServerInterface.
 func (h *Handlers) SetAuditStream(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminAudit) {
 		return
 	}
 	var in api.AuditStream

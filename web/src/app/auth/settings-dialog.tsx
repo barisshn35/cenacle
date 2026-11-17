@@ -146,7 +146,9 @@ export function SettingsDialog({
   const [keepCurrent, setKeepCurrent] = useState(true);
   const keepId = useId();
   const others = (devices.data ?? []).filter((d) => !d.current).length;
-  const admin = session.permissions.create_workspaces;
+  // The console as a whole is for instance administrators; roles that give parts
+  // of it (ADR 0060) get their sections with G6.
+  const admin = session.permissions.system_admin === true;
   const meta = useQuery(metaQuery).data;
   const assistants = useQuery({ ...assistantsQuery, enabled: open });
   const privacyUrl = meta?.privacy_url;

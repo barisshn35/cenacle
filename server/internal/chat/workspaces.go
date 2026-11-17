@@ -82,7 +82,7 @@ func (h *Handlers) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireInstanceAdmin(w, r, p) {
+	if !h.requireAdmin(w, r, p, auth.AdminWorkspaces) {
 		return
 	}
 	var in struct {

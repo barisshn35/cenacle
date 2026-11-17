@@ -78,6 +78,63 @@ func (e AdminOverviewDesktopAppsPlatform) Valid() bool {
 	}
 }
 
+// Defines values for AdminPermission.
+const (
+	AuditManage      AdminPermission = "audit.manage"
+	BotsManage       AdminPermission = "bots.manage"
+	ConsoleView      AdminPermission = "console.view"
+	SecurityManage   AdminPermission = "security.manage"
+	SettingsManage   AdminPermission = "settings.manage"
+	UsersData        AdminPermission = "users.data"
+	UsersSessions    AdminPermission = "users.sessions"
+	WorkspacesCreate AdminPermission = "workspaces.create"
+)
+
+// Valid indicates whether the value is a known member of the AdminPermission enum.
+func (e AdminPermission) Valid() bool {
+	switch e {
+	case AuditManage:
+		return true
+	case BotsManage:
+		return true
+	case ConsoleView:
+		return true
+	case SecurityManage:
+		return true
+	case SettingsManage:
+		return true
+	case UsersData:
+		return true
+	case UsersSessions:
+		return true
+	case WorkspacesCreate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminRoleKey.
+const (
+	ComplianceOfficer AdminRoleKey = "compliance_officer"
+	UserManager       AdminRoleKey = "user_manager"
+	Viewer            AdminRoleKey = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the AdminRoleKey enum.
+func (e AdminRoleKey) Valid() bool {
+	switch e {
+	case ComplianceOfficer:
+		return true
+	case UserManager:
+		return true
+	case Viewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppearanceCodeTheme.
 const (
 	AppearanceCodeThemeCatppuccin AppearanceCodeTheme = "catppuccin"
@@ -2928,6 +2985,43 @@ type AdminOverview struct {
 // AdminOverviewDesktopAppsPlatform defines model for AdminOverview.DesktopApps.Platform.
 type AdminOverviewDesktopAppsPlatform string
 
+// AdminPermission console.view: read the system console (overview, people, workspaces, bots, settings);
+// users.sessions: sign people out everywhere; users.data: export and erase people's data;
+// workspaces.create; bots.manage: turn bots off; settings.manage: banner, terms, texts,
+// notifications, sounds, mail server, assistants, web app, federation; security.manage:
+// session policy, end-to-end escrow key, information barriers; audit.manage: the audit
+// log, its export and stream.
+type AdminPermission string
+
+// AdminRole defines model for AdminRole.
+type AdminRole struct {
+	// Builtin Its name and permissions are fixed and it cannot be removed.
+	Builtin     bool               `json:"builtin"`
+	Description string             `json:"description"`
+	Groups      []string           `json:"groups"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Key A built-in role's key.
+	Key         *AdminRoleKey     `json:"key"`
+	Members     []Person          `json:"members"`
+	Name        string            `json:"name"`
+	Permissions []AdminPermission `json:"permissions"`
+}
+
+// AdminRoleKey A built-in role's key.
+type AdminRoleKey string
+
+// AdminRoleInput defines model for AdminRoleInput.
+type AdminRoleInput struct {
+	Description *string `json:"description,omitempty"`
+
+	// Groups Directory groups whose people hold the role (case does not matter).
+	Groups      *[]string             `json:"groups,omitempty"`
+	Name        string                `json:"name"`
+	Permissions []AdminPermission     `json:"permissions"`
+	UserIds     *[]openapi_types.UUID `json:"user_ids,omitempty"`
+}
+
 // AdminUser defines model for AdminUser.
 type AdminUser struct {
 	CreatedAt   time.Time `json:"created_at"`
@@ -4876,10 +4970,16 @@ type OutOfOffice struct {
 // Permissions What the user may do across the instance. Rights inside a workspace follow
 // the role there (see Workspace).
 type Permissions struct {
+	// Admin The system console's permissions the user holds (all of them for instance administrators).
+	Admin *[]AdminPermission `json:"admin,omitempty"`
+
 	// Ai The operator configured a model (workspaces can turn AI on).
 	Ai               *bool `json:"ai,omitempty"`
 	CreateWorkspaces bool  `json:"create_workspaces"`
 	MaxFileSize      int64 `json:"max_file_size"`
+
+	// SystemAdmin An instance administrator (every permission
+	SystemAdmin *bool `json:"system_admin,omitempty"`
 
 	// UploadFiles Files can be shared (an object store is configured).
 	UploadFiles bool `json:"upload_files"`
@@ -6706,6 +6806,12 @@ type SetMailServerJSONRequestBody = MailServer
 // SetNotificationPolicyJSONRequestBody defines body for SetNotificationPolicy for application/json ContentType.
 type SetNotificationPolicyJSONRequestBody = NotificationPolicy
 
+// CreateAdminRoleJSONRequestBody defines body for CreateAdminRole for application/json ContentType.
+type CreateAdminRoleJSONRequestBody = AdminRoleInput
+
+// UpdateAdminRoleJSONRequestBody defines body for UpdateAdminRole for application/json ContentType.
+type UpdateAdminRoleJSONRequestBody = AdminRoleInput
+
 // SetSessionPolicyJSONRequestBody defines body for SetSessionPolicy for application/json ContentType.
 type SetSessionPolicyJSONRequestBody = SessionPolicy
 
@@ -7262,6 +7368,18 @@ type ServerInterface interface {
 	// AdminOverview The installation at a glance (instance administrators)
 	// (GET /api/admin/overview)
 	AdminOverview(w http.ResponseWriter, r *http.Request)
+	// ListAdminRoles Administrative roles and who holds them (instance administrators)
+	// (GET /api/admin/roles)
+	ListAdminRoles(w http.ResponseWriter, r *http.Request)
+	// CreateAdminRole Make a role from permissions of the system console (up to 50 roles)
+	// (POST /api/admin/roles)
+	CreateAdminRole(w http.ResponseWriter, r *http.Request)
+	// DeleteAdminRole Remove a role made by administrators
+	// (DELETE /api/admin/roles/{role_id})
+	DeleteAdminRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID)
+	// UpdateAdminRole Change a role and who holds it (a built-in role keeps its name and permissions)
+	// (PUT /api/admin/roles/{role_id})
+	UpdateAdminRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID)
 	// GetSemanticSearchStatus How the index of semantic search is (instance administrators)
 	// (GET /api/admin/semantic-search)
 	GetSemanticSearchStatus(w http.ResponseWriter, r *http.Request)
@@ -8474,6 +8592,30 @@ func (_ Unimplemented) SetNotificationPolicy(w http.ResponseWriter, r *http.Requ
 // AdminOverview The installation at a glance (instance administrators)
 // (GET /api/admin/overview)
 func (_ Unimplemented) AdminOverview(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminRoles Administrative roles and who holds them (instance administrators)
+// (GET /api/admin/roles)
+func (_ Unimplemented) ListAdminRoles(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAdminRole Make a role from permissions of the system console (up to 50 roles)
+// (POST /api/admin/roles)
+func (_ Unimplemented) CreateAdminRole(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAdminRole Remove a role made by administrators
+// (DELETE /api/admin/roles/{role_id})
+func (_ Unimplemented) DeleteAdminRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAdminRole Change a role and who holds it (a built-in role keeps its name and permissions)
+// (PUT /api/admin/roles/{role_id})
+func (_ Unimplemented) UpdateAdminRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11140,6 +11282,86 @@ func (siw *ServerInterfaceWrapper) AdminOverview(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminRoles operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminRoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminRoles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAdminRole operation middleware
+func (siw *ServerInterfaceWrapper) CreateAdminRole(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAdminRole(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAdminRole operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAdminRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "role_id" -------------
+	var roleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "role_id", chi.URLParam(r, "role_id"), &roleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAdminRole(w, r, roleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAdminRole operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAdminRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "role_id" -------------
+	var roleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "role_id", chi.URLParam(r, "role_id"), &roleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAdminRole(w, r, roleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21342,6 +21564,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/admin/test-email", wrapper.SendTestEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/roles", wrapper.ListAdminRoles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/roles", wrapper.CreateAdminRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/admin/roles/{role_id}", wrapper.DeleteAdminRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/roles/{role_id}", wrapper.UpdateAdminRole)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/admin/barriers", wrapper.ListInfoBarriers)

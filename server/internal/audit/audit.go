@@ -113,6 +113,7 @@ const (
 	AuditStreamChanged             = "instance.audit_stream_changed"
 	MailServerChanged              = "instance.mail_server_changed"
 	InfoBarrierChanged             = "instance.info_barrier_changed"
+	AdminRoleChanged               = "instance.admin_role_changed"
 	UserDataExported               = "admin.user_data_exported"
 	UserErased                     = "admin.user_erased"
 	SpillageReported               = "spillage.reported"

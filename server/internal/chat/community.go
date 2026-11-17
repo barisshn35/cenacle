@@ -954,13 +954,26 @@ func (h *Handlers) FinishOnboarding(w http.ResponseWriter, r *http.Request, work
 
 // ------------------------------------------------------- banner and terms ---
 
-func requireInstanceAdmin(w http.ResponseWriter, r *http.Request, p auth.Principal) bool {
-	if !p.User.IsAdmin {
-		forbidden(w, r, httpx.CodeForbidden, "Only instance administrators do this.")
+// requireAdmin answers 403 unless the user holds one of the system
+// console's permissions perms (none: only instance administrators; ADR 0060).
+func (h *Handlers) requireAdmin(w http.ResponseWriter, r *http.Request, p auth.Principal, perms ...string) bool {
+	return auth.RequireAdmin(w, r, p, h.Queries, perms...)
+}
+
+// mayActOn answers 403 when someone who is not an instance administrator
+// acts on a person who administers too (an instance administrator, or a
+// holder of any role): a role never reaches those who hold roles.
+func (h *Handlers) mayActOn(w http.ResponseWriter, r *http.Request, p auth.Principal, target store.User) bool {
+	if p.User.IsAdmin {
+		return true
+	}
+	held, err := auth.AdminPermissionsOf(r.Context(), h.Queries, target)
+	if err != nil {
+		h.unavailable(w, r, "administrative roles", err)
 		return false
 	}
-	if !p.AdminNetwork {
-		forbidden(w, r, auth.CodeAdminNetwork, "The administration is not available from this network.")
+	if len(held) > 0 {
+		forbidden(w, r, CodeAdminTarget, "Only instance administrators do this to people who administer too.")
 		return false
 	}
 	return true
@@ -994,7 +1007,7 @@ func (h *Handlers) SetBanner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in api.BannerInput
-	if !decode(w, r, &in) || !requireInstanceAdmin(w, r, p) {
+	if !decode(w, r, &in) || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	text := strings.TrimSpace(in.Text)
@@ -1029,7 +1042,7 @@ func (h *Handlers) SetBanner(w http.ResponseWriter, r *http.Request) {
 // RemoveBanner implements api.ServerInterface.
 func (h *Handlers) RemoveBanner(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	err := h.inTx(r.Context(), func(q *store.Queries) error {
@@ -1143,7 +1156,7 @@ func (h *Handlers) SetTerms(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in api.SetTermsJSONBody
-	if !decode(w, r, &in) || !requireInstanceAdmin(w, r, p) {
+	if !decode(w, r, &in) || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	text := strings.TrimSpace(in.Text)
@@ -1178,7 +1191,7 @@ func (h *Handlers) SetTerms(w http.ResponseWriter, r *http.Request) {
 // WithdrawTerms implements api.ServerInterface.
 func (h *Handlers) WithdrawTerms(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	err := h.inTx(r.Context(), func(q *store.Queries) error {

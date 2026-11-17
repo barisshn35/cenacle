@@ -179,14 +179,14 @@ func (h *Handlers) sessionPolicyAPI(w http.ResponseWriter, r *http.Request, p Pr
 
 // GetSessionPolicy implements api.ServerInterface.
 func (h *Handlers) GetSessionPolicy(w http.ResponseWriter, r *http.Request) {
-	if p, ok := h.requireInstanceAdmin(w, r); ok {
+	if p, ok := h.requireAdmin(w, r, AdminView, AdminSecurity); ok {
 		h.sessionPolicyAPI(w, r, p)
 	}
 }
 
 // SetSessionPolicy implements api.ServerInterface.
 func (h *Handlers) SetSessionPolicy(w http.ResponseWriter, r *http.Request) {
-	p, ok := h.requireInstanceAdmin(w, r)
+	p, ok := h.requireAdmin(w, r, AdminSecurity)
 	if !ok {
 		return
 	}

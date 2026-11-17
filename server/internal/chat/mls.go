@@ -691,7 +691,7 @@ func (h *Handlers) AddE2EBackup(w http.ResponseWriter, r *http.Request, channelI
 // SetE2EEscrowKey implements api.ServerInterface.
 func (h *Handlers) SetE2EEscrowKey(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSecurity) {
 		return
 	}
 	var in api.SetE2EEscrowKeyJSONRequestBody
@@ -718,7 +718,7 @@ func (h *Handlers) SetE2EEscrowKey(w http.ResponseWriter, r *http.Request) {
 // DeleteE2EEscrowKey implements api.ServerInterface.
 func (h *Handlers) DeleteE2EEscrowKey(w http.ResponseWriter, r *http.Request) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok || !requireInstanceAdmin(w, r, p) {
+	if !ok || !h.requireAdmin(w, r, p, auth.AdminSecurity) {
 		return
 	}
 	if err := h.Queries.DeleteEscrowKey(r.Context()); err != nil {

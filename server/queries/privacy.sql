@@ -197,6 +197,7 @@ UNION ALL SELECT 'created_list_item', to_jsonb(i) FROM list_items i WHERE i.crea
 UNION ALL SELECT 'edited_canvas', to_jsonb(c) FROM canvases c WHERE c.updated_by = @user_id
 UNION ALL SELECT 'shared_document_version', to_jsonb(v) - 'state' FROM doc_versions v WHERE v.created_by = @user_id
 UNION ALL SELECT 'dlp_incident', to_jsonb(i) FROM dlp_incidents i WHERE i.user_id = @user_id
+UNION ALL SELECT 'admin_role', to_jsonb(ar) FROM admin_roles ar JOIN admin_role_members arm ON arm.role_id = ar.id WHERE arm.user_id = @user_id
 UNION ALL SELECT 'created_channel_tab', to_jsonb(t) FROM channel_tabs t WHERE t.created_by = @user_id
 UNION ALL SELECT 'created_channel_feed', to_jsonb(f) FROM channel_feeds f WHERE f.created_by = @user_id
 UNION ALL SELECT 'created_emoji', to_jsonb(e) FROM custom_emoji e WHERE e.created_by = @user_id

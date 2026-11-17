@@ -316,7 +316,7 @@ func (h *Handlers) SetUITexts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireInstanceAdmin(w, r, p) {
+	if !h.requireAdmin(w, r, p, auth.AdminSettings) {
 		return
 	}
 	var in api.SetUITextsJSONBody

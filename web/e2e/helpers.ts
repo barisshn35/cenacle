@@ -163,7 +163,12 @@ export const SESSION = {
     email_verified: true,
     display_name: 'Deniz Kaya',
   },
-  permissions: { create_workspaces: false, upload_files: true, max_file_size: 104857600 },
+  permissions: {
+    create_workspaces: false,
+    system_admin: false,
+    upload_files: true,
+    max_file_size: 104857600,
+  },
   created_at: '2026-10-21T08:00:00Z',
   expires_at: '2026-11-20T08:00:00Z',
   idle_timeout_seconds: 604800,
@@ -525,6 +530,7 @@ export async function mockApi(
     ...SESSION,
     permissions: {
       create_workspaces: opts.admin ?? false,
+      system_admin: opts.admin ?? false,
       upload_files: opts.files ?? true,
       max_file_size: 104857600,
       ...(opts.ai ? { ai: true } : {}),

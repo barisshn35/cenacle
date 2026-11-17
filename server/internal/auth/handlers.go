@@ -394,6 +394,16 @@ func (h *Handlers) GetSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.Cookies.renewSession(w, r, p.Session.ExpiresAt)
+	held, err := AdminPermissionsOf(r.Context(), h.Users, p.User)
+	if err != nil {
+		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusServiceUnavailable, Code: httpx.CodeUnavailable,
+			Detail: "The session cannot be read right now."})
+		return
+	}
+	admin := make([]api.AdminPermission, len(held))
+	for i, perm := range held {
+		admin[i] = api.AdminPermission(perm)
+	}
 	httpx.WriteJSON(w, http.StatusOK, api.Session{
 		User: api.User{
 			Id:            p.User.ID.Bytes,
@@ -402,7 +412,8 @@ func (h *Handlers) GetSession(w http.ResponseWriter, r *http.Request) {
 			DisplayName:   p.User.DisplayName,
 		},
 		Permissions: api.Permissions{
-			CreateWorkspaces: p.User.IsAdmin, UploadFiles: h.MaxFileSize > 0, MaxFileSize: h.MaxFileSize, Ai: &h.AI,
+			CreateWorkspaces: slices.Contains(held, AdminWorkspaces), UploadFiles: h.MaxFileSize > 0, MaxFileSize: h.MaxFileSize, Ai: &h.AI,
+			SystemAdmin: &p.User.IsAdmin, Admin: &admin,
 		},
 		CreatedAt:          p.Session.CreatedAt,
 		ExpiresAt:          p.Session.ExpiresAt,
