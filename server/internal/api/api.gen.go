@@ -2025,6 +2025,24 @@ func (e ThemePreset) Valid() bool {
 	}
 }
 
+// Defines values for TokenScope.
+const (
+	TokenScopeRead  TokenScope = "read"
+	TokenScopeWrite TokenScope = "write"
+)
+
+// Valid indicates whether the value is a known member of the TokenScope enum.
+func (e TokenScope) Valid() bool {
+	switch e {
+	case TokenScopeRead:
+		return true
+	case TokenScopeWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UserFontFormat.
 const (
 	Opentype UserFontFormat = "opentype"
@@ -2498,19 +2516,19 @@ func (e RsvpEventJSONBodyStatus) Valid() bool {
 
 // Defines values for CreateAssistantTokenJSONBodyDays.
 const (
-	N30 CreateAssistantTokenJSONBodyDays = 30
-	N7  CreateAssistantTokenJSONBodyDays = 7
-	N90 CreateAssistantTokenJSONBodyDays = 90
+	CreateAssistantTokenJSONBodyDaysN30 CreateAssistantTokenJSONBodyDays = 30
+	CreateAssistantTokenJSONBodyDaysN7  CreateAssistantTokenJSONBodyDays = 7
+	CreateAssistantTokenJSONBodyDaysN90 CreateAssistantTokenJSONBodyDays = 90
 )
 
 // Valid indicates whether the value is a known member of the CreateAssistantTokenJSONBodyDays enum.
 func (e CreateAssistantTokenJSONBodyDays) Valid() bool {
 	switch e {
-	case N30:
+	case CreateAssistantTokenJSONBodyDaysN30:
 		return true
-	case N7:
+	case CreateAssistantTokenJSONBodyDaysN7:
 		return true
-	case N90:
+	case CreateAssistantTokenJSONBodyDaysN90:
 		return true
 	default:
 		return false
@@ -2519,16 +2537,16 @@ func (e CreateAssistantTokenJSONBodyDays) Valid() bool {
 
 // Defines values for CreateAssistantTokenJSONBodyScopes.
 const (
-	Draft CreateAssistantTokenJSONBodyScopes = "draft"
-	Read  CreateAssistantTokenJSONBodyScopes = "read"
+	CreateAssistantTokenJSONBodyScopesDraft CreateAssistantTokenJSONBodyScopes = "draft"
+	CreateAssistantTokenJSONBodyScopesRead  CreateAssistantTokenJSONBodyScopes = "read"
 )
 
 // Valid indicates whether the value is a known member of the CreateAssistantTokenJSONBodyScopes enum.
 func (e CreateAssistantTokenJSONBodyScopes) Valid() bool {
 	switch e {
-	case Draft:
+	case CreateAssistantTokenJSONBodyScopesDraft:
 		return true
-	case Read:
+	case CreateAssistantTokenJSONBodyScopesRead:
 		return true
 	default:
 		return false
@@ -2547,6 +2565,30 @@ func (e SetLanguageJSONBodyLanguage) Valid() bool {
 	case SetLanguageJSONBodyLanguageEn:
 		return true
 	case SetLanguageJSONBodyLanguageTr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreatePersonalTokenJSONBodyDays.
+const (
+	CreatePersonalTokenJSONBodyDaysN30  CreatePersonalTokenJSONBodyDays = 30
+	CreatePersonalTokenJSONBodyDaysN365 CreatePersonalTokenJSONBodyDays = 365
+	CreatePersonalTokenJSONBodyDaysN7   CreatePersonalTokenJSONBodyDays = 7
+	CreatePersonalTokenJSONBodyDaysN90  CreatePersonalTokenJSONBodyDays = 90
+)
+
+// Valid indicates whether the value is a known member of the CreatePersonalTokenJSONBodyDays enum.
+func (e CreatePersonalTokenJSONBodyDays) Valid() bool {
+	switch e {
+	case CreatePersonalTokenJSONBodyDaysN30:
+		return true
+	case CreatePersonalTokenJSONBodyDaysN365:
+		return true
+	case CreatePersonalTokenJSONBodyDaysN7:
+		return true
+	case CreatePersonalTokenJSONBodyDaysN90:
 		return true
 	default:
 		return false
@@ -4998,6 +5040,21 @@ type Person struct {
 	IsGuest *bool `json:"is_guest,omitempty"`
 }
 
+// PersonalToken defines model for PersonalToken.
+type PersonalToken struct {
+	CreatedAt  time.Time          `json:"created_at"`
+	ExpiresAt  time.Time          `json:"expires_at"`
+	Id         openapi_types.UUID `json:"id"`
+	LastUsedAt *time.Time         `json:"last_used_at,omitempty"`
+	Name       string             `json:"name"`
+	Scopes     []TokenScope       `json:"scopes"`
+}
+
+// PersonalTokensPolicy defines model for PersonalTokensPolicy.
+type PersonalTokensPolicy struct {
+	Enabled bool `json:"enabled"`
+}
+
 // Playbook defines model for Playbook.
 type Playbook struct {
 	Checklists  []PlaybookChecklist `json:"checklists"`
@@ -5476,6 +5533,9 @@ type ThreadSummary struct {
 	Participants []Author `json:"participants"`
 	ReplyCount   int      `json:"reply_count"`
 }
+
+// TokenScope read allows GET requests only; write allows every request a token may make.
+type TokenScope string
 
 // UITexts defines model for UITexts.
 type UITexts struct {
@@ -6387,6 +6447,16 @@ type MarkThreadReadJSONBody struct {
 	MessageId openapi_types.UUID `json:"message_id"`
 }
 
+// CreatePersonalTokenJSONBody defines parameters for CreatePersonalToken.
+type CreatePersonalTokenJSONBody struct {
+	Days   CreatePersonalTokenJSONBodyDays `json:"days"`
+	Name   string                          `json:"name"`
+	Scopes []TokenScope                    `json:"scopes"`
+}
+
+// CreatePersonalTokenJSONBodyDays defines parameters for CreatePersonalToken.
+type CreatePersonalTokenJSONBodyDays int
+
 // ListUnreadsParams defines parameters for ListUnreads.
 type ListUnreadsParams struct {
 	WorkspaceId openapi_types.UUID `form:"workspace_id" json:"workspace_id"`
@@ -6806,6 +6876,9 @@ type SetMailServerJSONRequestBody = MailServer
 // SetNotificationPolicyJSONRequestBody defines body for SetNotificationPolicy for application/json ContentType.
 type SetNotificationPolicyJSONRequestBody = NotificationPolicy
 
+// SetPersonalTokensPolicyJSONRequestBody defines body for SetPersonalTokensPolicy for application/json ContentType.
+type SetPersonalTokensPolicyJSONRequestBody = PersonalTokensPolicy
+
 // CreateAdminRoleJSONRequestBody defines body for CreateAdminRole for application/json ContentType.
 type CreateAdminRoleJSONRequestBody = AdminRoleInput
 
@@ -7072,6 +7145,9 @@ type SetThreadFollowingJSONRequestBody SetThreadFollowingJSONBody
 
 // MarkThreadReadJSONRequestBody defines body for MarkThreadRead for application/json ContentType.
 type MarkThreadReadJSONRequestBody MarkThreadReadJSONBody
+
+// CreatePersonalTokenJSONRequestBody defines body for CreatePersonalToken for application/json ContentType.
+type CreatePersonalTokenJSONRequestBody CreatePersonalTokenJSONBody
 
 // CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
 type CreateMeetingJSONRequestBody = MeetingCreate
@@ -7368,6 +7444,12 @@ type ServerInterface interface {
 	// AdminOverview The installation at a glance (instance administrators)
 	// (GET /api/admin/overview)
 	AdminOverview(w http.ResponseWriter, r *http.Request)
+	// GetPersonalTokensPolicy Whether people may make personal access tokens
+	// (GET /api/admin/personal-tokens)
+	GetPersonalTokensPolicy(w http.ResponseWriter, r *http.Request)
+	// SetPersonalTokensPolicy Allow or stop personal access tokens (stopping makes every one stop working)
+	// (PUT /api/admin/personal-tokens)
+	SetPersonalTokensPolicy(w http.ResponseWriter, r *http.Request)
 	// ListAdminRoles Administrative roles and who holds them (instance administrators)
 	// (GET /api/admin/roles)
 	ListAdminRoles(w http.ResponseWriter, r *http.Request)
@@ -8061,6 +8143,15 @@ type ServerInterface interface {
 	// MarkThreadRead Move your read position in a followed thread forward
 	// (POST /api/me/threads/{root_id}/read)
 	MarkThreadRead(w http.ResponseWriter, r *http.Request, rootId openapi_types.UUID)
+	// ListPersonalTokens Your personal access tokens (ADR 0061)
+	// (GET /api/me/tokens)
+	ListPersonalTokens(w http.ResponseWriter, r *http.Request)
+	// CreatePersonalToken Make a personal access token (shown once)
+	// (POST /api/me/tokens)
+	CreatePersonalToken(w http.ResponseWriter, r *http.Request)
+	// RevokePersonalToken Revoke a personal access token
+	// (DELETE /api/me/tokens/{id})
+	RevokePersonalToken(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListUnreads The unread messages of a workspace's channels (20 latest per channel)
 	// (GET /api/me/unreads)
 	ListUnreads(w http.ResponseWriter, r *http.Request, params ListUnreadsParams)
@@ -8592,6 +8683,18 @@ func (_ Unimplemented) SetNotificationPolicy(w http.ResponseWriter, r *http.Requ
 // AdminOverview The installation at a glance (instance administrators)
 // (GET /api/admin/overview)
 func (_ Unimplemented) AdminOverview(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPersonalTokensPolicy Whether people may make personal access tokens
+// (GET /api/admin/personal-tokens)
+func (_ Unimplemented) GetPersonalTokensPolicy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPersonalTokensPolicy Allow or stop personal access tokens (stopping makes every one stop working)
+// (PUT /api/admin/personal-tokens)
+func (_ Unimplemented) SetPersonalTokensPolicy(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9981,6 +10084,24 @@ func (_ Unimplemented) MarkThreadRead(w http.ResponseWriter, r *http.Request, ro
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListPersonalTokens Your personal access tokens (ADR 0061)
+// (GET /api/me/tokens)
+func (_ Unimplemented) ListPersonalTokens(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreatePersonalToken Make a personal access token (shown once)
+// (POST /api/me/tokens)
+func (_ Unimplemented) CreatePersonalToken(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokePersonalToken Revoke a personal access token
+// (DELETE /api/me/tokens/{id})
+func (_ Unimplemented) RevokePersonalToken(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListUnreads The unread messages of a workspace's channels (20 latest per channel)
 // (GET /api/me/unreads)
 func (_ Unimplemented) ListUnreads(w http.ResponseWriter, r *http.Request, params ListUnreadsParams) {
@@ -11282,6 +11403,34 @@ func (siw *ServerInterfaceWrapper) AdminOverview(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPersonalTokensPolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetPersonalTokensPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPersonalTokensPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPersonalTokensPolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetPersonalTokensPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPersonalTokensPolicy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17395,6 +17544,60 @@ func (siw *ServerInterfaceWrapper) MarkThreadRead(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListPersonalTokens operation middleware
+func (siw *ServerInterfaceWrapper) ListPersonalTokens(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPersonalTokens(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePersonalToken operation middleware
+func (siw *ServerInterfaceWrapper) CreatePersonalToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePersonalToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokePersonalToken operation middleware
+func (siw *ServerInterfaceWrapper) RevokePersonalToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokePersonalToken(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUnreads operation middleware
 func (siw *ServerInterfaceWrapper) ListUnreads(w http.ResponseWriter, r *http.Request) {
 
@@ -21561,6 +21764,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/admin/assistants", wrapper.SetAssistantsPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/me/tokens", wrapper.ListPersonalTokens)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/me/tokens", wrapper.CreatePersonalToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/me/tokens/{id}", wrapper.RevokePersonalToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/personal-tokens", wrapper.GetPersonalTokensPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/personal-tokens", wrapper.SetPersonalTokensPolicy)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/admin/test-email", wrapper.SendTestEmail)

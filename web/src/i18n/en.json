@@ -579,6 +579,7 @@
     "endedOthers_one": "{{count}} device was signed out.",
     "endedOthers_other": "{{count}} devices were signed out.",
     "tabs": {
+      "tokens": "API tokens",
       "assistants": "Assistants",
       "account": "Account and devices",
       "appearance": "Appearance",
@@ -592,6 +593,7 @@
     "adminGroup": "Workspace · admin",
     "cenacleId": "Cenacle ID account",
     "sections": {
+      "tokens": "Tokens for your own scripts and tools that call the Cenacle API as you.",
       "assistants": "Connect AI assistants that read with you and draft for you (MCP).",
       "account": "Your Cenacle ID account and the devices signed in to it.",
       "appearance": "Theme, density, type and code blocks on your devices.",
@@ -1438,6 +1440,40 @@
     "nothingPlanned": "Nothing planned.",
     "dayCount_one": "{{count}} meeting",
     "dayCount_other": "{{count}} meetings"
+  },
+  "tokens": {
+    "what": "Use the API with your own tools",
+    "whatHint": "A personal access token lets your scripts and tools call the Cenacle API as you: they see what you see and, if you allow it, act as you.",
+    "never": "A token never signs in, manages your devices or tokens, reaches encryption keys or calls, or administers the server, even if you are an administrator.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "new": "Make a token",
+    "name": "Name",
+    "namePlaceholder": "e.g. Release script",
+    "may": "The token may",
+    "scopes": {
+      "read": "Read what you can read",
+      "write": "Act as you: send, edit, react and change things"
+    },
+    "lasts": "Works for",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "make": "Make the token",
+    "made": "Your token",
+    "once": "Copy it now: it is not shown again. Send it as a bearer token in the Authorization header.",
+    "token": "Token",
+    "example": "For example:",
+    "done": "Done",
+    "yours": "Your tokens",
+    "none": "No tokens yet.",
+    "readOnly": "Reads",
+    "readWrite": "Reads and acts as you",
+    "until": "until {{date}}",
+    "used": "last used {{date}}",
+    "notUsed": "not used yet",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke {{name}}?",
+    "revokeHint": "Whatever uses this token stops reaching Cenacle at once."
   },
   "assistants": {
     "what": "Connect an AI assistant",
@@ -2843,6 +2879,11 @@
     "choose": "Choose…"
   },
   "console": {
+    "personalTokens": {
+      "title": "Personal access tokens",
+      "allow": "Let people make personal access tokens",
+      "hint": "People make tokens for their own scripts and tools, which act as them on the API but never sign in, manage tokens or administer. Guests cannot make them. Turning this off stops every personal token at once."
+    },
     "assistants": {
       "title": "Assistants (MCP)",
       "allow": "Let people connect AI assistants",

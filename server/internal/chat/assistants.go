@@ -33,10 +33,10 @@ func assistantTokenAPI(id pgtype.UUID, name string, scopes []string, created, ex
 	return api.AssistantToken{Id: uuid(id), Name: name, Scopes: scopes, CreatedAt: created, ExpiresAt: expires, LastUsedAt: timePtr(used)}
 }
 
-// people only: bots and assistants do not manage assistants.
+// people only: bots, assistants and tokens do not manage assistants or tokens.
 func person(w http.ResponseWriter, r *http.Request, p auth.Principal) bool {
-	if p.Bot != nil || p.Assistant != nil {
-		forbidden(w, r, httpx.CodeForbidden, "Only people manage their assistants.")
+	if p.Bot != nil || p.Assistant != nil || p.Delegated != nil {
+		forbidden(w, r, httpx.CodeForbidden, "Only people signed in to Cenacle do this.")
 		return false
 	}
 	return true

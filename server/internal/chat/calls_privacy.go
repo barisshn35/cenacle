@@ -64,6 +64,10 @@ func eraseUserCalls(ctx context.Context, q *store.Queries, user pgtype.UUID) err
 	if err = q.RevokeUserAssistantTokens(ctx, user); err != nil {
 		return err
 	}
+	// And their personal access tokens (ADR 0061).
+	if err = q.RevokeUserPersonalTokens(ctx, user); err != nil {
+		return err
+	}
 	_, err = q.EraseCallInitiator(ctx, user)
 	return err
 }

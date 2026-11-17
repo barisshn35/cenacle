@@ -10,6 +10,12 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Personal access tokens (ADR 0061): once administrators allow them (System console →
+  Security), people make tokens in Settings → API tokens for their own scripts and tools,
+  `read` or `read`+`write`, for up to a year. They act as the person on the REST API but never
+  sign in, manage sessions, tokens or keys, join calls or administer, whoever made them;
+  guests cannot make them. Tokens of any kind (bot, assistant, personal) are refused by every
+  administration endpoint. Migration 00085.
 - Administrative roles (ADR 0060): parts of the system console for people who are not
   instance administrators, held by people or directory groups. Built in: Viewer, User manager,
   Compliance officer; instance administrators make more from eight permissions and alone

@@ -60,6 +60,9 @@ type Principal struct {
 	Bot *BotPrincipal
 	// Assistant is set for requests with a person's assistant token (ADR 0056).
 	Assistant *AssistantPrincipal
+	// Delegated is set for requests with a person's personal access token or
+	// an app's OAuth access token (ADR 0061).
+	Delegated *DelegatedPrincipal
 	// AdminNetwork: the request comes from a network the session policy lets
 	// use the administration (every network when it names none).
 	AdminNetwork bool

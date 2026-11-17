@@ -639,37 +639,38 @@ type InstanceBanner struct {
 }
 
 type InstanceSetting struct {
-	ID                   bool               `json:"id"`
-	WebApp               bool               `json:"web_app"`
-	UpdatedAt            time.Time          `json:"updated_at"`
-	PushContents         string             `json:"push_contents"`
-	EmailContents        string             `json:"email_contents"`
-	SessionMaxHours      int32              `json:"session_max_hours"`
-	SessionIdleMinutes   int32              `json:"session_idle_minutes"`
-	GuestSessionMaxHours int32              `json:"guest_session_max_hours"`
-	GuestIdleMinutes     int32              `json:"guest_idle_minutes"`
-	AdminNetworks        []string           `json:"admin_networks"`
-	SigninNetworks       []string           `json:"signin_networks"`
-	FederationMode       string             `json:"federation_mode"`
-	FederationServers    []string           `json:"federation_servers"`
-	AuditStreamKind      string             `json:"audit_stream_kind"`
-	AuditStreamAddress   string             `json:"audit_stream_address"`
-	AuditStreamSecret    string             `json:"audit_stream_secret"`
-	AuditStreamTls       bool               `json:"audit_stream_tls"`
-	AuditStreamCursor    pgtype.UUID        `json:"audit_stream_cursor"`
-	AuditStreamError     string             `json:"audit_stream_error"`
-	AuditStreamSentAt    pgtype.Timestamptz `json:"audit_stream_sent_at"`
-	SoundMention         string             `json:"sound_mention"`
-	SoundDirect          string             `json:"sound_direct"`
-	SoundMessage         string             `json:"sound_message"`
-	SoundVolume          int32              `json:"sound_volume"`
-	AssistantsEnabled    bool               `json:"assistants_enabled"`
-	SmtpHost             string             `json:"smtp_host"`
-	SmtpPort             int32              `json:"smtp_port"`
-	SmtpSecurity         string             `json:"smtp_security"`
-	SmtpUsername         string             `json:"smtp_username"`
-	SmtpPassword         string             `json:"smtp_password"`
-	SmtpFrom             string             `json:"smtp_from"`
+	ID                    bool               `json:"id"`
+	WebApp                bool               `json:"web_app"`
+	UpdatedAt             time.Time          `json:"updated_at"`
+	PushContents          string             `json:"push_contents"`
+	EmailContents         string             `json:"email_contents"`
+	SessionMaxHours       int32              `json:"session_max_hours"`
+	SessionIdleMinutes    int32              `json:"session_idle_minutes"`
+	GuestSessionMaxHours  int32              `json:"guest_session_max_hours"`
+	GuestIdleMinutes      int32              `json:"guest_idle_minutes"`
+	AdminNetworks         []string           `json:"admin_networks"`
+	SigninNetworks        []string           `json:"signin_networks"`
+	FederationMode        string             `json:"federation_mode"`
+	FederationServers     []string           `json:"federation_servers"`
+	AuditStreamKind       string             `json:"audit_stream_kind"`
+	AuditStreamAddress    string             `json:"audit_stream_address"`
+	AuditStreamSecret     string             `json:"audit_stream_secret"`
+	AuditStreamTls        bool               `json:"audit_stream_tls"`
+	AuditStreamCursor     pgtype.UUID        `json:"audit_stream_cursor"`
+	AuditStreamError      string             `json:"audit_stream_error"`
+	AuditStreamSentAt     pgtype.Timestamptz `json:"audit_stream_sent_at"`
+	SoundMention          string             `json:"sound_mention"`
+	SoundDirect           string             `json:"sound_direct"`
+	SoundMessage          string             `json:"sound_message"`
+	SoundVolume           int32              `json:"sound_volume"`
+	AssistantsEnabled     bool               `json:"assistants_enabled"`
+	SmtpHost              string             `json:"smtp_host"`
+	SmtpPort              int32              `json:"smtp_port"`
+	SmtpSecurity          string             `json:"smtp_security"`
+	SmtpUsername          string             `json:"smtp_username"`
+	SmtpPassword          string             `json:"smtp_password"`
+	SmtpFrom              string             `json:"smtp_from"`
+	PersonalTokensEnabled bool               `json:"personal_tokens_enabled"`
 }
 
 type LegalHold struct {
@@ -906,6 +907,18 @@ type OooReply struct {
 	UserID    pgtype.UUID `json:"user_id"`
 	ChannelID pgtype.UUID `json:"channel_id"`
 	SentAt    time.Time   `json:"sent_at"`
+}
+
+type PersonalToken struct {
+	ID         pgtype.UUID        `json:"id"`
+	UserID     pgtype.UUID        `json:"user_id"`
+	Name       string             `json:"name"`
+	TokenHash  []byte             `json:"token_hash"`
+	Scopes     []string           `json:"scopes"`
+	CreatedAt  time.Time          `json:"created_at"`
+	ExpiresAt  time.Time          `json:"expires_at"`
+	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
+	RevokedAt  pgtype.Timestamptz `json:"revoked_at"`
 }
 
 type Picture struct {

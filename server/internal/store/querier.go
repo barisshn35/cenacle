@@ -183,6 +183,7 @@ type Querier interface {
 	CountOpenCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
 	CountOpenCalls(ctx context.Context) (int64, error)
 	CountPendingScheduled(ctx context.Context, ownerID pgtype.UUID) (int64, error)
+	CountPersonalTokens(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountPins(ctx context.Context, channelID pgtype.UUID) (int32, error)
 	CountPollVoters(ctx context.Context, messageIds []pgtype.UUID) ([]CountPollVotersRow, error)
 	CountPushSubscriptions(ctx context.Context, userID pgtype.UUID) (int32, error)
@@ -253,6 +254,8 @@ type Querier interface {
 	// CreateMessage inserts a message; with a nonce the author used before it
 	// returns nothing (see GetMessageByNonce).
 	CreateMessage(ctx context.Context, arg CreateMessageParams) (Message, error)
+	// Personal access tokens (ADR 0061).
+	CreatePersonalToken(ctx context.Context, arg CreatePersonalTokenParams) (CreatePersonalTokenRow, error)
 	CreatePlaybook(ctx context.Context, arg CreatePlaybookParams) (Playbook, error)
 	// ------------------------------------------------------------------ polls ---
 	CreatePoll(ctx context.Context, arg CreatePollParams) error
@@ -466,6 +469,9 @@ type Querier interface {
 	// GetActiveBotToken returns a usable token with its bot and the bot's user.
 	GetActiveBotToken(ctx context.Context, tokenHash []byte) (GetActiveBotTokenRow, error)
 	GetActiveDevice(ctx context.Context, arg GetActiveDeviceParams) (E2eDevice, error)
+	// A token that works now: not revoked or expired, its person active and not a
+	// guest, and the installation allowing personal tokens.
+	GetActivePersonalToken(ctx context.Context, tokenHash []byte) (GetActivePersonalTokenRow, error)
 	// GetActiveSession returns the session of a token hash with its user, unless
 	// it passed its absolute expiry, was idle for longer than idle_timeout or is
 	// older than max_age (guests: their own limits; the session policy).
@@ -545,6 +551,7 @@ type Querier interface {
 	GetNotificationPrefs(ctx context.Context, userID pgtype.UUID) ([]byte, error)
 	GetNotifyCursor(ctx context.Context, name string) (GetNotifyCursorRow, error)
 	GetOpenUserCallParticipant(ctx context.Context, userID pgtype.UUID) (CallParticipant, error)
+	GetPersonalTokensEnabled(ctx context.Context) (bool, error)
 	GetPicture(ctx context.Context, id pgtype.UUID) (GetPictureRow, error)
 	GetPlaybook(ctx context.Context, id pgtype.UUID) (Playbook, error)
 	GetPoll(ctx context.Context, messageID pgtype.UUID) (Poll, error)
@@ -775,6 +782,7 @@ type Querier interface {
 	ListOutboxEvents(ctx context.Context, rowLimit int32) ([]EventOutbox, error)
 	ListPackStickers(ctx context.Context, packID pgtype.UUID) ([]Sticker, error)
 	ListPendingLinks(ctx context.Context, rowLimit int32) ([]ListPendingLinksRow, error)
+	ListPersonalTokens(ctx context.Context, userID pgtype.UUID) ([]ListPersonalTokensRow, error)
 	ListPins(ctx context.Context, channelID pgtype.UUID) ([]ListPinsRow, error)
 	// -------------------------------------------------------------- playbooks ---
 	ListPlaybooks(ctx context.Context, workspaceID pgtype.UUID) ([]ListPlaybooksRow, error)
@@ -1096,7 +1104,9 @@ type Querier interface {
 	RevokeEmailAdminsExcept(ctx context.Context, id pgtype.UUID) error
 	RevokeGuestLink(ctx context.Context, arg RevokeGuestLinkParams) (int64, error)
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)
+	RevokePersonalToken(ctx context.Context, arg RevokePersonalTokenParams) (string, error)
 	RevokeUserAssistantTokens(ctx context.Context, userID pgtype.UUID) error
+	RevokeUserPersonalTokens(ctx context.Context, userID pgtype.UUID) error
 	// RewroteArchiveExport records a stale export written again, unless it was
 	// marked again meanwhile.
 	RewroteArchiveExport(ctx context.Context, arg RewroteArchiveExportParams) (int64, error)
@@ -1211,6 +1221,7 @@ type Querier interface {
 	// SetOutOfOffice sets an absence and forgets which conversations got the
 	// automatic reply of the one before.
 	SetOutOfOffice(ctx context.Context, arg SetOutOfOfficeParams) error
+	SetPersonalTokensEnabled(ctx context.Context, enabled bool) error
 	SetPinned(ctx context.Context, arg SetPinnedParams) (Message, error)
 	SetRecovery(ctx context.Context, arg SetRecoveryParams) (E2eRecovery, error)
 	// SetReminderMessage records the message a reminder is about.
@@ -1260,6 +1271,7 @@ type Querier interface {
 	TouchBotToken(ctx context.Context, id pgtype.UUID) error
 	TouchDevice(ctx context.Context, id pgtype.UUID) error
 	TouchFederationConnection(ctx context.Context, id pgtype.UUID) error
+	TouchPersonalToken(ctx context.Context, id pgtype.UUID) error
 	// TouchSession records use of a session at most once per minute, which keeps
 	// writes low while the idle timeout stays accurate to the minute.
 	TouchSession(ctx context.Context, arg TouchSessionParams) error

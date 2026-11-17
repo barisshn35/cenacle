@@ -776,6 +776,95 @@ paths:
               schema: { $ref: '#/components/schemas/AssistantsPolicy' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/me/tokens:
+    get:
+      tags: [profiles]
+      operationId: listPersonalTokens
+      summary: Your personal access tokens (ADR 0061)
+      responses:
+        '200':
+          description: Whether personal tokens are allowed, and yours.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed, tokens]
+                properties:
+                  allowed: { type: boolean }
+                  tokens: { type: array, items: { $ref: '#/components/schemas/PersonalToken' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [profiles]
+      operationId: createPersonalToken
+      summary: Make a personal access token (shown once)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes, days]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                scopes: { type: array, items: { $ref: '#/components/schemas/TokenScope' }, minItems: 1 }
+                days: { type: integer, enum: [7, 30, 90, 365] }
+      responses:
+        '201':
+          description: The token, once.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PersonalToken'
+                  - type: object
+                    required: [token]
+                    properties:
+                      token: { type: string }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/me/tokens/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [profiles]
+      operationId: revokePersonalToken
+      summary: Revoke a personal access token
+      responses:
+        '204': { description: Revoked. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/admin/personal-tokens:
+    get:
+      tags: [admin]
+      operationId: getPersonalTokensPolicy
+      summary: Whether people may make personal access tokens
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonalTokensPolicy' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [admin]
+      operationId: setPersonalTokensPolicy
+      summary: Allow or stop personal access tokens (stopping makes every one stop working)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PersonalTokensPolicy' }
+      responses:
+        '200':
+          description: Set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PersonalTokensPolicy' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /api/admin/test-email:
     post:
       tags: [admin]
@@ -10867,6 +10956,25 @@ components:
         created_at: { type: string, format: date-time }
         assistant: { type: string, description: The token's name. }
     AssistantsPolicy:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    TokenScope:
+      type: string
+      enum: [read, write]
+      description: read allows GET requests only; write allows every request a token may make.
+    PersonalToken:
+      type: object
+      required: [id, name, scopes, created_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        scopes: { type: array, items: { $ref: '#/components/schemas/TokenScope' } }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+    PersonalTokensPolicy:
       type: object
       required: [enabled]
       properties:

@@ -56,6 +56,12 @@ func AdminPermissionsOf(ctx context.Context, q AdminSource, u store.User) ([]str
 // instance administrators), from a network the session policy lets
 // administer.
 func RequireAdmin(w http.ResponseWriter, r *http.Request, p Principal, q AdminSource, perms ...string) bool {
+	// Tokens never administer, whoever made them (ADR 0061).
+	if p.Delegated != nil || p.Bot != nil || p.Assistant != nil {
+		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusForbidden, Code: CodeAdminToken,
+			Detail: "The administration is not available with a token; sign in to Cenacle for it."})
+		return false
+	}
 	allowed := p.User.IsAdmin
 	if !allowed && len(perms) > 0 {
 		held, err := AdminPermissionsOf(r.Context(), q, p.User)

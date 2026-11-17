@@ -579,6 +579,7 @@
     "endedOthers_one": "{{count}} cihazdan çıkış yapıldı.",
     "endedOthers_other": "{{count}} cihazdan çıkış yapıldı.",
     "tabs": {
+      "tokens": "API belirteçleri",
       "assistants": "Asistanlar",
       "account": "Hesap ve cihazlar",
       "appearance": "Görünüm",
@@ -592,6 +593,7 @@
     "adminGroup": "Çalışma alanı · yönetici",
     "cenacleId": "Cenacle ID hesabı",
     "sections": {
+      "tokens": "Cenacle API'sini sizin adınıza çağıran betikleriniz ve araçlarınız için belirteçler.",
       "assistants": "Sizinle okuyan ve sizin için taslak hazırlayan yapay zekâ asistanlarını bağlayın (MCP).",
       "account": "Cenacle ID hesabınız ve onunla giriş yapılmış cihazlar.",
       "appearance": "Cihazlarınızdaki tema, yoğunluk, yazı ve kod blokları.",
@@ -1438,6 +1440,40 @@
     "nothingPlanned": "Planlanmış bir şey yok.",
     "dayCount_one": "{{count}} toplantı",
     "dayCount_other": "{{count}} toplantı"
+  },
+  "tokens": {
+    "what": "API'yi kendi araçlarınızla kullanın",
+    "whatHint": "Kişisel erişim belirteci, betiklerinizin ve araçlarınızın Cenacle API'sini sizin adınıza çağırmasını sağlar: sizin gördüğünüzü görürler ve izin verirseniz sizin adınıza işlem yaparlar.",
+    "never": "Belirteç hiçbir zaman oturum açmaz, cihazlarınızı ya da belirteçlerinizi yönetmez, şifreleme anahtarlarına ya da görüşmelere erişmez ve yönetici olsanız bile sunucuyu yönetmez.",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "new": "Belirteç oluştur",
+    "name": "Ad",
+    "namePlaceholder": "ör. Sürüm betiği",
+    "may": "Belirteç şunları yapabilir",
+    "scopes": {
+      "read": "Sizin okuyabildiğinizi okumak",
+      "write": "Sizin adınıza işlem yapmak: göndermek, düzenlemek, tepki vermek ve değiştirmek"
+    },
+    "lasts": "Geçerlilik süresi",
+    "days_one": "{{count}} gün",
+    "days_other": "{{count}} gün",
+    "make": "Belirteci oluştur",
+    "made": "Belirteciniz",
+    "once": "Şimdi kopyalayın: bir daha gösterilmez. Authorization başlığında taşıyıcı belirteç (bearer token) olarak gönderin.",
+    "token": "Belirteç",
+    "example": "Örneğin:",
+    "done": "Kopyaladım",
+    "yours": "Belirteçleriniz",
+    "none": "Henüz belirteç yok.",
+    "readOnly": "Okur",
+    "readWrite": "Okur ve sizin adınıza işlem yapar",
+    "until": "{{date}} tarihine kadar",
+    "used": "son kullanım {{date}}",
+    "notUsed": "henüz kullanılmadı",
+    "revoke": "İptal et",
+    "revokeTitle": "{{name}} iptal edilsin mi?",
+    "revokeHint": "Bu belirteci kullanan her şey Cenacle'a hemen erişemez olur."
   },
   "assistants": {
     "what": "Bir yapay zekâ asistanı bağlayın",
@@ -2843,6 +2879,11 @@
     "choose": "Seçin…"
   },
   "console": {
+    "personalTokens": {
+      "title": "Kişisel erişim belirteçleri",
+      "allow": "Kişilerin kişisel erişim belirteci oluşturmasına izin ver",
+      "hint": "Kişiler kendi betikleri ve araçları için belirteç oluşturur; bunlar API'de onların adına çalışır ama hiçbir zaman oturum açmaz, belirteç yönetmez ya da sunucuyu yönetmez. Misafirler oluşturamaz. Bunu kapatmak bütün kişisel belirteçleri hemen durdurur."
+    },
     "assistants": {
       "title": "Asistanlar (MCP)",
       "allow": "Kişilerin yapay zekâ asistanı bağlamasına izin ver",

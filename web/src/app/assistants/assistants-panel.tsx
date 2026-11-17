@@ -2,7 +2,6 @@
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { ApiError } from '@cenacle/core/api';
 import { Button } from '@cenacle/ui/components/button';
 import { ConfirmDialog } from '@cenacle/ui/components/confirm-dialog';
@@ -11,22 +10,13 @@ import { Input } from '@cenacle/ui/components/input';
 import { Label } from '@cenacle/ui/components/label';
 import { Skeleton } from '@cenacle/ui/components/skeleton';
 import { dateLocale } from '../../i18n/time-format';
+import { copy, selectClass } from './token-form';
 import {
   assistantsQuery,
   createAssistantToken,
   revokeAssistantToken,
   type AssistantToken,
 } from './assistants';
-
-const selectClass =
-  'min-h-target h-8 w-full rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
-
-function copy(text: string, done: string, fallbackId: string) {
-  navigator.clipboard.writeText(text).then(
-    () => toast.success(done),
-    () => (document.getElementById(fallbackId) as HTMLInputElement | null)?.select(),
-  );
-}
 
 /** Settings → Assistants (ADR 0056): tokens for the person's AI assistants over MCP. */
 export function AssistantsPanel() {

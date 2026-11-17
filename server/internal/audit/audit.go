@@ -50,6 +50,10 @@ const (
 	AssistantTokenCreated = "assistant.token_created" //nolint:gosec // an event name, not a credential
 	AssistantTokenRevoked = "assistant.token_revoked" //nolint:gosec // an event name, not a credential
 	AssistantsChanged     = "assistant.policy_changed"
+	// Personal access tokens (ADR 0061).
+	PersonalTokenCreated  = "personal_token.created" //nolint:gosec // an event name, not a credential
+	PersonalTokenRevoked  = "personal_token.revoked" //nolint:gosec // an event name, not a credential
+	PersonalTokensChanged = "personal_token.policy_changed"
 	CommandCreated        = "bot.command_created"
 	CommandDeleted        = "bot.command_deleted"
 	SubscribedTo          = "bot.subscription_created"
