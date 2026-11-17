@@ -583,6 +583,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/admin/barriers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Information barriers between directory groups (instance administrators) */
+    get: operations['listInfoBarriers'];
+    put?: never;
+    /**
+     * Separate two directory groups (up to 100 barriers)
+     * @description People of one group and people of the other may no longer start or reopen a
+     *     conversation together or join a private channel where the other side is. What
+     *     they already share stays; `shared_channels` lists it for the administrator.
+     */
+    post: operations['createInfoBarrier'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/barriers/{barrier_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        barrier_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove an information barrier */
+    delete: operations['deleteInfoBarrier'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/mail-server': {
     parameters: {
       query?: never;
@@ -4071,6 +4113,65 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/workspaces/{workspace_id}/dlp-rules': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    /** DLP rules of a workspace (owners and admins) */
+    get: operations['listDLPRules'];
+    put?: never;
+    /** Add a DLP rule (up to 50 per workspace) */
+    post: operations['createDLPRule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/dlp-rules/{rule_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Change a DLP rule */
+    put: operations['updateDLPRule'];
+    post?: never;
+    /** Remove a DLP rule (its incidents stay) */
+    delete: operations['deleteDLPRule'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/workspaces/{workspace_id}/dlp-incidents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    /** What the workspace's DLP rules found, newest first (owners and admins); never the text */
+    get: operations['listDLPIncidents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/workspaces/{workspace_id}/events': {
     parameters: {
       query?: never;
@@ -6346,6 +6447,80 @@ export interface components {
     AutomodRule: components['schemas']['AutomodRuleInput'] & {
       /** Format: uuid */
       id: string;
+    };
+    DLPRuleInput: {
+      name: string;
+      /**
+       * @description Built-in detectors: card (payment card numbers, Luhn check), iban (ISO 13616
+       *     length and check digits), tckn (Turkish identity numbers, check digits),
+       *     email, secret (private keys and common access tokens).
+       */
+      detectors?: ('card' | 'iban' | 'tckn' | 'email' | 'secret')[];
+      /** @description A regular expression (RE2 syntax) the rule also counts; it may not match empty text. */
+      pattern?: string;
+      /**
+       * @description The rule applies at this many finds in one text.
+       * @default 1
+       */
+      min_matches: number;
+      /**
+       * @description block: the message or canvas is not saved (a file is withheld); flag: it is, and an incident is recorded.
+       * @enum {string}
+       */
+      action: 'block' | 'flag';
+      exempt_roles?: ('owner' | 'admin' | 'member' | 'guest')[];
+      enabled?: boolean;
+    };
+    DLPRule: components['schemas']['DLPRuleInput'] & {
+      /** Format: uuid */
+      id: string;
+    };
+    DLPIncident: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: uuid
+       * @description Null once the rule is removed.
+       */
+      rule_id: string | null;
+      rule_name: string;
+      /** @enum {string} */
+      action: 'blocked' | 'flagged';
+      /** Format: uuid */
+      user_id: string | null;
+      user_name: string;
+      /** Format: uuid */
+      channel_id: string | null;
+      /** @description Empty for conversations. */
+      channel_name: string;
+      /** @enum {string} */
+      target: 'message' | 'canvas' | 'file' | 'doc';
+      /**
+       * Format: uuid
+       * @description Null for what was blocked before it was saved.
+       */
+      target_id: string | null;
+      /** @description Finds per detector (custom for the rule's pattern). */
+      matches: {
+        [key: string]: number;
+      };
+      /** Format: date-time */
+      created_at: string;
+    };
+    InfoBarrierInput: {
+      /** @description A directory group's name (case does not matter). */
+      group_a: string;
+      group_b: string;
+    };
+    InfoBarrier: {
+      /** Format: uuid */
+      id: string;
+      group_a: string;
+      group_b: string;
+      /** Format: date-time */
+      created_at: string;
+      /** @description Conversations and private channels the two sides already share (when the barrier is created). */
+      shared_channels?: string[];
     };
     EventInput: {
       title: string;
@@ -9253,6 +9428,81 @@ export interface operations {
       403: components['responses']['Problem'];
       409: components['responses']['Problem'];
       502: components['responses']['Problem'];
+    };
+  };
+  listInfoBarriers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Barriers. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            barriers: components['schemas']['InfoBarrier'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createInfoBarrier: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['InfoBarrierInput'];
+      };
+    };
+    responses: {
+      /** @description The barrier. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InfoBarrier'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  deleteInfoBarrier: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        barrier_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
     };
   };
   getMailServer: {
@@ -15556,6 +15806,145 @@ export interface operations {
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
+    };
+  };
+  listDLPRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Rules. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            rules: components['schemas']['DLPRule'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  createDLPRule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DLPRuleInput'];
+      };
+    };
+    responses: {
+      /** @description The rule. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DLPRule'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  updateDLPRule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DLPRuleInput'];
+      };
+    };
+    responses: {
+      /** @description The rule. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DLPRule'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  deleteDLPRule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listDLPIncidents: {
+    parameters: {
+      query?: {
+        /** @description Incidents older than this one (cursor). */
+        before?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of incidents. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            incidents: components['schemas']['DLPIncident'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
     };
   };
   listEvents: {

@@ -340,6 +340,7 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 	meetingJob.SMTP = relays
 	deps.Meetings = meetingJob
 	deps.DocVersions = &chat.DocVersionPruner{Queries: queries}
+	deps.DLPIncidents = &chat.DLPIncidentPruner{Queries: queries}
 	// Semantic search keeps its index when an embedding model is set (ADR 0055).
 	aiClient := ai.New(cfg.AIURL, cfg.AIModel, cfg.AIAPIKey, cfg.AITimeout)
 	var semantic *chat.SemanticIndex

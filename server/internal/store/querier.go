@@ -88,6 +88,15 @@ type Querier interface {
 	AttachFiles(ctx context.Context, arg AttachFilesParams) (int64, error)
 	// AuditEventsAfter returns events after a cursor, oldest first (streaming).
 	AuditEventsAfter(ctx context.Context, arg AuditEventsAfterParams) ([]AuditEventsAfterRow, error)
+	// Channels a barrier's two sides already share (conversations and private
+	// channels), for the administrator who sets it.
+	BarredChannels(ctx context.Context, arg BarredChannelsParams) ([]pgtype.UUID, error)
+	// Whether a barrier separates any two of these people.
+	BarrierAmong(ctx context.Context, userIds []pgtype.UUID) (bool, error)
+	// Whether a barrier separates a person from anyone in a channel.
+	BarrierToMembers(ctx context.Context, arg BarrierToMembersParams) (bool, error)
+	// A file a DLP rule withholds: no download, no text for search.
+	BlockFile(ctx context.Context, id pgtype.UUID) error
 	BumpCallRevision(ctx context.Context, id pgtype.UUID) (Call, error)
 	CallAdmissionAllowed(ctx context.Context, arg CallAdmissionAllowedParams) (bool, error)
 	CallCaptionsAllowed(ctx context.Context, callID pgtype.UUID) (CallCaptionsAllowedRow, error)
@@ -155,8 +164,10 @@ type Querier interface {
 	CountChannelTabs(ctx context.Context, channelID pgtype.UUID) (int32, error)
 	CountConnectedCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
 	CountCustomEmoji(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
+	CountDLPRules(ctx context.Context, workspaceID pgtype.UUID) (int64, error)
 	CountForms(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountHeldMessages(ctx context.Context, arg CountHeldMessagesParams) (int64, error)
+	CountInfoBarriers(ctx context.Context) (int64, error)
 	CountJoinedCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
 	CountListItems(ctx context.Context, listID pgtype.UUID) (int32, error)
 	CountMeetingInvitees(ctx context.Context, meetingID pgtype.UUID) (int64, error)
@@ -204,6 +215,8 @@ type Querier interface {
 	// existing one with the same key (name).
 	CreateConversation(ctx context.Context, arg CreateConversationParams) (Channel, error)
 	CreateCustomEmoji(ctx context.Context, arg CreateCustomEmojiParams) (CustomEmoji, error)
+	CreateDLPIncident(ctx context.Context, arg CreateDLPIncidentParams) error
+	CreateDLPRule(ctx context.Context, arg CreateDLPRuleParams) (DlpRule, error)
 	CreateDevice(ctx context.Context, arg CreateDeviceParams) (E2eDevice, error)
 	CreateDialog(ctx context.Context, arg CreateDialogParams) (pgtype.UUID, error)
 	CreateDoc(ctx context.Context, arg CreateDocParams) (Doc, error)
@@ -218,6 +231,7 @@ type Querier interface {
 	// CreateImportedUser creates (or renames) a person from an export. They sign
 	// in later with Cenacle ID under the same verified address (ClaimImportedUser).
 	CreateImportedUser(ctx context.Context, arg CreateImportedUserParams) (User, error)
+	CreateInfoBarrier(ctx context.Context, arg CreateInfoBarrierParams) (InfoBarrier, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (WorkspaceInvite, error)
 	CreateLegalHold(ctx context.Context, arg CreateLegalHoldParams) (LegalHold, error)
 	CreateLinkGuest(ctx context.Context, arg CreateLinkGuestParams) (User, error)
@@ -264,6 +278,7 @@ type Querier interface {
 	DeleteChannelOffer(ctx context.Context, id pgtype.UUID) error
 	DeleteChannelTab(ctx context.Context, id pgtype.UUID) error
 	DeleteCustomEmoji(ctx context.Context, id pgtype.UUID) error
+	DeleteDLPRule(ctx context.Context, id pgtype.UUID) (int64, error)
 	DeleteDialog(ctx context.Context, id pgtype.UUID) error
 	DeleteDocUpdatesUpTo(ctx context.Context, arg DeleteDocUpdatesUpToParams) error
 	DeleteEscrowKey(ctx context.Context) error
@@ -275,6 +290,7 @@ type Querier interface {
 	DeleteFederationDeliveries(ctx context.Context, ids []pgtype.UUID) error
 	DeleteFeed(ctx context.Context, arg DeleteFeedParams) (int64, error)
 	DeleteFiles(ctx context.Context, ids []pgtype.UUID) error
+	DeleteInfoBarrier(ctx context.Context, id pgtype.UUID) (InfoBarrier, error)
 	DeleteLinkGuestSessions(ctx context.Context) error
 	DeleteList(ctx context.Context, id pgtype.UUID) error
 	DeleteListItem(ctx context.Context, id pgtype.UUID) error
@@ -471,6 +487,7 @@ type Querier interface {
 	GetClassification(ctx context.Context, id pgtype.UUID) (Classification, error)
 	GetCompliance(ctx context.Context, id pgtype.UUID) (GetComplianceRow, error)
 	GetCustomEmoji(ctx context.Context, id pgtype.UUID) (CustomEmoji, error)
+	GetDLPRule(ctx context.Context, id pgtype.UUID) (DlpRule, error)
 	GetDefaultWorkspace(ctx context.Context) (Workspace, error)
 	GetDialog(ctx context.Context, arg GetDialogParams) (GetDialogRow, error)
 	GetDirectoryPhoto(ctx context.Context, id pgtype.UUID) (GetDirectoryPhotoRow, error)
@@ -671,11 +688,16 @@ type Querier interface {
 	// of a user, the other people in it.
 	ListConversationParticipants(ctx context.Context, userID pgtype.UUID) ([]ListConversationParticipantsRow, error)
 	ListCustomEmoji(ctx context.Context, workspaceID pgtype.UUID) ([]CustomEmoji, error)
+	// A page of a workspace's incidents, newest first, before a cursor.
+	ListDLPIncidents(ctx context.Context, arg ListDLPIncidentsParams) ([]ListDLPIncidentsRow, error)
+	// Content policy (ADR 0059): DLP rules and incidents, information barriers.
+	ListDLPRules(ctx context.Context, workspaceID pgtype.UUID) ([]DlpRule, error)
 	ListDeliveries(ctx context.Context, arg ListDeliveriesParams) ([]EventDelivery, error)
 	ListDocVersions(ctx context.Context, arg ListDocVersionsParams) ([]ListDocVersionsRow, error)
 	// ListEditsOfMessages returns the earlier versions of messages, oldest first.
 	ListEditsOfMessages(ctx context.Context, messageIds []pgtype.UUID) ([]ListEditsOfMessagesRow, error)
 	ListEnabledAutomodRules(ctx context.Context, workspaceID pgtype.UUID) ([]AutomodRule, error)
+	ListEnabledDLPRules(ctx context.Context, workspaceID pgtype.UUID) ([]DlpRule, error)
 	ListEventReminders(ctx context.Context, eventID pgtype.UUID) ([]ListEventRemindersRow, error)
 	ListEventRsvps(ctx context.Context, eventIds []pgtype.UUID) ([]ListEventRsvpsRow, error)
 	// ListEvents returns a workspace's events that end after a moment, soonest first:
@@ -690,6 +712,7 @@ type Querier interface {
 	// ListGuestLinks returns a channel's links that still work, newest first, with
 	// how many people are in the channel through each.
 	ListGuestLinks(ctx context.Context, channelID pgtype.UUID) ([]ListGuestLinksRow, error)
+	ListInfoBarriers(ctx context.Context) ([]InfoBarrier, error)
 	// ListInstanceAudit returns the installation's events newest first, before a
 	// cursor, filtered by action prefix, actor, workspace and time.
 	ListInstanceAudit(ctx context.Context, arg ListInstanceAuditParams) ([]ListInstanceAuditRow, error)
@@ -919,6 +942,7 @@ type Querier interface {
 	// Event ids are UUIDv7 made from their time, so the oldest id of the cut-off's
 	// millisecond bounds the walk along the primary key.
 	PruneAuditEvents(ctx context.Context, arg PruneAuditEventsParams) (int64, error)
+	PruneDLPIncidents(ctx context.Context, days int32) (int64, error)
 	PruneDeliveries(ctx context.Context) (int64, error)
 	// PruneDocVersions deletes versions older than the cut-off beyond the newest
 	// keep of their document, except in channels under legal hold.
@@ -1233,6 +1257,7 @@ type Querier interface {
 	UpdateCallSettings(ctx context.Context, arg UpdateCallSettingsParams) error
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (ChannelCategory, error)
 	UpdateChannel(ctx context.Context, arg UpdateChannelParams) (Channel, error)
+	UpdateDLPRule(ctx context.Context, arg UpdateDLPRuleParams) (DlpRule, error)
 	UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event, error)
 	UpdateForm(ctx context.Context, arg UpdateFormParams) (Form, error)
 	UpdateLegalHold(ctx context.Context, arg UpdateLegalHoldParams) (LegalHold, error)

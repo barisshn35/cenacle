@@ -347,9 +347,9 @@ func (h *Handlers) CreateMessage(w http.ResponseWriter, r *http.Request, channel
 	if !h.allowMessage(w, r, p.User) {
 		return
 	}
-	var flags []string
-	if !c.Encrypted { // AutoMod cannot read encrypted messages
-		if flags, ok = h.automod(w, r, c, role, strings.TrimSpace(extra.titleText()+"\n"+body)); !ok {
+	var flags []contentFlag
+	if !c.Encrypted { // the content rules cannot read encrypted messages
+		if flags, ok = h.automod(w, r, c, role, p.User, strings.TrimSpace(extra.titleText()+"\n"+body)); !ok {
 			return
 		}
 	}

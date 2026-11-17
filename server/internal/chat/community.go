@@ -930,7 +930,7 @@ func (h *Handlers) FinishOnboarding(w http.ResponseWriter, r *http.Request, work
 		}
 		// Rules may have come after the suggestion.
 		if qualifies, err := policy.Qualifies(r.Context(), h.Queries, c, p.User.ID); err != nil {
-			h.unavailable(w, r, "get attributes", err)
+			h.unavailable(w, r, "channel entry", err)
 			return
 		} else if !qualifies {
 			continue

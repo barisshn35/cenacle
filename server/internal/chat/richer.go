@@ -319,9 +319,18 @@ func (h *Handlers) ForwardMessage(w http.ResponseWriter, r *http.Request, channe
 	if !ok {
 		return
 	}
-	flags, ok := h.automod(w, r, to, role, comment)
+	// The comment and the message forwarded are held to the content rules
+	// of where they go.
+	flags, ok := h.automod(w, r, to, role, p.User, comment)
 	if !ok {
 		return
+	}
+	hits, no, err := dlpRules(r.Context(), h.Queries, to, role, p.User.ID, dlpMessage, m.Body)
+	if h.refused(w, r, "dlp")(no, err) {
+		return
+	}
+	for _, hit := range hits {
+		flags = append(flags, contentFlag{dlp: &hit})
 	}
 	name := from.Name
 	if isConversation(from) {
@@ -332,7 +341,7 @@ func (h *Handlers) ForwardMessage(w http.ResponseWriter, r *http.Request, channe
 		Author: api.Author{Id: uuid(m.AuthorID), DisplayName: m.AuthorName}, Body: m.Body, CreatedAt: m.CreatedAt,
 	})
 	var out api.Message
-	err := h.inTx(r.Context(), func(q *store.Queries) error {
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
 		var err error
 		out, err = postMessageTo(r.Context(), q, to, p.User, comment, "fwd-"+randomNonce(), []byte("[]"), replyTo{}, postExtras{forward: snap, presence: h.Presence, noGroups: noGroups})
 		if err != nil {

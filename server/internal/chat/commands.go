@@ -209,11 +209,15 @@ func (h *Handlers) commandJoin(w http.ResponseWriter, r *http.Request, user stor
 		ephemeral(w, "Membership of this channel follows directory groups.")
 		return
 	}
-	if ok, err := policy.Qualifies(r.Context(), h.Queries, c, user.ID); err != nil {
-		h.unavailable(w, r, "get attributes", err)
+	switch why, err := policy.Entry(r.Context(), h.Queries, c, user.ID); {
+	case err != nil:
+		h.unavailable(w, r, "channel entry", err)
 		return
-	} else if !ok {
+	case why == policy.NoAccessRules:
 		ephemeral(w, "This channel is for members with certain attributes (e.g. department).")
+		return
+	case why == policy.NoBarrier:
+		ephemeral(w, barrierDetail)
 		return
 	}
 	n, err := h.Queries.AddMember(r.Context(), store.AddMemberParams{ChannelID: c.ID, UserID: user.ID, Role: RoleMember})

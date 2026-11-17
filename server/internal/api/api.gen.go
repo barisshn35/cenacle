@@ -921,6 +921,186 @@ func (e CustomThemeSurface) Valid() bool {
 	}
 }
 
+// Defines values for DLPIncidentAction.
+const (
+	Blocked DLPIncidentAction = "blocked"
+	Flagged DLPIncidentAction = "flagged"
+)
+
+// Valid indicates whether the value is a known member of the DLPIncidentAction enum.
+func (e DLPIncidentAction) Valid() bool {
+	switch e {
+	case Blocked:
+		return true
+	case Flagged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DLPIncidentTarget.
+const (
+	DLPIncidentTargetCanvas  DLPIncidentTarget = "canvas"
+	DLPIncidentTargetDoc     DLPIncidentTarget = "doc"
+	DLPIncidentTargetFile    DLPIncidentTarget = "file"
+	DLPIncidentTargetMessage DLPIncidentTarget = "message"
+)
+
+// Valid indicates whether the value is a known member of the DLPIncidentTarget enum.
+func (e DLPIncidentTarget) Valid() bool {
+	switch e {
+	case DLPIncidentTargetCanvas:
+		return true
+	case DLPIncidentTargetDoc:
+		return true
+	case DLPIncidentTargetFile:
+		return true
+	case DLPIncidentTargetMessage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DLPRuleAction.
+const (
+	DLPRuleActionBlock DLPRuleAction = "block"
+	DLPRuleActionFlag  DLPRuleAction = "flag"
+)
+
+// Valid indicates whether the value is a known member of the DLPRuleAction enum.
+func (e DLPRuleAction) Valid() bool {
+	switch e {
+	case DLPRuleActionBlock:
+		return true
+	case DLPRuleActionFlag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DLPRuleDetectors.
+const (
+	DLPRuleDetectorsCard   DLPRuleDetectors = "card"
+	DLPRuleDetectorsEmail  DLPRuleDetectors = "email"
+	DLPRuleDetectorsIban   DLPRuleDetectors = "iban"
+	DLPRuleDetectorsSecret DLPRuleDetectors = "secret"
+	DLPRuleDetectorsTckn   DLPRuleDetectors = "tckn"
+)
+
+// Valid indicates whether the value is a known member of the DLPRuleDetectors enum.
+func (e DLPRuleDetectors) Valid() bool {
+	switch e {
+	case DLPRuleDetectorsCard:
+		return true
+	case DLPRuleDetectorsEmail:
+		return true
+	case DLPRuleDetectorsIban:
+		return true
+	case DLPRuleDetectorsSecret:
+		return true
+	case DLPRuleDetectorsTckn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DLPRuleExemptRoles.
+const (
+	DLPRuleExemptRolesAdmin  DLPRuleExemptRoles = "admin"
+	DLPRuleExemptRolesGuest  DLPRuleExemptRoles = "guest"
+	DLPRuleExemptRolesMember DLPRuleExemptRoles = "member"
+	DLPRuleExemptRolesOwner  DLPRuleExemptRoles = "owner"
+)
+
+// Valid indicates whether the value is a known member of the DLPRuleExemptRoles enum.
+func (e DLPRuleExemptRoles) Valid() bool {
+	switch e {
+	case DLPRuleExemptRolesAdmin:
+		return true
+	case DLPRuleExemptRolesGuest:
+		return true
+	case DLPRuleExemptRolesMember:
+		return true
+	case DLPRuleExemptRolesOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DLPRuleInputAction.
+const (
+	DLPRuleInputActionBlock DLPRuleInputAction = "block"
+	DLPRuleInputActionFlag  DLPRuleInputAction = "flag"
+)
+
+// Valid indicates whether the value is a known member of the DLPRuleInputAction enum.
+func (e DLPRuleInputAction) Valid() bool {
+	switch e {
+	case DLPRuleInputActionBlock:
+		return true
+	case DLPRuleInputActionFlag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DLPRuleInputDetectors.
+const (
+	DLPRuleInputDetectorsCard   DLPRuleInputDetectors = "card"
+	DLPRuleInputDetectorsEmail  DLPRuleInputDetectors = "email"
+	DLPRuleInputDetectorsIban   DLPRuleInputDetectors = "iban"
+	DLPRuleInputDetectorsSecret DLPRuleInputDetectors = "secret"
+	DLPRuleInputDetectorsTckn   DLPRuleInputDetectors = "tckn"
+)
+
+// Valid indicates whether the value is a known member of the DLPRuleInputDetectors enum.
+func (e DLPRuleInputDetectors) Valid() bool {
+	switch e {
+	case DLPRuleInputDetectorsCard:
+		return true
+	case DLPRuleInputDetectorsEmail:
+		return true
+	case DLPRuleInputDetectorsIban:
+		return true
+	case DLPRuleInputDetectorsSecret:
+		return true
+	case DLPRuleInputDetectorsTckn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DLPRuleInputExemptRoles.
+const (
+	DLPRuleInputExemptRolesAdmin  DLPRuleInputExemptRoles = "admin"
+	DLPRuleInputExemptRolesGuest  DLPRuleInputExemptRoles = "guest"
+	DLPRuleInputExemptRolesMember DLPRuleInputExemptRoles = "member"
+	DLPRuleInputExemptRolesOwner  DLPRuleInputExemptRoles = "owner"
+)
+
+// Valid indicates whether the value is a known member of the DLPRuleInputExemptRoles enum.
+func (e DLPRuleInputExemptRoles) Valid() bool {
+	switch e {
+	case DLPRuleInputExemptRolesAdmin:
+		return true
+	case DLPRuleInputExemptRolesGuest:
+		return true
+	case DLPRuleInputExemptRolesMember:
+		return true
+	case DLPRuleInputExemptRolesOwner:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryStatus.
 const (
 	DeliveryStatusFailed    DeliveryStatus = "failed"
@@ -3608,6 +3788,95 @@ type CustomThemeRadius string
 // CustomThemeSurface The tone of the surfaces.
 type CustomThemeSurface string
 
+// DLPIncident defines model for DLPIncident.
+type DLPIncident struct {
+	Action    DLPIncidentAction   `json:"action"`
+	ChannelId *openapi_types.UUID `json:"channel_id"`
+
+	// ChannelName Empty for conversations.
+	ChannelName string             `json:"channel_name"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Matches Finds per detector (custom for the rule's pattern).
+	Matches map[string]int `json:"matches"`
+
+	// RuleId Null once the rule is removed.
+	RuleId   *openapi_types.UUID `json:"rule_id"`
+	RuleName string              `json:"rule_name"`
+	Target   DLPIncidentTarget   `json:"target"`
+
+	// TargetId Null for what was blocked before it was saved.
+	TargetId *openapi_types.UUID `json:"target_id"`
+	UserId   *openapi_types.UUID `json:"user_id"`
+	UserName string              `json:"user_name"`
+}
+
+// DLPIncidentAction defines model for DLPIncident.Action.
+type DLPIncidentAction string
+
+// DLPIncidentTarget defines model for DLPIncident.Target.
+type DLPIncidentTarget string
+
+// DLPRule defines model for DLPRule.
+type DLPRule struct {
+	// Action block: the message or canvas is not saved (a file is withheld); flag: it is, and an incident is recorded.
+	Action DLPRuleAction `json:"action"`
+
+	// Detectors Built-in detectors: card (payment card numbers, Luhn check), iban (ISO 13616
+	// length and check digits), tckn (Turkish identity numbers, check digits),
+	// email, secret (private keys and common access tokens).
+	Detectors   []DLPRuleDetectors   `json:"detectors"`
+	Enabled     bool                 `json:"enabled"`
+	ExemptRoles []DLPRuleExemptRoles `json:"exempt_roles"`
+	Id          openapi_types.UUID   `json:"id"`
+
+	// MinMatches The rule applies at this many finds in one text.
+	MinMatches int    `json:"min_matches"`
+	Name       string `json:"name"`
+
+	// Pattern A regular expression (RE2 syntax) the rule also counts; it may not match empty text.
+	Pattern string `json:"pattern"`
+}
+
+// DLPRuleAction block: the message or canvas is not saved (a file is withheld); flag: it is, and an incident is recorded.
+type DLPRuleAction string
+
+// DLPRuleDetectors defines model for DLPRule.Detectors.
+type DLPRuleDetectors string
+
+// DLPRuleExemptRoles defines model for DLPRule.ExemptRoles.
+type DLPRuleExemptRoles string
+
+// DLPRuleInput defines model for DLPRuleInput.
+type DLPRuleInput struct {
+	// Action block: the message or canvas is not saved (a file is withheld); flag: it is, and an incident is recorded.
+	Action DLPRuleInputAction `json:"action"`
+
+	// Detectors Built-in detectors: card (payment card numbers, Luhn check), iban (ISO 13616
+	// length and check digits), tckn (Turkish identity numbers, check digits),
+	// email, secret (private keys and common access tokens).
+	Detectors   *[]DLPRuleInputDetectors   `json:"detectors,omitempty"`
+	Enabled     *bool                      `json:"enabled,omitempty"`
+	ExemptRoles *[]DLPRuleInputExemptRoles `json:"exempt_roles,omitempty"`
+
+	// MinMatches The rule applies at this many finds in one text.
+	MinMatches *int   `json:"min_matches,omitempty"`
+	Name       string `json:"name"`
+
+	// Pattern A regular expression (RE2 syntax) the rule also counts; it may not match empty text.
+	Pattern *string `json:"pattern,omitempty"`
+}
+
+// DLPRuleInputAction block: the message or canvas is not saved (a file is withheld); flag: it is, and an incident is recorded.
+type DLPRuleInputAction string
+
+// DLPRuleInputDetectors defines model for DLPRuleInput.Detectors.
+type DLPRuleInputDetectors string
+
+// DLPRuleInputExemptRoles defines model for DLPRuleInput.ExemptRoles.
+type DLPRuleInputExemptRoles string
+
 // Delivery defines model for Delivery.
 type Delivery struct {
 	Attempts      int                `json:"attempts"`
@@ -3958,6 +4227,24 @@ type GuestLinkPreview struct {
 	// Valid False when expired
 	Valid         bool   `json:"valid"`
 	WorkspaceName string `json:"workspace_name"`
+}
+
+// InfoBarrier defines model for InfoBarrier.
+type InfoBarrier struct {
+	CreatedAt time.Time          `json:"created_at"`
+	GroupA    string             `json:"group_a"`
+	GroupB    string             `json:"group_b"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// SharedChannels Conversations and private channels the two sides already share (when the barrier is created).
+	SharedChannels *[]openapi_types.UUID `json:"shared_channels,omitempty"`
+}
+
+// InfoBarrierInput defines model for InfoBarrierInput.
+type InfoBarrierInput struct {
+	// GroupA A directory group's name (case does not matter).
+	GroupA string `json:"group_a"`
+	GroupB string `json:"group_b"`
 }
 
 // InteractionResult What a bot answered to a button, a menu choice or a dialog.
@@ -6268,6 +6555,13 @@ type OpenConversationJSONBody struct {
 	UserIds []openapi_types.UUID `json:"user_ids"`
 }
 
+// ListDLPIncidentsParams defines parameters for ListDLPIncidents.
+type ListDLPIncidentsParams struct {
+	// Before Incidents older than this one (cursor).
+	Before *openapi_types.UUID `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // AddCustomEmojiParams defines parameters for AddCustomEmoji.
 type AddCustomEmojiParams struct {
 	Name string `form:"name" json:"name"`
@@ -6393,6 +6687,9 @@ type SetAssistantsPolicyJSONRequestBody = AssistantsPolicy
 
 // SetAuditStreamJSONRequestBody defines body for SetAuditStream for application/json ContentType.
 type SetAuditStreamJSONRequestBody = AuditStream
+
+// CreateInfoBarrierJSONRequestBody defines body for CreateInfoBarrier for application/json ContentType.
+type CreateInfoBarrierJSONRequestBody = InfoBarrierInput
 
 // AdminSetBotDisabledJSONRequestBody defines body for AdminSetBotDisabled for application/json ContentType.
 type AdminSetBotDisabledJSONRequestBody AdminSetBotDisabledJSONBody
@@ -6573,6 +6870,9 @@ type MarkUnreadJSONRequestBody MarkUnreadJSONBody
 
 // SubmitDialogJSONRequestBody defines body for SubmitDialog for application/json ContentType.
 type SubmitDialogJSONRequestBody SubmitDialogJSONBody
+
+// UpdateDLPRuleJSONRequestBody defines body for UpdateDLPRule for application/json ContentType.
+type UpdateDLPRuleJSONRequestBody = DLPRuleInput
 
 // PostDocPresenceJSONRequestBody defines body for PostDocPresence for application/json ContentType.
 type PostDocPresenceJSONRequestBody PostDocPresenceJSONBody
@@ -6772,6 +7072,9 @@ type SetComplianceJSONRequestBody = Compliance
 // OpenConversationJSONRequestBody defines body for OpenConversation for application/json ContentType.
 type OpenConversationJSONRequestBody OpenConversationJSONBody
 
+// CreateDLPRuleJSONRequestBody defines body for CreateDLPRule for application/json ContentType.
+type CreateDLPRuleJSONRequestBody = DLPRuleInput
+
 // CreateEventJSONRequestBody defines body for CreateEvent for application/json ContentType.
 type CreateEventJSONRequestBody = EventInput
 
@@ -6917,6 +7220,15 @@ type ServerInterface interface {
 	// ExportInstanceAudit Download the audit log as NDJSON, newest first (instance administrators)
 	// (GET /api/admin/audit/export)
 	ExportInstanceAudit(w http.ResponseWriter, r *http.Request, params ExportInstanceAuditParams)
+	// ListInfoBarriers Information barriers between directory groups (instance administrators)
+	// (GET /api/admin/barriers)
+	ListInfoBarriers(w http.ResponseWriter, r *http.Request)
+	// CreateInfoBarrier Separate two directory groups (up to 100 barriers)
+	// (POST /api/admin/barriers)
+	CreateInfoBarrier(w http.ResponseWriter, r *http.Request)
+	// DeleteInfoBarrier Remove an information barrier
+	// (DELETE /api/admin/barriers/{barrier_id})
+	DeleteInfoBarrier(w http.ResponseWriter, r *http.Request, barrierId openapi_types.UUID)
 	// AdminListBots Every bot of every workspace (instance administrators)
 	// (GET /api/admin/bots)
 	AdminListBots(w http.ResponseWriter, r *http.Request)
@@ -7355,6 +7667,12 @@ type ServerInterface interface {
 	// SubmitDialog Submit a dialog a bot opened
 	// (POST /api/dialogs/{dialog_id})
 	SubmitDialog(w http.ResponseWriter, r *http.Request, dialogId openapi_types.UUID)
+	// DeleteDLPRule Remove a DLP rule (its incidents stay)
+	// (DELETE /api/dlp-rules/{rule_id})
+	DeleteDLPRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+	// UpdateDLPRule Change a DLP rule
+	// (PUT /api/dlp-rules/{rule_id})
+	UpdateDLPRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
 	// GetDoc A shared document as a snapshot and the updates after it (ADR 0058)
 	// (GET /api/docs/{id})
 	GetDoc(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -7871,6 +8189,15 @@ type ServerInterface interface {
 	// OpenConversation Open a direct or group conversation
 	// (POST /api/workspaces/{workspace_id}/conversations)
 	OpenConversation(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListDLPIncidents What the workspace's DLP rules found, newest first (owners and admins); never the text
+	// (GET /api/workspaces/{workspace_id}/dlp-incidents)
+	ListDLPIncidents(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListDLPIncidentsParams)
+	// ListDLPRules DLP rules of a workspace (owners and admins)
+	// (GET /api/workspaces/{workspace_id}/dlp-rules)
+	ListDLPRules(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// CreateDLPRule Add a DLP rule (up to 50 per workspace)
+	// (POST /api/workspaces/{workspace_id}/dlp-rules)
+	CreateDLPRule(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// ListCustomEmoji The workspace's custom emoji
 	// (GET /api/workspaces/{workspace_id}/emoji)
 	ListCustomEmoji(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
@@ -8063,6 +8390,24 @@ func (_ Unimplemented) SetAuditStream(w http.ResponseWriter, r *http.Request) {
 // ExportInstanceAudit Download the audit log as NDJSON, newest first (instance administrators)
 // (GET /api/admin/audit/export)
 func (_ Unimplemented) ExportInstanceAudit(w http.ResponseWriter, r *http.Request, params ExportInstanceAuditParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListInfoBarriers Information barriers between directory groups (instance administrators)
+// (GET /api/admin/barriers)
+func (_ Unimplemented) ListInfoBarriers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateInfoBarrier Separate two directory groups (up to 100 barriers)
+// (POST /api/admin/barriers)
+func (_ Unimplemented) CreateInfoBarrier(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteInfoBarrier Remove an information barrier
+// (DELETE /api/admin/barriers/{barrier_id})
+func (_ Unimplemented) DeleteInfoBarrier(w http.ResponseWriter, r *http.Request, barrierId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8939,6 +9284,18 @@ func (_ Unimplemented) MarkUnread(w http.ResponseWriter, r *http.Request, channe
 // SubmitDialog Submit a dialog a bot opened
 // (POST /api/dialogs/{dialog_id})
 func (_ Unimplemented) SubmitDialog(w http.ResponseWriter, r *http.Request, dialogId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDLPRule Remove a DLP rule (its incidents stay)
+// (DELETE /api/dlp-rules/{rule_id})
+func (_ Unimplemented) DeleteDLPRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateDLPRule Change a DLP rule
+// (PUT /api/dlp-rules/{rule_id})
+func (_ Unimplemented) UpdateDLPRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9974,6 +10331,24 @@ func (_ Unimplemented) OpenConversation(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListDLPIncidents What the workspace's DLP rules found, newest first (owners and admins); never the text
+// (GET /api/workspaces/{workspace_id}/dlp-incidents)
+func (_ Unimplemented) ListDLPIncidents(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListDLPIncidentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDLPRules DLP rules of a workspace (owners and admins)
+// (GET /api/workspaces/{workspace_id}/dlp-rules)
+func (_ Unimplemented) ListDLPRules(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateDLPRule Add a DLP rule (up to 50 per workspace)
+// (POST /api/workspaces/{workspace_id}/dlp-rules)
+func (_ Unimplemented) CreateDLPRule(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCustomEmoji The workspace's custom emoji
 // (GET /api/workspaces/{workspace_id}/emoji)
 func (_ Unimplemented) ListCustomEmoji(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
@@ -10545,6 +10920,60 @@ func (siw *ServerInterfaceWrapper) ExportInstanceAudit(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportInstanceAudit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInfoBarriers operation middleware
+func (siw *ServerInterfaceWrapper) ListInfoBarriers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInfoBarriers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInfoBarrier operation middleware
+func (siw *ServerInterfaceWrapper) CreateInfoBarrier(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInfoBarrier(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteInfoBarrier operation middleware
+func (siw *ServerInterfaceWrapper) DeleteInfoBarrier(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "barrier_id" -------------
+	var barrierId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "barrier_id", chi.URLParam(r, "barrier_id"), &barrierId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "barrier_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteInfoBarrier(w, r, barrierId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14612,6 +15041,58 @@ func (siw *ServerInterfaceWrapper) SubmitDialog(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SubmitDialog(w, r, dialogId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDLPRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDLPRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", chi.URLParam(r, "rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDLPRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDLPRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDLPRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "rule_id" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule_id", chi.URLParam(r, "rule_id"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDLPRule(w, r, ruleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18999,6 +19480,113 @@ func (siw *ServerInterfaceWrapper) OpenConversation(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListDLPIncidents operation middleware
+func (siw *ServerInterfaceWrapper) ListDLPIncidents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDLPIncidentsParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDLPIncidents(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDLPRules operation middleware
+func (siw *ServerInterfaceWrapper) ListDLPRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDLPRules(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDLPRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateDLPRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDLPRule(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCustomEmoji operation middleware
 func (siw *ServerInterfaceWrapper) ListCustomEmoji(w http.ResponseWriter, r *http.Request) {
 
@@ -20756,6 +21344,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/admin/test-email", wrapper.SendTestEmail)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/barriers", wrapper.ListInfoBarriers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/barriers", wrapper.CreateInfoBarrier)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/admin/barriers/{barrier_id}", wrapper.DeleteInfoBarrier)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/admin/mail-server", wrapper.GetMailServer)
 	})
 	r.Group(func(r chi.Router) {
@@ -21417,6 +22014,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/automod/{rule_id}", wrapper.UpdateAutomodRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/dlp-rules", wrapper.ListDLPRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/workspaces/{workspace_id}/dlp-rules", wrapper.CreateDLPRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/dlp-rules/{rule_id}", wrapper.DeleteDLPRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/dlp-rules/{rule_id}", wrapper.UpdateDLPRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/dlp-incidents", wrapper.ListDLPIncidents)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/events", wrapper.ListEvents)

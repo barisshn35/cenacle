@@ -788,6 +788,60 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/admin/barriers:
+    get:
+      tags: [admin]
+      operationId: listInfoBarriers
+      summary: Information barriers between directory groups (instance administrators)
+      responses:
+        '200':
+          description: Barriers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [barriers]
+                properties:
+                  barriers:
+                    type: array
+                    items: { $ref: '#/components/schemas/InfoBarrier' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [admin]
+      operationId: createInfoBarrier
+      summary: Separate two directory groups (up to 100 barriers)
+      description: |
+        People of one group and people of the other may no longer start or reopen a
+        conversation together or join a private channel where the other side is. What
+        they already share stays; `shared_channels` lists it for the administrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InfoBarrierInput' }
+      responses:
+        '201':
+          description: The barrier.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InfoBarrier' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/admin/barriers/{barrier_id}:
+    parameters:
+      - { name: barrier_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [admin]
+      operationId: deleteInfoBarrier
+      summary: Remove an information barrier
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/admin/mail-server:
     get:
       tags: [admin]
@@ -6187,6 +6241,101 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/workspaces/{workspace_id}/dlp-rules:
+    parameters:
+      - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [compliance]
+      operationId: listDLPRules
+      summary: DLP rules of a workspace (owners and admins)
+      responses:
+        '200':
+          description: Rules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules]
+                properties:
+                  rules:
+                    type: array
+                    items: { $ref: '#/components/schemas/DLPRule' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [compliance]
+      operationId: createDLPRule
+      summary: Add a DLP rule (up to 50 per workspace)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DLPRuleInput' }
+      responses:
+        '201':
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DLPRule' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/dlp-rules/{rule_id}:
+    parameters:
+      - { name: rule_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [compliance]
+      operationId: updateDLPRule
+      summary: Change a DLP rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DLPRuleInput' }
+      responses:
+        '200':
+          description: The rule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DLPRule' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [compliance]
+      operationId: deleteDLPRule
+      summary: Remove a DLP rule (its incidents stay)
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/workspaces/{workspace_id}/dlp-incidents:
+    parameters:
+      - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [compliance]
+      operationId: listDLPIncidents
+      summary: What the workspace's DLP rules found, newest first (owners and admins); never the text
+      parameters:
+        - { name: before, in: query, schema: { type: string, format: uuid }, description: Incidents older than this one (cursor). }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: A page of incidents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [incidents]
+                properties:
+                  incidents:
+                    type: array
+                    items: { $ref: '#/components/schemas/DLPIncident' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /api/workspaces/{workspace_id}/events:
     parameters:
       - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9218,6 +9367,75 @@ components:
           required: [id, words, max_mentions, allowed_domains, exempt_roles, enabled]
           properties:
             id: { type: string, format: uuid }
+    DLPRuleInput:
+      type: object
+      required: [name, action]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        detectors:
+          type: array
+          description: |
+            Built-in detectors: card (payment card numbers, Luhn check), iban (ISO 13616
+            length and check digits), tckn (Turkish identity numbers, check digits),
+            email, secret (private keys and common access tokens).
+          items: { type: string, enum: [card, iban, tckn, email, secret] }
+        pattern:
+          type: string
+          maxLength: 500
+          description: A regular expression (RE2 syntax) the rule also counts; it may not match empty text.
+        min_matches: { type: integer, minimum: 1, maximum: 1000, default: 1, description: The rule applies at this many finds in one text. }
+        action:
+          type: string
+          enum: [block, flag]
+          description: 'block: the message or canvas is not saved (a file is withheld); flag: it is, and an incident is recorded.'
+        exempt_roles:
+          type: array
+          items: { type: string, enum: [owner, admin, member, guest] }
+        enabled: { type: boolean }
+    DLPRule:
+      allOf:
+        - $ref: '#/components/schemas/DLPRuleInput'
+        - type: object
+          required: [id, detectors, pattern, min_matches, exempt_roles, enabled]
+          properties:
+            id: { type: string, format: uuid }
+    DLPIncident:
+      type: object
+      required: [id, rule_id, rule_name, action, user_id, user_name, channel_id, channel_name, target, target_id, matches, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        rule_id: { type: string, format: uuid, nullable: true, description: Null once the rule is removed. }
+        rule_name: { type: string }
+        action: { type: string, enum: [blocked, flagged] }
+        user_id: { type: string, format: uuid, nullable: true }
+        user_name: { type: string }
+        channel_id: { type: string, format: uuid, nullable: true }
+        channel_name: { type: string, description: Empty for conversations. }
+        target: { type: string, enum: [message, canvas, file, doc] }
+        target_id: { type: string, format: uuid, nullable: true, description: Null for what was blocked before it was saved. }
+        matches:
+          type: object
+          description: Finds per detector (custom for the rule's pattern).
+          additionalProperties: { type: integer }
+        created_at: { type: string, format: date-time }
+    InfoBarrierInput:
+      type: object
+      required: [group_a, group_b]
+      properties:
+        group_a: { type: string, minLength: 1, maxLength: 256, description: A directory group's name (case does not matter). }
+        group_b: { type: string, minLength: 1, maxLength: 256 }
+    InfoBarrier:
+      type: object
+      required: [id, group_a, group_b, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        group_a: { type: string }
+        group_b: { type: string }
+        created_at: { type: string, format: date-time }
+        shared_channels:
+          type: array
+          description: Conversations and private channels the two sides already share (when the barrier is created).
+          items: { type: string, format: uuid }
     EventInput:
       type: object
       required: [title, starts_at, ends_at]

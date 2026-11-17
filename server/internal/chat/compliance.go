@@ -96,17 +96,22 @@ var (
 	attributesOf = policy.Attributes
 )
 
-// mayJoin answers 403 when a user does not meet a channel's access rules.
-// Every path that makes someone a member of an existing channel asks it (or
-// policy.Qualifies where there is no request to answer).
+// mayJoin answers 403 when a user may not enter a channel: its access rules
+// or an information barrier. Every path that makes someone a member of an
+// existing channel asks it (or policy.Qualifies where there is no request
+// to answer).
 func (h *Handlers) mayJoin(w http.ResponseWriter, r *http.Request, c store.Channel, user pgtype.UUID) bool {
-	ok, err := policy.Qualifies(r.Context(), h.Queries, c, user)
+	why, err := policy.Entry(r.Context(), h.Queries, c, user)
 	if err != nil {
-		h.unavailable(w, r, "get attributes", err)
+		h.unavailable(w, r, "channel entry", err)
 		return false
 	}
-	if !ok {
+	switch why {
+	case policy.NoAccessRules:
 		forbidden(w, r, CodeAccessRules, "This channel is for members with certain attributes (e.g. department).")
+		return false
+	case policy.NoBarrier:
+		forbidden(w, r, CodeInfoBarrier, barrierDetail)
 		return false
 	}
 	return true

@@ -264,7 +264,7 @@ func (h *Handlers) PostDocSnapshot(w http.ResponseWriter, r *http.Request, id op
 	if !ok {
 		return
 	}
-	d, _, ok := h.editableDoc(w, r, id, p.User)
+	d, c, ok := h.editableDoc(w, r, id, p.User)
 	if !ok || !h.docRate(w, r, "snapshot", d, p.User.ID, 1) {
 		return
 	}
@@ -281,7 +281,13 @@ func (h *Handlers) PostDocSnapshot(w http.ResponseWriter, r *http.Request, id op
 		return
 	}
 	text := in.Text
-	err := h.inTx(r.Context(), func(q *store.Queries) error {
+	// Scanned before the document is locked (up to a million characters).
+	hits, err := dlpForDoc(r.Context(), h.Queries, c, p.User.ID, d.Text, text)
+	if err != nil {
+		h.unavailable(w, r, "dlp", err)
+		return
+	}
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
 		cur, err := q.LockDoc(r.Context(), d.ID)
 		if err != nil {
 			return err
@@ -296,8 +302,10 @@ func (h *Handlers) PostDocSnapshot(w http.ResponseWriter, r *http.Request, id op
 		if err := q.DeleteDocUpdatesUpTo(r.Context(), store.DeleteDocUpdatesUpToParams{DocID: d.ID, Seq: in.Seq}); err != nil {
 			return err
 		}
-		_, err = q.InsertDocVersion(r.Context(), store.InsertDocVersionParams{DocID: d.ID, Seq: in.Seq, State: in.State, Text: text, CreatedBy: p.User.ID})
-		return err
+		if _, err = q.InsertDocVersion(r.Context(), store.InsertDocVersionParams{DocID: d.ID, Seq: in.Seq, State: in.State, Text: text, CreatedBy: p.User.ID}); err != nil {
+			return err
+		}
+		return recordDLP(r.Context(), q, c.WorkspaceID, c.ID, dlpDoc, d.ID, "flagged", hits...)
 	})
 	if errors.Is(err, errStaleSnapshot) {
 		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusConflict, Code: "snapshot_stale",

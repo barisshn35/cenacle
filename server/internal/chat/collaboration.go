@@ -365,16 +365,16 @@ func (h *Handlers) canvas(w http.ResponseWriter, r *http.Request, id openapi_typ
 }
 
 // editableCanvas loads a canvas the user may write in.
-func (h *Handlers) editableCanvas(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, user store.User) (store.GetCanvasRow, store.ChannelTab, bool) {
+func (h *Handlers) editableCanvas(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, user store.User) (store.GetCanvasRow, store.ChannelTab, store.Channel, access, bool) {
 	cv, t, c, role, ok := h.canvas(w, r, id, user)
 	if !ok {
-		return cv, t, false
+		return cv, t, c, role, false
 	}
 	if !canPost(c, role) {
 		forbidden(w, r, httpx.CodeForbidden, "Only people who can post here edit canvases.")
-		return cv, t, false
+		return cv, t, c, role, false
 	}
-	return cv, t, serverReadable(w, r, c)
+	return cv, t, c, role, serverReadable(w, r, c)
 }
 
 // canvasChanged answers with the canvas as it is now and tells the channel.
@@ -417,7 +417,7 @@ func (h *Handlers) StartEditingCanvas(w http.ResponseWriter, r *http.Request, ca
 	if !ok {
 		return
 	}
-	cv, t, ok := h.editableCanvas(w, r, canvasID, p.User)
+	cv, t, _, _, ok := h.editableCanvas(w, r, canvasID, p.User)
 	if !ok {
 		return
 	}
@@ -468,7 +468,7 @@ func (h *Handlers) SaveCanvas(w http.ResponseWriter, r *http.Request, canvasID o
 	if !ok {
 		return
 	}
-	cv, t, ok := h.editableCanvas(w, r, canvasID, p.User)
+	cv, t, c, role, ok := h.editableCanvas(w, r, canvasID, p.User)
 	if !ok {
 		return
 	}
@@ -484,7 +484,11 @@ func (h *Handlers) SaveCanvas(w http.ResponseWriter, r *http.Request, canvasID o
 		canvasBusy(w, r, cv)
 		return
 	}
-	_, err := h.Queries.SaveCanvas(r.Context(), store.SaveCanvasParams{
+	hits, no, err := dlpRules(r.Context(), h.Queries, c, role, p.User.ID, dlpCanvas, in.Body)
+	if h.refused(w, r, "dlp")(no, err) {
+		return
+	}
+	_, err = h.Queries.SaveCanvas(r.Context(), store.SaveCanvasParams{
 		ID: cv.ID, Body: in.Body, UserID: p.User.ID, Version: int32(in.Version), //nolint:gosec // compared, never stored
 	})
 	if isNoRows(err) {
@@ -494,6 +498,10 @@ func (h *Handlers) SaveCanvas(w http.ResponseWriter, r *http.Request, canvasID o
 	}
 	if err != nil {
 		h.unavailable(w, r, "save canvas", err)
+		return
+	}
+	if err := recordDLP(r.Context(), h.Queries, c.WorkspaceID, c.ID, dlpCanvas, cv.ID, "flagged", dlpGrown(cv.Body, hits)...); err != nil {
+		h.unavailable(w, r, "record dlp incident", err)
 		return
 	}
 	h.canvasChanged(w, r, http.StatusOK, t, true)

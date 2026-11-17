@@ -237,8 +237,8 @@ func automodMatch(rule store.AutomodRule, body string) bool {
 // automod checks a message against the workspace's rules (automodRules):
 // a blocking rule answers 400; flagging rules are returned to be reported
 // once it is sent.
-func (h *Handlers) automod(w http.ResponseWriter, r *http.Request, c store.Channel, role access, body string) ([]string, bool) {
-	flags, no, err := automodRules(r.Context(), h.Queries, c, role, body)
+func (h *Handlers) automod(w http.ResponseWriter, r *http.Request, c store.Channel, role access, user store.User, body string) ([]contentFlag, bool) {
+	flags, no, err := automodRules(r.Context(), h.Queries, c, role, user.ID, body)
 	if h.refused(w, r, "automod")(no, err) {
 		return nil, false
 	}
@@ -489,16 +489,25 @@ func (h *Handlers) ReportMessage(w http.ResponseWriter, r *http.Request, channel
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// flagMessage records AutoMod's reports of a message just sent.
-func flagMessage(ctx context.Context, q *store.Queries, c store.Channel, message openapi_types.UUID, rules []string) error {
-	for _, rule := range rules {
+// flagMessage records the content rules' reports of a message just sent:
+// AutoMod's for the moderators, DLP's as incidents.
+func flagMessage(ctx context.Context, q *store.Queries, c store.Channel, message openapi_types.UUID, flags []contentFlag) error {
+	reported := false
+	for _, f := range flags {
+		if f.dlp != nil {
+			if err := recordDLP(ctx, q, c.WorkspaceID, c.ID, dlpMessage, pgUUID(message), "flagged", *f.dlp); err != nil {
+				return err
+			}
+			continue
+		}
 		if _, err := q.CreateReport(ctx, store.CreateReportParams{
-			WorkspaceID: c.WorkspaceID, MessageID: pgUUID(message), RuleName: rule,
+			WorkspaceID: c.WorkspaceID, MessageID: pgUUID(message), RuleName: f.automod,
 		}); err != nil {
 			return err
 		}
+		reported = true
 	}
-	if len(rules) == 0 {
+	if !reported {
 		return nil
 	}
 	return emit(ctx, q, events.ReportCreated, ReportEvent{WorkspaceID: uuid(c.WorkspaceID).String()})

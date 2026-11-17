@@ -40,6 +40,15 @@ func (f *FileTextReader) Run(ctx context.Context) (int, error) {
 			return done, err
 		}
 		text, state := f.read(ctx, file)
+		if state == "done" {
+			// A file a DLP rule withholds keeps no text for search.
+			if withheld, err := dlpForFile(ctx, f.Queries, file, text); err != nil {
+				return done, err
+			} else if withheld {
+				done++
+				continue
+			}
+		}
 		var content pgtype.Text
 		if state == "done" {
 			content = pgtype.Text{String: text, Valid: true}

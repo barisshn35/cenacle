@@ -13,7 +13,7 @@ import (
 )
 
 const pendingFileTexts = `-- name: PendingFileTexts :many
-SELECT id, name, content_type, size FROM files
+SELECT id, workspace_id, channel_id, uploader_id, message_id, name, content_type, size FROM files
 WHERE content_state = 'pending' AND status = 'ready'
 ORDER BY id
 LIMIT $1
@@ -21,6 +21,10 @@ LIMIT $1
 
 type PendingFileTextsRow struct {
 	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	ChannelID   pgtype.UUID `json:"channel_id"`
+	UploaderID  pgtype.UUID `json:"uploader_id"`
+	MessageID   pgtype.UUID `json:"message_id"`
 	Name        string      `json:"name"`
 	ContentType string      `json:"content_type"`
 	Size        int64       `json:"size"`
@@ -37,6 +41,10 @@ func (q *Queries) PendingFileTexts(ctx context.Context, rowLimit int32) ([]Pendi
 		var i PendingFileTextsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.WorkspaceID,
+			&i.ChannelID,
+			&i.UploaderID,
+			&i.MessageID,
 			&i.Name,
 			&i.ContentType,
 			&i.Size,

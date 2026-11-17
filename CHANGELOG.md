@@ -10,6 +10,14 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Content policy (ADR 0059). DLP rules of a workspace (owners and admins, REST API for
+  now): payment card numbers, IBANs, Turkish identity numbers, e-mail addresses, secrets and
+  patterns of their own (RE2); a rule blocks or records an incident, which never holds the
+  text found. Every way of writing a message is checked (forwards with the message they
+  carry), canvases when saved, files when their text is read (a blocked file is withheld)
+  and shared documents' snapshots (recorded only). Information barriers (instance
+  administrators): people of two directory groups may not open conversations together or
+  enter a private channel where the other side is. Migration 00083.
 - Shared documents edited together (ADR 0058), the base for canvases, pages and whiteboards:
   Yjs documents of a channel. The chat server numbers and stores their updates without
   reading them, hands them out live (`doc.updated`, `doc.presence` for cursors) and on

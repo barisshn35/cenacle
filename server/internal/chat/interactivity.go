@@ -489,10 +489,10 @@ func (h *Handlers) updateByBot(ctx context.Context, c store.Channel, id pgtype.U
 			raw = clean
 		}
 		// New text from the bot is held to AutoMod like the bot's messages.
-		var flags []string
+		var flags []contentFlag
 		if body != m.Body && !c.Encrypted {
 			var no *postRefusal
-			if flags, no, err = automodRules(ctx, q, c, access{ch: RoleMember, ws: WorkspaceMember}, body); err != nil {
+			if flags, no, err = automodRules(ctx, q, c, access{ch: RoleMember, ws: WorkspaceMember}, m.AuthorID, body); err != nil {
 				return err
 			}
 			if no != nil {

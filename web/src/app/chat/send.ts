@@ -75,6 +75,7 @@ export function useSendMessage() {
           err instanceof ApiError &&
           [
             'automod_blocked',
+            'dlp_blocked',
             'timed_out',
             'slow_mode',
             'broadcast_not_allowed',

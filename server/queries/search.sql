@@ -104,7 +104,7 @@ ORDER BY i.updated_at DESC
 LIMIT 20;
 
 -- name: PendingFileTexts :many
-SELECT id, name, content_type, size FROM files
+SELECT id, workspace_id, channel_id, uploader_id, message_id, name, content_type, size FROM files
 WHERE content_state = 'pending' AND status = 'ready'
 ORDER BY id
 LIMIT @row_limit;

@@ -272,6 +272,12 @@ type PruneDocVersionsArgs struct{}
 // Kind implements river.JobArgs.
 func (PruneDocVersionsArgs) Kind() string { return "prune_doc_versions" }
 
+// PruneDLPIncidentsArgs deletes old DLP incidents.
+type PruneDLPIncidentsArgs struct{}
+
+// Kind implements river.JobArgs.
+func (PruneDLPIncidentsArgs) Kind() string { return "prune_dlp_incidents" }
+
 // EmailNotificationsArgs e-mails people about what they missed.
 type EmailNotificationsArgs struct{}
 
@@ -405,6 +411,8 @@ type Deps struct {
 	Profiles Profiles
 	// DocVersions prunes old versions of shared documents (ADR 0058).
 	DocVersions Runner
+	// DLPIncidents prunes old DLP incidents (ADR 0059).
+	DLPIncidents Runner
 	// Push and Email are optional (web push, e-mail notifications).
 	Push  Runner
 	Email Runner
@@ -477,6 +485,10 @@ func NewClient(pool *pgxpool.Pool, d Deps) (*river.Client[pgx.Tx], error) {
 	if d.DocVersions != nil {
 		river.AddWorker(workers, &runnerWorker[PruneDocVersionsArgs]{r: d.DocVersions, what: "old document versions pruned", log: d.Log})
 		jobs = append(jobs, periodic(24*time.Hour, PruneDocVersionsArgs{}))
+	}
+	if d.DLPIncidents != nil {
+		river.AddWorker(workers, &runnerWorker[PruneDLPIncidentsArgs]{r: d.DLPIncidents, what: "old dlp incidents pruned", log: d.Log})
+		jobs = append(jobs, periodic(24*time.Hour, PruneDLPIncidentsArgs{}))
 	}
 	if d.Push != nil {
 		river.AddWorker(workers, &runnerWorker[PushNotificationsArgs]{r: d.Push, what: "web push sent", log: d.Log, timeout: NotifyTimeout})

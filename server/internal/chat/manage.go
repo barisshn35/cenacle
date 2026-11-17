@@ -397,9 +397,9 @@ func (h *Handlers) EditMessage(w http.ResponseWriter, r *http.Request, channelID
 	if !ok {
 		return
 	}
-	var flags []string
+	var flags []contentFlag
 	if !c.Encrypted {
-		if flags, ok = h.automod(w, r, c, role, body); !ok {
+		if flags, ok = h.automod(w, r, c, role, p.User, body); !ok {
 			return
 		}
 	}

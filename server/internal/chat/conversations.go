@@ -113,6 +113,15 @@ func (h *Handlers) openConversation(w http.ResponseWriter, r *http.Request, work
 		ids = append(ids, id.String())
 	}
 	kind, key := conversationKey(ids)
+	// Asked again when a conversation is reopened: a barrier set since it
+	// began keeps it closed.
+	everyone := make([]pgtype.UUID, len(ids))
+	for i, id := range ids {
+		everyone[i] = pgUUID(uuidFrom(id))
+	}
+	if h.barredConversation(w, r, everyone) {
+		return c, nil, 0, false
+	}
 
 	status := http.StatusOK
 	c, err := h.Queries.GetChannelByName(r.Context(), store.GetChannelByNameParams{WorkspaceID: ws, Name: key})

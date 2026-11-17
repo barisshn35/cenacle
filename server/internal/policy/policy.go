@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package policy holds the membership rules every path shares: who joins a
-// workspace as a guest, who may enter a channel with access rules, and whom a
-// guest may see. Handlers, the directory and the realtime layer ask here
+// workspace as a guest, who may enter a channel (access rules, information
+// barriers), and whom a guest may see. Handlers, the directory and the realtime layer ask here
 // rather than deciding on their own.
 package policy
 
@@ -66,23 +66,74 @@ func Meets(rules []api.AccessRule, attrs map[string]string) bool {
 	return true
 }
 
-// AttributeSource is what Qualifies reads.
+// AttributeSource is what the access rules read.
 type AttributeSource interface {
 	GetMemberAttributes(ctx context.Context, arg store.GetMemberAttributesParams) ([]byte, error)
 }
 
-// Qualifies reports whether a user may enter a channel by its access rules.
-// Every path that makes someone a member of an existing channel asks it.
-func Qualifies(ctx context.Context, q AttributeSource, c store.Channel, user pgtype.UUID) (bool, error) {
-	rules := Rules(c)
-	if len(rules) == 0 {
-		return true, nil
+// BarrierSource is what the information barriers read.
+type BarrierSource interface {
+	BarrierToMembers(ctx context.Context, arg store.BarrierToMembersParams) (bool, error)
+	BarrierAmong(ctx context.Context, userIds []pgtype.UUID) (bool, error)
+}
+
+// EntrySource is what Qualifies reads.
+type EntrySource interface {
+	AttributeSource
+	BarrierSource
+}
+
+// Why a user may not enter a channel.
+const (
+	// NoAccessRules: the channel's access rules (attributes) leave them out.
+	NoAccessRules = "access_rules"
+	// NoBarrier: an information barrier separates them from a member.
+	NoBarrier = "information_barrier"
+)
+
+// Entry says why a user may not enter a channel ("" when they may): its
+// access rules, then the information barriers (ADR 0059). Every path that
+// makes someone a member of an existing channel asks it, or Qualifies.
+func Entry(ctx context.Context, q EntrySource, c store.Channel, user pgtype.UUID) (string, error) {
+	if rules := Rules(c); len(rules) > 0 {
+		raw, err := q.GetMemberAttributes(ctx, store.GetMemberAttributesParams{WorkspaceID: c.WorkspaceID, UserID: user})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return "", err
+		}
+		if !Meets(rules, Attributes(raw)) {
+			return NoAccessRules, nil
+		}
 	}
-	raw, err := q.GetMemberAttributes(ctx, store.GetMemberAttributesParams{WorkspaceID: c.WorkspaceID, UserID: user})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
+	if barred, err := Barred(ctx, q, c, user); err != nil || barred {
+		return NoBarrier, err
 	}
-	return Meets(rules, Attributes(raw)), nil
+	return "", nil
+}
+
+// Qualifies reports whether a user may enter a channel (see Entry).
+func Qualifies(ctx context.Context, q EntrySource, c store.Channel, user pgtype.UUID) (bool, error) {
+	why, err := Entry(ctx, q, c, user)
+	return why == "" && err == nil, err
+}
+
+// Barred reports whether an information barrier keeps a user out of a
+// channel: a conversation or private channel where someone of the other side
+// is a member. Public and announcement channels are open to the whole
+// workspace to read, so barriers do not apply there.
+func Barred(ctx context.Context, q BarrierSource, c store.Channel, user pgtype.UUID) (bool, error) {
+	if c.Visibility != "private" && c.Kind != "direct" && c.Kind != "group" {
+		return false, nil
+	}
+	return q.BarrierToMembers(ctx, store.BarrierToMembersParams{ChannelID: c.ID, UserID: user})
+}
+
+// BarredAmong reports whether an information barrier separates any two of
+// these people (a conversation they would share).
+func BarredAmong(ctx context.Context, q BarrierSource, users []pgtype.UUID) (bool, error) {
+	if len(users) < 2 {
+		return false, nil
+	}
+	return q.BarrierAmong(ctx, users)
 }
 
 // PeopleSource is what VisiblePeople reads.

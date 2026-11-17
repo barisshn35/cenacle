@@ -43,8 +43,15 @@ func (p *postRefusal) write(w http.ResponseWriter, r *http.Request) {
 type postVerdict struct {
 	// noGroups: the author's group mentions notify no one (the scheme's rules).
 	noGroups bool
-	// flags are the AutoMod rules that report the message once it is sent.
-	flags []string
+	// flags report the message once it is sent.
+	flags []contentFlag
+}
+
+// contentFlag reports a message once it is sent: to the moderators by an
+// AutoMod rule, as an incident (without the text) by a DLP rule.
+type contentFlag struct {
+	automod string
+	dlp     *dlpHit
 }
 
 // postOptions tune the rules to the way of writing.
@@ -62,8 +69,9 @@ type postOptions struct {
 
 // postingRules applies the posting rules to text the user writes in c with
 // role: the channel lets them post, they are not timed out, slow mode, their
-// right to mention everyone, and AutoMod (not in encrypted channels, which
-// it cannot read). A refusal is returned, not an error.
+// right to mention everyone, and the content rules: DLP and AutoMod (not in
+// encrypted channels, which they cannot read). A refusal is returned, not an
+// error.
 func postingRules(ctx context.Context, q store.Querier, c store.Channel, role access, user store.User, text string, o postOptions) (postVerdict, *postRefusal, error) {
 	var v postVerdict
 	if !o.anyChannel && !canPost(c, role) {
@@ -84,7 +92,7 @@ func postingRules(ctx context.Context, q store.Querier, c store.Channel, role ac
 	}
 	v.noGroups = noGroups
 	if !c.Encrypted {
-		if v.flags, no, err = automodRules(ctx, q, c, role, text); no != nil || err != nil {
+		if v.flags, no, err = automodRules(ctx, q, c, role, user.ID, text); no != nil || err != nil {
 			return v, no, err
 		}
 	}
@@ -157,19 +165,28 @@ func broadcastRule(ctx context.Context, q store.Querier, c store.Channel, role a
 	return !scheme.Allows(PermGroupMentions, role.ws), nil, nil
 }
 
-// automodRules checks text against the workspace's AutoMod rules: a blocking
-// rule refuses it; flagging rules are returned to be reported once it is
-// sent. Conversations are never flagged: a report would show their text to
-// moderators who are not in them (blocking reveals nothing).
-func automodRules(ctx context.Context, q store.Querier, c store.Channel, role access, text string) ([]string, *postRefusal, error) {
+// automodRules checks text the user writes in c against the workspace's
+// content rules, DLP's first: a blocking rule refuses it; flagging rules are
+// returned to report it once it is sent. Every way of writing a message
+// comes here. AutoMod never flags conversations: a report would show their
+// text to moderators who are not in them (blocking reveals nothing); a DLP
+// incident holds no text, so DLP flags them too.
+func automodRules(ctx context.Context, q store.Querier, c store.Channel, role access, user pgtype.UUID, text string) ([]contentFlag, *postRefusal, error) {
 	if text == "" {
 		return nil, nil, nil
+	}
+	hits, no, err := dlpRules(ctx, q, c, role, user, dlpMessage, text)
+	if no != nil || err != nil {
+		return nil, no, err
+	}
+	var flags []contentFlag
+	for _, hit := range hits {
+		flags = append(flags, contentFlag{dlp: &hit})
 	}
 	rules, err := q.ListEnabledAutomodRules(ctx, c.WorkspaceID)
 	if err != nil {
 		return nil, nil, err
 	}
-	var flags []string
 	for _, rule := range rules {
 		if slices.Contains(rule.ExemptRoles, role.ws) || !automodMatch(rule, text) {
 			continue
@@ -179,7 +196,7 @@ func automodRules(ctx context.Context, q store.Querier, c store.Channel, role ac
 				detail: "The workspace's rule “" + rule.Name + "” does not allow this message."}, nil
 		}
 		if !isConversation(c) {
-			flags = append(flags, rule.Name)
+			flags = append(flags, contentFlag{automod: rule.Name})
 		}
 	}
 	return flags, nil, nil

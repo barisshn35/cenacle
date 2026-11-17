@@ -307,6 +307,34 @@ type DirectorySyncState struct {
 	SyncedAt pgtype.Timestamptz `json:"synced_at"`
 }
 
+type DlpIncident struct {
+	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	RuleID      pgtype.UUID `json:"rule_id"`
+	RuleName    string      `json:"rule_name"`
+	Action      string      `json:"action"`
+	UserID      pgtype.UUID `json:"user_id"`
+	ChannelID   pgtype.UUID `json:"channel_id"`
+	Target      string      `json:"target"`
+	TargetID    pgtype.UUID `json:"target_id"`
+	Matches     []byte      `json:"matches"`
+	CreatedAt   time.Time   `json:"created_at"`
+}
+
+type DlpRule struct {
+	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Name        string      `json:"name"`
+	Detectors   []string    `json:"detectors"`
+	Pattern     string      `json:"pattern"`
+	MinMatches  int32       `json:"min_matches"`
+	Action      string      `json:"action"`
+	ExemptRoles []string    `json:"exempt_roles"`
+	Enabled     bool        `json:"enabled"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
 type Doc struct {
 	ID        pgtype.UUID `json:"id"`
 	ChannelID pgtype.UUID `json:"channel_id"`
@@ -572,6 +600,14 @@ type IncomingWebhook struct {
 	CreatedBy  pgtype.UUID        `json:"created_by"`
 	CreatedAt  time.Time          `json:"created_at"`
 	LastUsedAt pgtype.Timestamptz `json:"last_used_at"`
+}
+
+type InfoBarrier struct {
+	ID        pgtype.UUID `json:"id"`
+	GroupA    string      `json:"group_a"`
+	GroupB    string      `json:"group_b"`
+	CreatedBy pgtype.UUID `json:"created_by"`
+	CreatedAt time.Time   `json:"created_at"`
 }
 
 type InstanceBanner struct {
