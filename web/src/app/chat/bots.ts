@@ -23,7 +23,7 @@ export const createBot = (workspaceId: string, name: string, description: string
   apiFetch<Bot>(`/api/workspaces/${workspaceId}/bots`, json({ name, description }));
 export const updateBot = (
   id: string,
-  patch: { name?: string; description?: string; disabled?: boolean },
+  patch: { name?: string; description?: string; disabled?: boolean; socket_mode?: boolean },
 ) => apiFetch<Bot>(`/api/bots/${id}`, json(patch, 'PATCH'));
 
 export const botTokensQuery = (botId: string) =>

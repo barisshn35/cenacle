@@ -10,9 +10,13 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Socket mode for bots (ADR 0061): a bot that Cenacle cannot reach connects to
+  `wss://…/api/socket` with its token and receives its events (acknowledged, sent again
+  when not), slash commands and interactions (answered within 10 seconds, across instances)
+  there; its addresses are then optional. Switched per bot in its settings. Migration 00087.
 - OAuth 2.0 apps (ADR 0061): administrators register apps (System console → Apps), with a
   secret or public with PKCE alone; people allow them on a consent page and see and
-  disconnect them in Settings → Connected apps. Authorization code with PKCE S256 only, exact
+  disconnect them in Settings → Connected apps. Client secrets start with `cnc_`. Authorization code with PKCE S256 only, exact
   redirect addresses, one-minute single-use codes, hour-long access tokens and refresh tokens
   that rotate, whose reuse ends the grant; revocation per RFC 7009. App tokens follow the same
   rules as personal tokens. Endpoints: `/api/oauth/authorize`, `/api/oauth/token`,

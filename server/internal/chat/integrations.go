@@ -81,6 +81,15 @@ func cleanLine(s string, max int) (string, bool) {
 	return s, utf8.RuneCountInString(s) <= max && !strings.ContainsFunc(s, unicode.IsControl)
 }
 
+// botTargetProblem validates the address of a bot's command or subscription:
+// a bot in socket mode needs none (ADR 0061).
+func (h *Handlers) botTargetProblem(b store.GetBotRow, raw string) string {
+	if b.Bot.SocketMode && strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	return h.checkTarget(raw)
+}
+
 // checkTarget validates a URL Cenacle will call.
 func (h *Handlers) checkTarget(raw string) string {
 	if h.Egress == nil {
@@ -146,7 +155,7 @@ func (h *Handlers) CreateBotCommand(w http.ResponseWriter, r *http.Request, botI
 		problem = "/" + trigger + " is a built-in command."
 	}
 	if problem == "" {
-		problem = h.checkTarget(in.URL)
+		problem = h.botTargetProblem(b, in.URL)
 	}
 	var description, hint string
 	if problem == "" && in.Description != nil {
@@ -263,7 +272,7 @@ func (h *Handlers) CreateSubscription(w http.ResponseWriter, r *http.Request, bo
 	if !ok {
 		return
 	}
-	problem := h.checkTarget(in.URL)
+	problem := h.botTargetProblem(b, in.URL)
 	events := []string{}
 	for _, e := range in.Events {
 		if !slices.Contains(SubscribableEvents, e) {

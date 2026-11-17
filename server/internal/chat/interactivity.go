@@ -236,31 +236,52 @@ func hasOption(opts *[]api.ActionOption, v string) bool {
 // errBot is a bot that did not answer as it should.
 var errBot = errors.New("the bot did not answer")
 
-// callBot sends a signed interaction to a bot and reads its answer.
-func (h *Handlers) callBot(ctx context.Context, url, secret string, payload any) (botAnswer, error) {
-	var out botAnswer
+// botTarget is where a bot takes requests: its address (signed with its
+// secret) or, in socket mode, its connection.
+type botTarget struct {
+	ID          pgtype.UUID
+	URL, Secret string
+	Socket      bool
+}
+
+// askBot sends a request to a bot and returns its answer's body (empty when
+// it answered nothing).
+func (h *Handlers) askBot(ctx context.Context, t botTarget, kind string, payload any) ([]byte, error) {
+	if t.Socket {
+		return h.Sockets.call(ctx, t.ID, kind, payload)
+	}
 	if h.Egress == nil {
-		return out, fmt.Errorf("%w: no egress client", errBot)
+		return nil, fmt.Errorf("%w: no egress client", errBot)
+	}
+	if t.URL == "" {
+		return nil, fmt.Errorf("%w: no address", errBot)
 	}
 	body, _ := json.Marshal(payload)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.URL, bytes.NewReader(body))
 	if err != nil {
-		return out, fmt.Errorf("%w: %w", errBot, err)
+		return nil, fmt.Errorf("%w: %w", errBot, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Cenacle")
-	req.Header.Set(signing.Header, signing.Sign(secret, time.Now(), body))
+	req.Header.Set(signing.Header, signing.Sign(t.Secret, time.Now(), body))
 	res, err := h.Egress.Do(req)
 	if err != nil {
-		return out, fmt.Errorf("%w: %w", errBot, err)
+		return nil, fmt.Errorf("%w: %w", errBot, err)
 	}
 	if res.Status < 200 || res.Status > 299 {
-		return out, fmt.Errorf("%w: status %d", errBot, res.Status)
+		return nil, fmt.Errorf("%w: status %d", errBot, res.Status)
 	}
-	if len(bytes.TrimSpace(res.Body)) == 0 {
-		return out, nil
+	return res.Body, nil
+}
+
+// callBot sends an interaction to a bot and reads its answer.
+func (h *Handlers) callBot(ctx context.Context, t botTarget, kind string, payload any) (botAnswer, error) {
+	var out botAnswer
+	body, err := h.askBot(ctx, t, kind, payload)
+	if err != nil || len(bytes.TrimSpace(body)) == 0 {
+		return out, err
 	}
-	if err := json.Unmarshal(res.Body, &out); err != nil {
+	if err := json.Unmarshal(body, &out); err != nil {
 		return out, fmt.Errorf("%w: the answer is not JSON", errBot)
 	}
 	return out, nil
@@ -416,7 +437,7 @@ func (h *Handlers) RunMessageAction(w http.ResponseWriter, r *http.Request, chan
 		h.unavailable(w, r, "get bot", err)
 		return
 	}
-	answer, err := h.callBot(r.Context(), bot.Url, bot.Secret, actionRequest{
+	answer, err := h.callBot(r.Context(), botTarget{ID: bot.ID, URL: bot.Url, Secret: bot.Secret, Socket: bot.SocketMode}, "action", actionRequest{
 		Type: "action", ActionID: action.Id, Value: value, MessageID: uuid(m.ID).String(), Attachment: in.Attachment,
 		User:        interactionUser{ID: uuid(p.User.ID).String(), Name: p.User.DisplayName},
 		Channel:     interactionChannel{ID: uuid(c.ID).String(), Name: c.Name},
@@ -570,7 +591,7 @@ func (h *Handlers) SubmitDialog(w http.ResponseWriter, r *http.Request, dialogID
 	if d.MessageID.Valid {
 		req.MessageID = uuid(d.MessageID).String()
 	}
-	answer, err := h.callBot(ctx, d.Url, d.Secret, req)
+	answer, err := h.callBot(ctx, botTarget{ID: d.BotID, URL: d.Url, Secret: d.Secret, Socket: d.SocketMode}, "dialog", req)
 	if err != nil {
 		h.botFailed(w, r, err)
 		return

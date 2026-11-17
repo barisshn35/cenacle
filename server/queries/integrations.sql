@@ -13,7 +13,7 @@ WHERE c.workspace_id = @workspace_id AND b.disabled_at IS NULL
 ORDER BY c.trigger;
 
 -- name: GetWorkspaceCommand :one
-SELECT sqlc.embed(c), sqlc.embed(u)
+SELECT sqlc.embed(c), sqlc.embed(u), b.socket_mode
 FROM slash_commands c JOIN bots b ON b.id = c.bot_id JOIN users u ON u.id = b.user_id
 WHERE c.workspace_id = @workspace_id AND c.trigger = @trigger AND b.disabled_at IS NULL;
 
@@ -56,10 +56,13 @@ UPDATE event_deliveries d SET attempts = d.attempts + 1,
                          ELSE 'The bot is disabled, unsubscribed or no longer in the channel.' END
 FROM (
     SELECT ed.id, delivery_sendable(ed.subscription_id, ed.payload) AS sendable FROM event_deliveries ed
+    -- Bots in socket mode take theirs over their connection (ClaimSocketDeliveries).
+    JOIN event_subscriptions es ON es.id = ed.subscription_id
+    JOIN bots eb ON eb.id = es.bot_id AND NOT eb.socket_mode
     WHERE ed.status = 'pending' AND ed.next_attempt_at <= now()
     ORDER BY ed.next_attempt_at
     LIMIT @row_limit
-    FOR UPDATE SKIP LOCKED
+    FOR UPDATE OF ed SKIP LOCKED
 ) due, event_subscriptions s
 WHERE d.id = due.id AND s.id = d.subscription_id
 RETURNING d.*, s.url, s.secret, due.sendable;

@@ -3,10 +3,11 @@ UPDATE bots SET interactions_url = sqlc.narg(url), interactions_secret = sqlc.na
 
 -- name: GetInteractiveBot :one
 -- GetInteractiveBot returns the bot behind a user, when it receives interactions
--- and is enabled.
-SELECT b.id, b.workspace_id, b.interactions_url::text AS url, b.interactions_secret::text AS secret
+-- (at an address or over its socket) and is enabled.
+SELECT b.id, b.workspace_id, coalesce(b.interactions_url, '')::text AS url,
+       coalesce(b.interactions_secret, '')::text AS secret, b.socket_mode
 FROM bots b
-WHERE b.user_id = @user_id AND b.disabled_at IS NULL AND b.interactions_url IS NOT NULL;
+WHERE b.user_id = @user_id AND b.disabled_at IS NULL AND (b.interactions_url IS NOT NULL OR b.socket_mode);
 
 -- name: UpdateMessageByBot :one
 -- UpdateMessageByBot replaces the text and cards of a bot's message (answering
@@ -21,10 +22,11 @@ VALUES (@bot_id, @user_id, @channel_id, sqlc.narg(message_id), @spec)
 RETURNING id;
 
 -- name: GetDialog :one
-SELECT d.*, b.user_id AS bot_user_id, b.interactions_url::text AS url, b.interactions_secret::text AS secret
+SELECT d.*, b.user_id AS bot_user_id, coalesce(b.interactions_url, '')::text AS url,
+       coalesce(b.interactions_secret, '')::text AS secret, b.socket_mode
 FROM dialogs d JOIN bots b ON b.id = d.bot_id
 WHERE d.id = @id AND d.user_id = @user_id AND d.expires_at > now()
-  AND b.disabled_at IS NULL AND b.interactions_url IS NOT NULL;
+  AND b.disabled_at IS NULL AND (b.interactions_url IS NOT NULL OR b.socket_mode);
 
 -- name: DeleteDialog :exec
 DELETE FROM dialogs WHERE id = @id;

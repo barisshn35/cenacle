@@ -17,7 +17,7 @@ import (
 const (
 	OAuthAccessPrefix  = "cno_"
 	OAuthRefreshPrefix = "cnr_"
-	OAuthSecretPrefix  = "cns_"
+	OAuthSecretPrefix  = "cnc_"
 )
 
 // NewSecret returns a random secret with prefix and its hash (OAuth codes,

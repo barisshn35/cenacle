@@ -511,7 +511,9 @@ function Commands({ bot }: { bot: Bot }) {
           >
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">/{c.trigger}</p>
-              <p className="truncate text-xs text-muted-foreground">{c.url}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {c.url || t('bots.socket.over')}
+              </p>
             </div>
             <Button
               size="sm"
@@ -530,7 +532,7 @@ function Commands({ bot }: { bot: Bot }) {
         className="grid gap-2 rounded-lg border p-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (trigger.trim() && url.trim()) create.mutate();
+          if (trigger.trim() && (url.trim() || bot.socket_mode)) create.mutate();
         }}
       >
         <Label htmlFor={`${id}-trigger`}>{t('bots.trigger')}</Label>
@@ -542,7 +544,9 @@ function Commands({ bot }: { bot: Bot }) {
           autoCapitalize="none"
           onChange={(e) => setTrigger(e.target.value)}
         />
-        <Label htmlFor={`${id}-url`}>{t('bots.requestUrl')}</Label>
+        <Label htmlFor={`${id}-url`}>
+          {bot.socket_mode ? t('bots.socket.optionalUrl') : t('bots.requestUrl')}
+        </Label>
         <Input
           id={`${id}-url`}
           type="url"
@@ -569,7 +573,7 @@ function Commands({ bot }: { bot: Bot }) {
         <Button
           type="submit"
           className="justify-self-start"
-          disabled={!trigger.trim() || !url.trim() || create.isPending}
+          disabled={!trigger.trim() || (!url.trim() && !bot.socket_mode) || create.isPending}
         >
           <PlusIcon aria-hidden strokeWidth={1.75} />
           {t('bots.createCommand')}
@@ -706,7 +710,7 @@ function Events({ bot }: { bot: Bot }) {
           >
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{sub.url}</p>
+                <p className="truncate font-medium">{sub.url || t('bots.socket.over')}</p>
                 <p className="truncate text-xs text-muted-foreground">{sub.events.join(', ')}</p>
               </div>
               <Button
@@ -739,7 +743,9 @@ function Events({ bot }: { bot: Bot }) {
           if (url.trim() && events.length) create.mutate();
         }}
       >
-        <Label htmlFor={`${id}-url`}>{t('bots.deliveryUrl')}</Label>
+        <Label htmlFor={`${id}-url`}>
+          {bot.socket_mode ? t('bots.socket.optionalUrl') : t('bots.deliveryUrl')}
+        </Label>
         <Input
           id={`${id}-url`}
           type="url"
@@ -767,7 +773,7 @@ function Events({ bot }: { bot: Bot }) {
         <Button
           type="submit"
           className="justify-self-start"
-          disabled={!url.trim() || events.length === 0 || create.isPending}
+          disabled={(!url.trim() && !bot.socket_mode) || events.length === 0 || create.isPending}
         >
           <PlusIcon aria-hidden strokeWidth={1.75} />
           {t('bots.subscribe')}
@@ -818,6 +824,7 @@ function Interactions({ bot, workspace }: { bot: Bot; workspace: Workspace }) {
         {t('bots.interactions')}
       </h3>
       <p className="text-xs text-muted-foreground">{t('bots.interactionsHint')}</p>
+      {bot.socket_mode && <p className="text-sm">{t('bots.socket.interactions')}</p>}
       {secret && <Secret label={t('bots.signingSecret')} value={secret} />}
       <form
         className="grid gap-2 rounded-lg border p-3"
@@ -869,6 +876,47 @@ function Interactions({ bot, workspace }: { bot: Bot; workspace: Workspace }) {
   );
 }
 
+/**
+ * Socket mode (ADR 0061): the bot connects to Cenacle and takes its events,
+ * commands and interactions there, so it needs no address Cenacle can reach.
+ */
+function SocketMode({ bot, workspace }: { bot: Bot; workspace: Workspace }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const queryClient = useQueryClient();
+  const set = useMutation({
+    mutationFn: (on: boolean) => updateBot(bot.id, { socket_mode: on }),
+    // The open bot comes from this list: it shows the change once read again.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bots', workspace.id] }),
+    onError: () => toast.error(t('bots.changeFailed')),
+  });
+  const address = `${window.location.origin.replace(/^http/, 'ws')}/api/socket`;
+  return (
+    <div className="flex min-h-target items-start gap-2.5 rounded-lg border p-3 text-sm">
+      <input
+        id={`${id}-socket`}
+        type="checkbox"
+        className="mt-1 size-4"
+        // Its label, beside it, is the larger target.
+        data-target-exempt
+        aria-describedby={`${id}-socket-hint`}
+        checked={bot.socket_mode}
+        disabled={set.isPending}
+        onChange={(e) => set.mutate(e.target.checked)}
+      />
+      <div className="min-w-0">
+        <label htmlFor={`${id}-socket`} className="font-medium">
+          {t('bots.socket.title')}
+        </label>
+        <p id={`${id}-socket-hint`} className="text-xs text-muted-foreground">
+          {t('bots.socket.hint')}
+        </p>
+        {bot.socket_mode && <p className="mt-1 font-mono text-xs break-all">{address}</p>}
+      </div>
+    </div>
+  );
+}
+
 const SECTIONS = ['tokens', 'webhooks', 'commands', 'events', 'interactions'] as const;
 type Section = (typeof SECTIONS)[number];
 
@@ -917,6 +965,7 @@ function BotDetails({
       </div>
       {bot.disabled && <p className="text-sm text-muted-foreground">{t('bots.disabledNotice')}</p>}
       <p className="text-sm text-muted-foreground">{t('bots.addToChannels')}</p>
+      <SocketMode bot={bot} workspace={workspace} />
       <div
         role="group"
         aria-label={t('bots.sections')}

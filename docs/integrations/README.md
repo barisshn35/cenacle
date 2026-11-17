@@ -437,3 +437,32 @@ before the bot receives:
 Answer `{"errors": {"reason": "Say why."}}` to keep the dialog open with those messages, or
 `{}` / `{"text": …, "update": …}` to close it. Dialogs expire after 15 minutes. A bot that
 does not answer, answers an error or invalid JSON shows the person "The app did not answer".
+
+## Socket mode
+
+A bot that Cenacle cannot reach — behind a firewall or NAT, on a laptop, in a network
+without a way in — can connect to Cenacle instead. Turn on **Socket mode** in the bot's
+settings (or `PATCH /api/bots/{id}` with `{"socket_mode": true}`); its commands, event
+subscriptions and interactions then need no address, and none is called. Commands and
+subscriptions made without an address stop working if socket mode is turned off again.
+
+The bot opens a WebSocket to `wss://<cenacle>/api/socket` with
+`Authorization: Bearer cnb_…` (a token with `messages:read`). Frames are JSON text:
+
+| From    | Frame                                                                          | Meaning                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Cenacle | `{"op":"hello","bot_id":"…","heartbeat_ms":25000}`                             | Connected. Cenacle pings at this interval.                                                                                        |
+| Cenacle | `{"op":"event","id":"…","type":"message.created","created_at":"…","data":{…}}` | An event of a subscription: the `data` an address would receive.                                                                  |
+| Bot     | `{"op":"ack","id":"<event id>"}`                                               | Received. An event not acknowledged within a minute is sent again, up to 8 times.                                                 |
+| Cenacle | `{"op":"request","id":"…","kind":"command","data":{…}}`                        | A slash command (`kind` `command`), button or menu (`action`) or dialog submission (`dialog`): the body an address would receive. |
+| Bot     | `{"op":"response","id":"<request id>","data":{…}}`                             | The answer an address would give, within 10 seconds.                                                                              |
+
+- Requests are not signed: the connection is authenticated by the token, and only the
+  connection a request was sent on can answer it.
+- Several connections of one bot may be open (for example two replicas); each event and
+  request goes to one of them.
+- A command or interaction for a bot that is not connected fails at once with "The app did
+  not answer". Events wait in the delivery log until the bot connects (see its deliveries).
+- The connection closes with code `4003` when the token is revoked, the bot disabled or
+  socket mode turned off; reconnect with backoff after other closes. Frames from the bot are
+  limited to 256 KiB. Pages of other sites cannot connect (their `Origin` is refused).

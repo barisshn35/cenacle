@@ -21,7 +21,6 @@ import (
 	"github.com/Cenacle-TR/cenacle/server/internal/egress"
 	"github.com/Cenacle-TR/cenacle/server/internal/events"
 	"github.com/Cenacle-TR/cenacle/server/internal/httpx"
-	"github.com/Cenacle-TR/cenacle/server/internal/integrations/signing"
 	"github.com/Cenacle-TR/cenacle/server/internal/policy"
 	"github.com/Cenacle-TR/cenacle/server/internal/store"
 )
@@ -328,37 +327,21 @@ func (h *Handlers) customCommand(w http.ResponseWriter, r *http.Request, user st
 		h.unavailable(w, r, "find command", err)
 		return
 	}
-	if h.Egress == nil {
-		h.unavailable(w, r, "run command", fmt.Errorf("no egress client"))
-		return
-	}
-	body, _ := json.Marshal(commandRequest{
+	body, err := h.askBot(r.Context(), botTarget{ID: row.SlashCommand.BotID, URL: row.SlashCommand.Url, Secret: row.SlashCommand.Secret,
+		Socket: row.SocketMode}, "command", commandRequest{
 		Command: "/" + trigger, Text: text, UserID: uuid(user.ID).String(), UserName: user.DisplayName,
 		ChannelID: uuid(c.ID).String(), ChannelName: c.Name, WorkspaceID: uuid(c.WorkspaceID).String(),
 	})
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, row.SlashCommand.Url, bytes.NewReader(body))
 	if err != nil {
 		h.commandFailed(w, r, trigger, err)
-		return
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Cenacle")
-	req.Header.Set(signing.Header, signing.Sign(row.SlashCommand.Secret, time.Now(), body))
-	res, err := h.Egress.Do(req)
-	if err != nil {
-		h.commandFailed(w, r, trigger, err)
-		return
-	}
-	if res.Status < 200 || res.Status > 299 {
-		h.commandFailed(w, r, trigger, fmt.Errorf("status %d", res.Status))
 		return
 	}
 	var out commandResponse
-	if len(bytes.TrimSpace(res.Body)) == 0 {
+	if len(bytes.TrimSpace(body)) == 0 {
 		httpx.WriteJSON(w, http.StatusOK, api.CommandResult{ResponseType: api.CommandResultResponseTypeNone})
 		return
 	}
-	if err := json.Unmarshal(res.Body, &out); err != nil {
+	if err := json.Unmarshal(body, &out); err != nil {
 		h.commandFailed(w, r, trigger, fmt.Errorf("answer is not JSON"))
 		return
 	}

@@ -219,10 +219,11 @@ func (q *Queries) FeedFailed(ctx context.Context, arg FeedFailedParams) error {
 }
 
 const getDialog = `-- name: GetDialog :one
-SELECT d.id, d.bot_id, d.user_id, d.channel_id, d.message_id, d.spec, d.expires_at, b.user_id AS bot_user_id, b.interactions_url::text AS url, b.interactions_secret::text AS secret
+SELECT d.id, d.bot_id, d.user_id, d.channel_id, d.message_id, d.spec, d.expires_at, b.user_id AS bot_user_id, coalesce(b.interactions_url, '')::text AS url,
+       coalesce(b.interactions_secret, '')::text AS secret, b.socket_mode
 FROM dialogs d JOIN bots b ON b.id = d.bot_id
 WHERE d.id = $1 AND d.user_id = $2 AND d.expires_at > now()
-  AND b.disabled_at IS NULL AND b.interactions_url IS NOT NULL
+  AND b.disabled_at IS NULL AND (b.interactions_url IS NOT NULL OR b.socket_mode)
 `
 
 type GetDialogParams struct {
@@ -231,16 +232,17 @@ type GetDialogParams struct {
 }
 
 type GetDialogRow struct {
-	ID        pgtype.UUID `json:"id"`
-	BotID     pgtype.UUID `json:"bot_id"`
-	UserID    pgtype.UUID `json:"user_id"`
-	ChannelID pgtype.UUID `json:"channel_id"`
-	MessageID pgtype.UUID `json:"message_id"`
-	Spec      []byte      `json:"spec"`
-	ExpiresAt time.Time   `json:"expires_at"`
-	BotUserID pgtype.UUID `json:"bot_user_id"`
-	Url       string      `json:"url"`
-	Secret    string      `json:"secret"`
+	ID         pgtype.UUID `json:"id"`
+	BotID      pgtype.UUID `json:"bot_id"`
+	UserID     pgtype.UUID `json:"user_id"`
+	ChannelID  pgtype.UUID `json:"channel_id"`
+	MessageID  pgtype.UUID `json:"message_id"`
+	Spec       []byte      `json:"spec"`
+	ExpiresAt  time.Time   `json:"expires_at"`
+	BotUserID  pgtype.UUID `json:"bot_user_id"`
+	Url        string      `json:"url"`
+	Secret     string      `json:"secret"`
+	SocketMode bool        `json:"socket_mode"`
 }
 
 func (q *Queries) GetDialog(ctx context.Context, arg GetDialogParams) (GetDialogRow, error) {
@@ -257,14 +259,16 @@ func (q *Queries) GetDialog(ctx context.Context, arg GetDialogParams) (GetDialog
 		&i.BotUserID,
 		&i.Url,
 		&i.Secret,
+		&i.SocketMode,
 	)
 	return i, err
 }
 
 const getInteractiveBot = `-- name: GetInteractiveBot :one
-SELECT b.id, b.workspace_id, b.interactions_url::text AS url, b.interactions_secret::text AS secret
+SELECT b.id, b.workspace_id, coalesce(b.interactions_url, '')::text AS url,
+       coalesce(b.interactions_secret, '')::text AS secret, b.socket_mode
 FROM bots b
-WHERE b.user_id = $1 AND b.disabled_at IS NULL AND b.interactions_url IS NOT NULL
+WHERE b.user_id = $1 AND b.disabled_at IS NULL AND (b.interactions_url IS NOT NULL OR b.socket_mode)
 `
 
 type GetInteractiveBotRow struct {
@@ -272,10 +276,11 @@ type GetInteractiveBotRow struct {
 	WorkspaceID pgtype.UUID `json:"workspace_id"`
 	Url         string      `json:"url"`
 	Secret      string      `json:"secret"`
+	SocketMode  bool        `json:"socket_mode"`
 }
 
 // GetInteractiveBot returns the bot behind a user, when it receives interactions
-// and is enabled.
+// (at an address or over its socket) and is enabled.
 func (q *Queries) GetInteractiveBot(ctx context.Context, userID pgtype.UUID) (GetInteractiveBotRow, error) {
 	row := q.db.QueryRow(ctx, getInteractiveBot, userID)
 	var i GetInteractiveBotRow
@@ -284,6 +289,7 @@ func (q *Queries) GetInteractiveBot(ctx context.Context, userID pgtype.UUID) (Ge
 		&i.WorkspaceID,
 		&i.Url,
 		&i.Secret,
+		&i.SocketMode,
 	)
 	return i, err
 }

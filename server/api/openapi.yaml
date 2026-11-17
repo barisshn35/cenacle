@@ -3995,8 +3995,12 @@ paths:
     patch:
       tags: [bots]
       operationId: updateBot
-      summary: Rename, describe, disable or enable a bot
-      description: A disabled bot's tokens and webhooks stop working until it is enabled again.
+      summary: Rename, describe, disable or enable a bot, or switch its socket mode
+      description: |
+        A disabled bot's tokens and webhooks stop working until it is enabled again.
+        In socket mode (ADR 0061) the bot connects to `GET /api/socket` with a token that has
+        `messages:read` and receives its events, slash commands and interactions there; its
+        addresses are then optional and not called.
       requestBody:
         required: true
         content:
@@ -4007,6 +4011,7 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 80 }
                 description: { type: string, maxLength: 250 }
                 disabled: { type: boolean }
+                socket_mode: { type: boolean }
       responses:
         '200':
           description: Updated.
@@ -10065,13 +10070,16 @@ components:
         author_name: { type: string }
     Bot:
       type: object
-      required: [id, user_id, name, description, disabled, created_at]
+      required: [id, user_id, name, description, disabled, socket_mode, created_at]
       properties:
         id: { type: string, format: uuid }
         user_id: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
         disabled: { type: boolean }
+        socket_mode:
+          type: boolean
+          description: The bot receives events, commands and interactions over its WebSocket connection.
         created_at: { type: string, format: date-time }
         interactions_url:
           type: string

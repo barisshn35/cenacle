@@ -57,7 +57,7 @@ act as their person on the REST API and share one set of rules.
   addresses (https; http only to this computer — `localhost`, `127.0.0.1`,
   `[::1]`, any port, RFC 8252; or a native app's reversed-domain scheme; never a
   fragment), the scopes it may ask for, and whether it keeps a secret
-  (`cns_`, shown once, stored hashed, rotatable). Public apps (on people's
+  (`cnc_`, shown once, stored hashed, rotatable). Public apps (on people's
   computers and phones) have no secret and prove themselves with PKCE alone.
   The client id is the app's id. Disabling or deleting an app stops its tokens.
 - **Profile (RFC 9700)**: authorization code only, PKCE with S256 for every
@@ -84,8 +84,38 @@ act as their person on the REST API and share one set of rules.
 - Browser-only apps (calling the token endpoint from a page) are not
   supported: the endpoints send no CORS headers.
 
+### Socket mode
+
+- A switch per bot (`bots.socket_mode`, changed by the people who manage the
+  bot, audited). In socket mode the bot connects to `GET /api/socket` with a
+  bot token holding `messages:read` (no ticket: programs send the header; the
+  bot token itself authenticates the upgrade) and receives its events, slash
+  commands and interactions there; its addresses become optional and are never
+  called. Pages of other sites are refused by their `Origin`.
+- **Events** keep using the delivery log (ADR 0014): the HTTP sender skips
+  socket-mode bots, and each connection claims its own bot's due deliveries
+  every second (`FOR UPDATE SKIP LOCKED`, so replicas of a bot share them).
+  An event not acknowledged within a minute is sent again, up to the usual 8
+  attempts. Polling one indexed query per connected bot per second is cheap at
+  this scale and needs no change to the event fan-out.
+- **Commands and interactions** keep their 10-second answer: the request goes
+  into a Valkey list of the bot, any instance holding one of its connections
+  takes it, and the answer comes back through a Valkey list of the request,
+  so the person's request and the bot's connection may be on different
+  instances. A connection refreshes a presence key every 10 seconds (30-second
+  lifetime); without one a request fails at once. Only the connection a request
+  was sent on may answer it. HMAC signatures are not used over the socket: the
+  bot token authenticates the connection.
+- Every minute a connection checks that its token is usable, its bot enabled
+  and in socket mode, and closes with 4003 otherwise.
+- The Go and Python SDKs stay standard-library only (ADR 0036); neither
+  standard library has a WebSocket client, so socket mode is documented as a
+  protocol (`docs/integrations`) and not wrapped by the SDKs for now.
+
 ## Consequences
 
-- Migrations 00085 (personal tokens) and 00086 (OAuth apps), reversible.
+- Migrations 00085 (personal tokens), 00086 (OAuth apps) and 00087 (socket
+  mode), reversible. Rolling 00087 back leaves socket-mode bots without
+  addresses: their commands fail and their events retry until they fail.
 - Scripts written against the bot API's address set work with a personal token
   as well; they act as the person, so what they post carries the person's name.

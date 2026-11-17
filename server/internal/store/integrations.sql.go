@@ -52,10 +52,13 @@ UPDATE event_deliveries d SET attempts = d.attempts + 1,
                          ELSE 'The bot is disabled, unsubscribed or no longer in the channel.' END
 FROM (
     SELECT ed.id, delivery_sendable(ed.subscription_id, ed.payload) AS sendable FROM event_deliveries ed
+    -- Bots in socket mode take theirs over their connection (ClaimSocketDeliveries).
+    JOIN event_subscriptions es ON es.id = ed.subscription_id
+    JOIN bots eb ON eb.id = es.bot_id AND NOT eb.socket_mode
     WHERE ed.status = 'pending' AND ed.next_attempt_at <= now()
     ORDER BY ed.next_attempt_at
     LIMIT $1
-    FOR UPDATE SKIP LOCKED
+    FOR UPDATE OF ed SKIP LOCKED
 ) due, event_subscriptions s
 WHERE d.id = due.id AND s.id = d.subscription_id
 RETURNING d.id, d.subscription_id, d.event_type, d.payload, d.status, d.attempts, d.next_attempt_at, d.last_status, d.last_error, d.created_at, d.delivered_at, d.message_id, s.url, s.secret, due.sendable
@@ -382,7 +385,7 @@ func (q *Queries) FinishScheduled(ctx context.Context, arg FinishScheduledParams
 }
 
 const getWorkspaceCommand = `-- name: GetWorkspaceCommand :one
-SELECT c.id, c.bot_id, c.workspace_id, c.trigger, c.url, c.description, c.hint, c.secret, c.created_by, c.created_at, u.id, u.auth_service, u.auth_data, u.email, u.email_verified, u.display_name, u.created_at, u.updated_at, u.last_login_at, u.is_admin, u.is_bot, u.username, u.directory_role, u.deactivated_at, u.avatar_id, u.avatar_from_directory, u.directory_photo, u.timezone, u.show_last_seen, u.last_seen_at, u.status_emoji, u.status_text, u.status_expires_at, u.recent_statuses, u.username_from_directory, u.terms_accepted_id, u.share_read_receipts, u.guest_link_id, u.ooo_from, u.ooo_until, u.ooo_message, u.language
+SELECT c.id, c.bot_id, c.workspace_id, c.trigger, c.url, c.description, c.hint, c.secret, c.created_by, c.created_at, u.id, u.auth_service, u.auth_data, u.email, u.email_verified, u.display_name, u.created_at, u.updated_at, u.last_login_at, u.is_admin, u.is_bot, u.username, u.directory_role, u.deactivated_at, u.avatar_id, u.avatar_from_directory, u.directory_photo, u.timezone, u.show_last_seen, u.last_seen_at, u.status_emoji, u.status_text, u.status_expires_at, u.recent_statuses, u.username_from_directory, u.terms_accepted_id, u.share_read_receipts, u.guest_link_id, u.ooo_from, u.ooo_until, u.ooo_message, u.language, b.socket_mode
 FROM slash_commands c JOIN bots b ON b.id = c.bot_id JOIN users u ON u.id = b.user_id
 WHERE c.workspace_id = $1 AND c.trigger = $2 AND b.disabled_at IS NULL
 `
@@ -395,6 +398,7 @@ type GetWorkspaceCommandParams struct {
 type GetWorkspaceCommandRow struct {
 	SlashCommand SlashCommand `json:"slash_command"`
 	User         User         `json:"user"`
+	SocketMode   bool         `json:"socket_mode"`
 }
 
 func (q *Queries) GetWorkspaceCommand(ctx context.Context, arg GetWorkspaceCommandParams) (GetWorkspaceCommandRow, error) {
@@ -443,6 +447,7 @@ func (q *Queries) GetWorkspaceCommand(ctx context.Context, arg GetWorkspaceComma
 		&i.User.OooUntil,
 		&i.User.OooMessage,
 		&i.User.Language,
+		&i.SocketMode,
 	)
 	return i, err
 }

@@ -3434,9 +3434,12 @@ type Bot struct {
 	Id          openapi_types.UUID `json:"id"`
 
 	// InteractionsUrl Where the bot receives button presses, menu choices and dialog submissions.
-	InteractionsUrl *string            `json:"interactions_url,omitempty"`
-	Name            string             `json:"name"`
-	UserId          openapi_types.UUID `json:"user_id"`
+	InteractionsUrl *string `json:"interactions_url,omitempty"`
+	Name            string  `json:"name"`
+
+	// SocketMode The bot receives events, commands and interactions over its WebSocket connection.
+	SocketMode bool               `json:"socket_mode"`
+	UserId     openapi_types.UUID `json:"user_id"`
 }
 
 // BotToken defines model for BotToken.
@@ -6010,6 +6013,7 @@ type UpdateBotJSONBody struct {
 	Description *string `json:"description,omitempty"`
 	Disabled    *bool   `json:"disabled,omitempty"`
 	Name        *string `json:"name,omitempty"`
+	SocketMode  *bool   `json:"socket_mode,omitempty"`
 }
 
 // CreateBotCommandJSONBody defines parameters for CreateBotCommand.
@@ -7660,7 +7664,7 @@ type ServerInterface interface {
 	// SetBanner Show an announcement banner to everyone (instance administrators)
 	// (PUT /api/banner)
 	SetBanner(w http.ResponseWriter, r *http.Request)
-	// UpdateBot Rename, describe, disable or enable a bot
+	// UpdateBot Rename, describe, disable or enable a bot, or switch its socket mode
 	// (PATCH /api/bots/{bot_id})
 	UpdateBot(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
 	// ListBotCommands A bot's slash commands
@@ -9037,7 +9041,7 @@ func (_ Unimplemented) SetBanner(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateBot Rename, describe, disable or enable a bot
+// UpdateBot Rename, describe, disable or enable a bot, or switch its socket mode
 // (PATCH /api/bots/{bot_id})
 func (_ Unimplemented) UpdateBot(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)

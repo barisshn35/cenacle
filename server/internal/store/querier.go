@@ -20,6 +20,7 @@ type Querier interface {
 	AcceptSharedChannel(ctx context.Context, arg AcceptSharedChannelParams) (SharedChannel, error)
 	AcceptTerms(ctx context.Context, arg AcceptTermsParams) error
 	AckMessage(ctx context.Context, arg AckMessageParams) (int64, error)
+	AckSocketDelivery(ctx context.Context, arg AckSocketDeliveryParams) (int64, error)
 	ActivateCall(ctx context.Context, id pgtype.UUID) (Call, error)
 	ActivateFederationConnection(ctx context.Context, arg ActivateFederationConnectionParams) (FederationConnection, error)
 	// ActiveSharesOfChannel returns where a channel's events go: active shares of
@@ -102,6 +103,9 @@ type Querier interface {
 	BarrierToMembers(ctx context.Context, arg BarrierToMembersParams) (bool, error)
 	// A file a DLP rule withholds: no download, no text for search.
 	BlockFile(ctx context.Context, id pgtype.UUID) error
+	// BotSocketActive tells whether a connected bot may stay connected: its token
+	// usable, the bot enabled and in socket mode.
+	BotSocketActive(ctx context.Context, tokenID pgtype.UUID) (bool, error)
 	BumpCallRevision(ctx context.Context, id pgtype.UUID) (Call, error)
 	CallAdmissionAllowed(ctx context.Context, arg CallAdmissionAllowedParams) (bool, error)
 	CallCaptionsAllowed(ctx context.Context, callID pgtype.UUID) (CallCaptionsAllowedRow, error)
@@ -138,6 +142,10 @@ type Querier interface {
 	// sender) who are away now and have not answered it automatically in this
 	// absence, and notes that they now have.
 	ClaimOutOfOfficeReplies(ctx context.Context, arg ClaimOutOfOfficeRepliesParams) ([]pgtype.UUID, error)
+	// ClaimSocketDeliveries takes a connected bot's due deliveries for one attempt;
+	// one not acknowledged within a minute is sent again. What the bot may no
+	// longer get, or did not acknowledge after max_attempts, fails.
+	ClaimSocketDeliveries(ctx context.Context, arg ClaimSocketDeliveriesParams) ([]ClaimSocketDeliveriesRow, error)
 	// ClaimUpload lets one completion check an upload (for ten minutes): no row
 	// when the file is not the uploader's unchecked upload or another
 	// completion holds it.
@@ -540,7 +548,7 @@ type Querier interface {
 	GetInstanceAdmin(ctx context.Context) (User, error)
 	GetInstanceSettings(ctx context.Context) (bool, error)
 	// GetInteractiveBot returns the bot behind a user, when it receives interactions
-	// and is enabled.
+	// (at an address or over its socket) and is enabled.
 	GetInteractiveBot(ctx context.Context, userID pgtype.UUID) (GetInteractiveBotRow, error)
 	GetInviteByHash(ctx context.Context, tokenHash []byte) (GetInviteByHashRow, error)
 	GetLegalHold(ctx context.Context, id pgtype.UUID) (LegalHold, error)
@@ -1193,6 +1201,8 @@ type Querier interface {
 	SetBotDescription(ctx context.Context, arg SetBotDescriptionParams) error
 	SetBotDisabled(ctx context.Context, arg SetBotDisabledParams) (Bot, error)
 	SetBotInteractions(ctx context.Context, arg SetBotInteractionsParams) error
+	// Socket mode (ADR 0061).
+	SetBotSocketMode(ctx context.Context, arg SetBotSocketModeParams) error
 	SetCalendarFeed(ctx context.Context, arg SetCalendarFeedParams) error
 	SetCallCaptions(ctx context.Context, arg SetCallCaptionsParams) (Call, error)
 	// SetCallHand raises (keeping the first time) or lowers the hand of a user's

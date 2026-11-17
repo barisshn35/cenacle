@@ -187,7 +187,7 @@ func newStack(t *testing.T, sh shared, o options) *stack {
 			Mail: relays, MailManaged: o.mailManaged,
 			MeetingMail: &notify.Meetings{Queries: queries, Presence: presence, SMTP: relays, PublicURL: public.String(), Log: log},
 			Calls:       chat.NewCallControl(o.calls, public.String(), sh.valkey),
-			Queries:     queries, DB: sh.pool, Ephemeral: ephemeral, Limiter: sh.valkey, Replays: sh.valkey, Cookies: cookies, Log: log,
+			Queries:     queries, DB: sh.pool, Ephemeral: ephemeral, Sockets: &chat.BotSockets{Valkey: sh.valkey}, Limiter: sh.valkey, Replays: sh.valkey, Cookies: cookies, Log: log,
 			Audit: auditLog, PublicURL: public.String(), Egress: egressClient, Files: files,
 			AccountURL:        "http://id.test/account",
 			PushPublicKey:     pushKeyFunc(o.pushKey),

@@ -150,7 +150,7 @@ func TestOAuthApps(t *testing.T) {
 	}
 
 	exchange := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {back}, "code_verifier": {verifier}}
-	if status, out := oauthForm(t, s, "/api/oauth/token", app.ID, "cns_wrong", exchange); status != http.StatusUnauthorized || out["error"] != "invalid_client" {
+	if status, out := oauthForm(t, s, "/api/oauth/token", app.ID, "cnc_wrong", exchange); status != http.StatusUnauthorized || out["error"] != "invalid_client" {
 		t.Errorf("wrong secret = %d %v", status, out)
 	}
 	status, tokens := oauthForm(t, s, "/api/oauth/token", app.ID, app.ClientSecret, exchange)

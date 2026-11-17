@@ -409,6 +409,7 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 			Audit:             auditLog,
 			Limiter:           valkey,
 			Replays:           valkey,
+			Sockets:           &chat.BotSockets{Valkey: valkey},
 			Cookies:           cookies,
 			Log:               log,
 			Configured:        append([]string{cfg.AnnouncementChannel}, cfg.DefaultChannels...),

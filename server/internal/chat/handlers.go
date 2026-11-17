@@ -66,6 +66,8 @@ type Handlers struct {
 	Queries store.Querier
 	// DB starts the transactions that write a change and its event together.
 	DB TxBeginner
+	// Sockets carries requests to bots in socket mode (ADR 0061); optional.
+	Sockets *BotSockets
 	// Ephemeral carries typing notices; optional.
 	Ephemeral *events.Ephemeral
 	// Audit records security-relevant actions; optional.

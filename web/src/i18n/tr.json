@@ -654,6 +654,13 @@
     "here": "Şu an çevrimiçi olan herkes"
   },
   "bots": {
+    "socket": {
+      "title": "Socket modu",
+      "hint": "Bot, mesaj okuyabilen bir belirteçle Cenacle'a bağlanır ve olaylarını, eğik çizgi komutlarını ve düğme basışlarını bu bağlantı üzerinden alır. Cenacle bota ulaşamıyorsa (güvenlik duvarı arkasında, bir dizüstü bilgisayarda) kullanın. Adresler o zaman isteğe bağlıdır ve çağrılmaz.",
+      "over": "Botun bağlantısı üzerinden",
+      "optionalUrl": "Adres (socket modunda kullanılmaz)",
+      "interactions": "Socket modunda düğme basışları, menü seçimleri ve formlar botun bağlantısı üzerinden gider."
+    },
     "badge": "Bot",
     "title": "Entegrasyonlar",
     "titleDescription": "Botlar {{workspace}} içine token ve webhook ile yazar.",

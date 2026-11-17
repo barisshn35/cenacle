@@ -44,7 +44,7 @@ const maxMailBody = 10 << 20
 func botAPI(b store.Bot, name string) api.Bot {
 	return api.Bot{
 		Id: uuid(b.ID), UserId: uuid(b.UserID), Name: name, Description: b.Description,
-		Disabled: b.DisabledAt.Valid, CreatedAt: b.CreatedAt,
+		Disabled: b.DisabledAt.Valid, SocketMode: b.SocketMode, CreatedAt: b.CreatedAt,
 		InteractionsUrl: textPtr(b.InteractionsUrl),
 	}
 }
@@ -188,6 +188,7 @@ func (h *Handlers) UpdateBot(w http.ResponseWriter, r *http.Request, botID opena
 		Name        *string `json:"name"`
 		Description *string `json:"description"`
 		Disabled    *bool   `json:"disabled"`
+		SocketMode  *bool   `json:"socket_mode"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -215,9 +216,17 @@ func (h *Handlers) UpdateBot(w http.ResponseWriter, r *http.Request, botID opena
 		if err := q.SetBotDescription(r.Context(), store.SetBotDescriptionParams{Description: description, ID: bot.ID}); err != nil {
 			return err
 		}
+		if in.SocketMode != nil {
+			if err := q.SetBotSocketMode(r.Context(), store.SetBotSocketModeParams{SocketMode: *in.SocketMode, ID: bot.ID}); err != nil {
+				return err
+			}
+			bot.SocketMode = *in.SocketMode
+		}
 		if in.Disabled != nil {
 			var err error
+			socket := bot.SocketMode
 			bot, err = q.SetBotDisabled(r.Context(), store.SetBotDisabledParams{Disabled: *in.Disabled, ID: bot.ID})
+			bot.SocketMode = socket
 			return err
 		}
 		return nil
@@ -233,6 +242,10 @@ func (h *Handlers) UpdateBot(w http.ResponseWriter, r *http.Request, botID opena
 			action = audit.BotDisabled
 		}
 		h.record(r, bot.WorkspaceID, action, "bot", botID.String(), map[string]any{"name": name})
+	}
+	if in.SocketMode != nil && *in.SocketMode != b.Bot.SocketMode {
+		h.record(r, bot.WorkspaceID, audit.BotSocketModeChanged, "bot", botID.String(),
+			map[string]any{"name": name, "socket_mode": *in.SocketMode})
 	}
 	httpx.WriteJSON(w, http.StatusOK, botAPI(bot, name))
 }

@@ -654,6 +654,13 @@
     "here": "Everyone online now"
   },
   "bots": {
+    "socket": {
+      "title": "Socket mode",
+      "hint": "The bot connects to Cenacle with a token that may read messages, and receives its events, slash commands and button presses over that connection. Use it when Cenacle cannot reach the bot (behind a firewall, on a laptop). Addresses are then optional and not called.",
+      "over": "Over the bot's connection",
+      "optionalUrl": "Address (not used in socket mode)",
+      "interactions": "In socket mode, button presses, menu choices and dialogs go over the bot's connection."
+    },
     "badge": "Bot",
     "title": "Integrations",
     "titleDescription": "Bots post into {{workspace}} through tokens and webhooks.",

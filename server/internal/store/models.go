@@ -115,6 +115,7 @@ type Bot struct {
 	IsSystem           bool               `json:"is_system"`
 	InteractionsUrl    pgtype.Text        `json:"interactions_url"`
 	InteractionsSecret pgtype.Text        `json:"interactions_secret"`
+	SocketMode         bool               `json:"socket_mode"`
 }
 
 type BotToken struct {

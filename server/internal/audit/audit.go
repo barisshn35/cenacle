@@ -46,6 +46,8 @@ const (
 	WebhookCreated  = "bot.webhook_created"
 	WebhookDeleted  = "bot.webhook_deleted"
 	BotTokenRotated = "bot.token_rotated" //nolint:gosec // an event name, not a credential
+	// A bot switched to or from socket mode (ADR 0061).
+	BotSocketModeChanged = "bot.socket_mode_changed"
 	// Assistants over MCP (ADR 0056).
 	AssistantTokenCreated = "assistant.token_created" //nolint:gosec // an event name, not a credential
 	AssistantTokenRevoked = "assistant.token_revoked" //nolint:gosec // an event name, not a credential

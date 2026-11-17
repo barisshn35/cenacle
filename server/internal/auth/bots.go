@@ -75,6 +75,8 @@ var botRoutes = []struct {
 	scope  string
 }{
 	{http.MethodGet, regexp.MustCompile(`^/api/channels$`), ScopeMessagesRead},
+	// Socket mode (ADR 0061): events, commands and interactions over a WebSocket.
+	{http.MethodGet, regexp.MustCompile(`^/api/socket$`), ScopeMessagesRead},
 	{http.MethodGet, regexp.MustCompile(`^/api/channels/[0-9a-fA-F-]{36}/messages$`), ScopeMessagesRead},
 	{http.MethodPost, regexp.MustCompile(`^/api/channels/[0-9a-fA-F-]{36}/messages$`), ScopeMessagesWrite},
 	// Live cards: a bot replaces the cards of its own message.

@@ -93,6 +93,8 @@ func NewRouter(d Deps) http.Handler {
 				r.Get(chat.OAuthAuthorizePath, d.Chat.OAuthAuthorize)
 				r.Post(chat.OAuthTokenPath, d.Chat.OAuthToken)
 				r.Post(chat.OAuthRevokePath, d.Chat.OAuthRevoke)
+				// Bots in socket mode (ADR 0061).
+				r.Get(chat.SocketPath, d.Chat.ServeBotSocket)
 			}
 			api.HandlerWithOptions(apiServer{a, d.Chat, d.Realtime}, api.ChiServerOptions{
 				BaseRouter:       r,

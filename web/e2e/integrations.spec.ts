@@ -17,6 +17,7 @@ async function mockBots(page: Page) {
     name: string;
     description: string;
     disabled: boolean;
+    socket_mode: boolean;
     created_at: string;
     interactions_url?: string | null;
   }[] = [];
@@ -50,6 +51,7 @@ async function mockBots(page: Page) {
       name,
       description,
       disabled: false,
+      socket_mode: false,
       created_at: now,
     };
     bots.push(bot);
@@ -324,5 +326,29 @@ test('a bot gets an interactions address', async ({ page, isMobile }) => {
   await dialog.getByLabel('Request address').fill('https://ci.example.com/interactions');
   await dialog.getByRole('button', { name: 'Turn on' }).click();
   await expect(dialog.getByTestId('secret')).toHaveText('cns_interactions-0123456789');
+  await expectNoAxeViolations(page, '[role="dialog"]');
+});
+
+test('a bot switches to socket mode and needs no addresses', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the workspace menu is in the drawer on phones');
+  await mockApi(page, { admin: true });
+  await mockBots(page);
+  let patched: unknown = null;
+  page.on('request', (req) => {
+    if (req.method() === 'PATCH' && /\/api\/bots\//.test(req.url())) patched = req.postDataJSON();
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Workspace menu/ }).click();
+  await page.getByRole('menuitem', { name: 'Integrations' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Integrations' });
+  await dialog.getByRole('button', { name: 'New bot' }).click();
+  await dialog.getByLabel('Name').fill('Deploy');
+  await dialog.getByRole('button', { name: 'Create bot' }).click();
+  await dialog.getByLabel('Socket mode').click();
+  await expect.poll(() => patched).toEqual({ socket_mode: true });
+  await expect(dialog.getByLabel('Socket mode')).toBeChecked();
+  await expect(dialog).toContainText('/api/socket');
+  await dialog.getByRole('button', { name: 'Interactions' }).click();
+  await expect(dialog).toContainText("go over the bot's connection");
   await expectNoAxeViolations(page, '[role="dialog"]');
 });

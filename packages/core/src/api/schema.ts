@@ -2743,8 +2743,11 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Rename, describe, disable or enable a bot
+     * Rename, describe, disable or enable a bot, or switch its socket mode
      * @description A disabled bot's tokens and webhooks stop working until it is enabled again.
+     *     In socket mode (ADR 0061) the bot connects to `GET /api/socket` with a token that has
+     *     `messages:read` and receives its events, slash commands and interactions there; its
+     *     addresses are then optional and not called.
      */
     patch: operations['updateBot'];
     trace?: never;
@@ -7011,6 +7014,8 @@ export interface components {
       name: string;
       description: string;
       disabled: boolean;
+      /** @description The bot receives events, commands and interactions over its WebSocket connection. */
+      socket_mode: boolean;
       /** Format: date-time */
       created_at: string;
       /** @description Where the bot receives button presses, menu choices and dialog submissions. */
@@ -13875,6 +13880,7 @@ export interface operations {
           name?: string;
           description?: string;
           disabled?: boolean;
+          socket_mode?: boolean;
         };
       };
     };
