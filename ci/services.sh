@@ -39,7 +39,7 @@ postgres() { # name port user database
   docker run -d --name "ci-$job-$1" --label "$label" -p "127.0.0.1:$2:5432" \
     -e POSTGRES_USER="$3" -e POSTGRES_PASSWORD="$PASSWORD" -e POSTGRES_DB="$4" \
     --health-cmd "pg_isready -U $3 -d $4" --health-interval 2s --health-timeout 3s --health-retries 45 \
-    "$PG_IMAGE" >/dev/null
+    "$PG_IMAGE" postgres -c max_locks_per_transaction=256 >/dev/null
   wait_healthy "ci-$job-$1"
 }
 
