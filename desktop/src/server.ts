@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { app, net } from 'electron';
 
-export type PairError = 'invalid' | 'insecure' | 'unreachable' | 'notCenacle' | 'tooOld';
+export type PairError =
+  'invalid' | 'insecure' | 'unreachable' | 'notCenacle' | 'tooOld' | 'tooMany';
 
 /** Hosts where plain http is allowed (development on this computer). */
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);

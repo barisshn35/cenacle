@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef } from 'react';
+import { ChevronsUpDownIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Logo } from '@cenacle/ui/brand';
 import { cn } from '@cenacle/ui/lib/utils';
 import { desktop } from './desktop';
@@ -18,6 +20,7 @@ const rgb = (value: string) => {
  * window's buttons, which take its colors. Nothing in a browser.
  */
 export function DesktopTitleBar({ tone = 'sidebar' }: { tone?: 'sidebar' | 'page' }) {
+  const { t } = useTranslation();
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = bar.current;
@@ -59,9 +62,26 @@ export function DesktopTitleBar({ tone = 'sidebar' }: { tone?: 'sidebar' | 'page
     >
       <Logo variant="icon" size={18} decorative />
       <span>Cenacle</span>
-      <span className="truncate text-xs font-normal opacity-70 forced-colors:opacity-100">
-        {window.location.host}
-      </span>
+      {desktop.showServers ? (
+        // The app's own menu of servers (ADR 0062): switch, or add one.
+        <button
+          type="button"
+          className="flex min-h-6 min-w-0 items-center gap-1 rounded-md px-1.5 text-xs font-normal opacity-80 [-webkit-app-region:no-drag] [app-region:no-drag] hover:bg-current/10 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-current forced-colors:opacity-100"
+          aria-label={t('settings.serversMenu', { host: window.location.host })}
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            void desktop?.showServers?.({ x: r.left, y: r.bottom });
+          }}
+        >
+          <span className="truncate">{window.location.host}</span>
+          <ChevronsUpDownIcon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+        </button>
+      ) : (
+        <span className="truncate text-xs font-normal opacity-70 forced-colors:opacity-100">
+          {window.location.host}
+        </span>
+      )}
     </div>
   );
 }

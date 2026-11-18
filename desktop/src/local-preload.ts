@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('cenacleLocal', {
   connect: (address: string) => ipcRenderer.invoke('pair:connect', address),
   continue: () => ipcRenderer.invoke('pair:continue'),
   cancel: () => ipcRenderer.invoke('pair:back'),
+  state: () => ipcRenderer.invoke('pair:state'),
+  close: () => ipcRenderer.invoke('pair:close'),
   privacy: () => ipcRenderer.invoke('pair:privacy'),
   retry: () => ipcRenderer.invoke('offline:retry'),
   changeServer: () => ipcRenderer.invoke('desktop:change-server'),

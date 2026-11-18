@@ -14,6 +14,15 @@ contextBridge.exposeInMainWorld('cenacleDesktop', {
   /** Ends the session on the server and in the app. */
   signOut: () => ipcRenderer.invoke('desktop:sign-out'),
   changeServer: () => ipcRenderer.invoke('desktop:change-server'),
+  /** Opens the pairing page to add another server (ADR 0062). */
+  addServer: () => ipcRenderer.invoke('desktop:add-server'),
+  /** Signs out of this server and forgets it. */
+  removeServer: () => ipcRenderer.invoke('desktop:remove-server'),
+  /**
+   * Shows the app's menu of servers at a point of the page. The page never
+   * learns which other servers the person uses.
+   */
+  showServers: (at: { x: number; y: number }) => ipcRenderer.invoke('desktop:show-servers', at),
   /** The count on the taskbar or dock (0 clears it). */
   setBadge: (count: number) => ipcRenderer.invoke('desktop:badge', count),
   /** Shows a system notification; a click brings the app back to `channelId`. */

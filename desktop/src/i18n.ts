@@ -32,6 +32,7 @@ const en = {
     about: 'About Cenacle',
     checkUpdates: 'Check for updates…',
     show: 'Show Cenacle',
+    addServer: 'Add a server…',
   },
   pair: {
     title: 'Connect to your Cenacle server',
@@ -49,12 +50,14 @@ const en = {
     privacyNote: '(opens in your browser)',
     continue: 'Continue',
     otherAddress: 'Use another address',
+    back: 'Back',
     errors: {
       invalid: 'This is not a server address. Check it and try again.',
       insecure: 'The server must use https. Plain http works only for this computer (localhost).',
       unreachable: 'The server cannot be reached. Check the address and your connection.',
       notCenacle: 'This address does not answer like a Cenacle server.',
       tooOld: 'This server needs Cenacle {{version}} or newer. Update the app first.',
+      tooMany: 'Cenacle keeps up to 10 servers. Remove one in its settings first.',
     },
   },
   signIn: {
@@ -76,7 +79,7 @@ const en = {
     title: 'Cenacle cannot reach {{host}}',
     lede: 'Check your connection. Cenacle tries again on its own.',
     retry: 'Try now',
-    changeServer: 'Change server',
+    changeServer: 'Use another server',
   },
   update: {
     availableTitle: 'Cenacle {{version}} is available',
@@ -137,6 +140,7 @@ const tr: Texts = {
     about: 'Cenacle hakkında',
     checkUpdates: 'Güncellemeleri denetle…',
     show: 'Cenacle’ı göster',
+    addServer: 'Sunucu ekle…',
   },
   pair: {
     title: 'Cenacle sunucunuza bağlanın',
@@ -155,6 +159,7 @@ const tr: Texts = {
     privacyNote: '(tarayıcınızda açılır)',
     continue: 'Devam',
     otherAddress: 'Başka bir adres kullan',
+    back: 'Geri',
     errors: {
       invalid: 'Bu bir sunucu adresi değil. Denetleyip yeniden deneyin.',
       insecure:
@@ -163,6 +168,7 @@ const tr: Texts = {
       notCenacle: 'Bu adres bir Cenacle sunucusu gibi yanıt vermiyor.',
       tooOld:
         'Bu sunucu Cenacle {{version}} ya da daha yenisini istiyor. Önce uygulamayı güncelleyin.',
+      tooMany: 'Cenacle en çok 10 sunucu tutar. Önce birini kendi ayarlarından kaldırın.',
     },
   },
   signIn: {
@@ -184,7 +190,7 @@ const tr: Texts = {
     title: 'Cenacle {{host}} adresine ulaşamıyor',
     lede: 'Bağlantınızı denetleyin. Cenacle kendiliğinden yeniden dener.',
     retry: 'Şimdi dene',
-    changeServer: 'Sunucuyu değiştir',
+    changeServer: 'Başka bir sunucu kullan',
   },
   update: {
     availableTitle: 'Cenacle {{version}} hazır',

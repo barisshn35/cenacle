@@ -273,3 +273,61 @@ test('the web-off page lists the desktop installers the server offers', async ({
   await expect(list).toContainText('Cenacle 0.30.0');
   await expectNoAxeViolations(page);
 });
+
+test('inside the desktop app, servers are switched and added through the app', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the settings open from the sidebar on phones');
+  await mockApi(page);
+  const calls: string[] = [];
+  await page.exposeFunction('desktopCall', (name: string, arg?: string) => {
+    calls.push(arg === undefined ? name : `${name}:${arg}`);
+  });
+  await page.addInitScript(() => {
+    const call = (window as unknown as { desktopCall: (n: string, a?: string) => Promise<void> })
+      .desktopCall;
+    (window as unknown as { cenacleDesktop: unknown }).cenacleDesktop = {
+      version: '1.0.0',
+      platform: 'linux',
+      signIn: () => Promise.resolve(),
+      signOut: () => Promise.resolve(),
+      changeServer: () => call('changeServer'),
+      addServer: () => call('addServer'),
+      removeServer: () => call('removeServer'),
+      showServers: (at: { x: number; y: number }) =>
+        call('showServers', at.x >= 0 && at.y > 0 ? 'at' : 'nowhere'),
+      setBadge: () => Promise.resolve(),
+      setTitleBar: () => Promise.resolve(),
+      prefs: () =>
+        Promise.resolve({
+          closeToTray: true,
+          sessionKept: true,
+          tray: true,
+          canAddServer: true,
+          servers: 2,
+        }),
+      setCloseToTray: () => Promise.resolve(),
+      checkUpdates: () => Promise.resolve(),
+      titleBarHeight: 36,
+    };
+  });
+  await page.goto('/');
+  const host = new URL(page.url()).host;
+  // The bar names the server; its menu is the app's, never a list in the page.
+  const servers = page.getByRole('button', { name: `Servers: ${host}` });
+  expect((await servers.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  await servers.click();
+  await expect.poll(() => calls).toEqual(['showServers:at']);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await dialog.getByRole('button', { name: 'Add a server' }).click();
+  await expect.poll(() => calls).toEqual(['showServers:at', 'addServer']);
+  await expect(dialog.getByRole('button', { name: 'Change server' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Remove this server' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText(`Remove ${host} from this app?`);
+  await expectNoAxeViolations(page);
+  await confirm.getByRole('button', { name: 'Remove this server' }).click();
+  await expect.poll(() => calls).toEqual(['showServers:at', 'addServer', 'removeServer']);
+});

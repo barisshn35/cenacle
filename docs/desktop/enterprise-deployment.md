@@ -38,7 +38,7 @@ for the user.
 | Setting          | Registry value (`REG_SZ` / `REG_DWORD`) | Meaning                                                                |
 | ---------------- | --------------------------------------- | ---------------------------------------------------------------------- |
 | Server           | `Server`, e.g. `chat.example.com`       | the app pairs with it at its first start, without asking               |
-| Lock the server  | `LockServer` = `1`                      | Change server is hidden; with Server set, any other server is replaced |
+| Lock the server  | `LockServer` = `1`                      | with Server set, it is the only server: others are removed, none added |
 | Turn off updates | `DisableUpdates` = `1`                  | the app does not look for updates (the MSI never does)                 |
 
 Keys: `HKLM\SOFTWARE\Policies\Cenacle\Desktop` (computer) and

@@ -61,7 +61,8 @@ files name the current installers only. The files are then served at
 - the web app's "Use the Cenacle app" page (shown when the web app is turned off) lists the
   installers.
 
-The app contacts the paired server only. Spell checking uses dictionaries that come with the
+The app contacts its paired servers only (updates come from the first one paired, or the
+organization's server when a policy names it). Spell checking uses dictionaries that come with the
 app, in every package (setup, MSI, MSIX, AppImage, deb, rpm; `resources/dictionaries` of the
 installation), and downloads none, with or without internet access: the address Electron
 would fetch a missing dictionary from is a closed port on the computer itself. The app comes
@@ -117,16 +118,29 @@ The app asks for the server address (what the IT department gives, for example
 `chat.example.com`), checks it and opens it. Signing in happens in a window of the app at
 Cenacle ID's page: username and password, then the code from the authenticator app. People
 stay signed in until they sign out. Settings, **This app** shows the server and the
-version, and has **Change server**, **Check for updates** and whether the app keeps running
-in the tray when its window is closed.
+version, and has **Add a server**, **Remove this server**, **Check for updates** and whether
+the app keeps running in the tray when its window is closed.
+
+## Several servers
+
+People who work with more than one organization pair the app with up to 10 servers. The
+server's name in the window's bar opens the app's menu of servers: pick one to show it, or
+**Add a server…** (the tray menu has the same). Every server keeps its own session, its own
+data and its own Cenacle ID pages; a server's pages never learn which other servers are
+paired. All servers stay connected in the background: their notifications show with the
+server's name, and the count on the taskbar and the tray adds them up. A server that is not
+shown asks to sign in when it is shown. A `cenacle://open/…` link opens at the server shown,
+or at the one its `server` parameter names (`cenacle://open/c/<channel>?server=chat.example.com`).
+With `LockServer` the organization's server is the only one, and no other can be added.
 
 ## What it keeps on the computer
 
-- The server address, recent servers and the window's position (`config.json`).
-- The session, encrypted by the operating system (DPAPI on Windows, the keyring on Linux).
-- The web app's own data (drafts, settings) in the app's profile.
+- The paired servers, recent servers and the window's position (`config.json`).
+- One session per server, encrypted by the operating system (DPAPI on Windows, the keyring on
+  Linux): `session.bin` for the server paired before 1.0, `sessions/<key>.bin` for others.
+- The web app's own data (drafts, settings) in the app's profile, one partition per server.
 
-Signing out removes the session; **Change server** removes everything of the server.
+Signing out removes the server's session; **Remove this server** removes everything of it.
 The app's data folder is `%APPDATA%\Cenacle` on Windows (setup and MSI) and
 `~/.config/Cenacle` on Linux; uninstalling with the setup removes it (an update does not),
 so a reinstalled app asks to sign in again. Versions before 0.99.6 kept it in

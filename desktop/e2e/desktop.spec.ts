@@ -49,8 +49,8 @@ async function windowAt(app: ElectronApplication, prefix: string): Promise<Page>
   return app.windows().find((w) => w.url().startsWith(prefix))!;
 }
 
-async function signIn(app: ElectronApplication, password = 'correct horse') {
-  const window = await windowAt(app, `${fake.idp}/login`);
+async function signIn(app: ElectronApplication, password = 'correct horse', at = fake) {
+  const window = await windowAt(app, `${at.idp}/login`);
   await window.getByLabel('Username').fill('ayse');
   await window.getByLabel('Password').fill(password);
   await window.getByRole('button', { name: 'Sign in' }).click();
@@ -85,7 +85,7 @@ test('pairs with a server and signs in inside the app, while the web app is off'
   expect(fake.authorizations).toContain(`Bearer ${TOKEN}`);
   expect(fake.cookies.filter(Boolean)).toEqual([]);
   expect(await main.locator('body').getAttribute('data-bridge-keys')).toBe(
-    'changeServer,checkUpdates,notify,onNotificationClick,platform,prefs,setBadge,setCloseToTray,setTitleBar,signIn,signOut,titleBarHeight,version',
+    'addServer,changeServer,checkUpdates,notify,onNotificationClick,platform,prefs,removeServer,setBadge,setCloseToTray,setTitleBar,showServers,signIn,signOut,titleBarHeight,version',
   );
   // No menu bar anywhere: the windows draw their own bar.
   expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu())).toBeNull();
@@ -241,7 +241,16 @@ test("an organization's policy pairs the app with its server and locks it", asyn
     ).cenacleDesktop.changeServer(),
   );
   await expect(main.locator('#who')).toHaveText('Signed in as Ayşe Yılmaz');
-  expect(JSON.parse(readFileSync(join(data, 'config.json'), 'utf8')).server).toBe(fake.chat);
+  const stored = JSON.parse(readFileSync(join(data, 'config.json'), 'utf8'));
+  expect(stored.active).toBe(fake.chat);
+  expect(stored.servers).toHaveLength(1);
+  // Nor can another server be added.
+  await main.evaluate(() =>
+    (
+      globalThis as unknown as { cenacleDesktop: { addServer: () => Promise<void> } }
+    ).cenacleDesktop.addServer(),
+  );
+  expect(app.windows().some((w) => w.url().includes('pair.html'))).toBe(false);
   await app.close();
 });
 
@@ -348,4 +357,112 @@ test('screen sharing picks a screen or window in the app, video only', async () 
   } finally {
     await app.close();
   }
+});
+
+/** Calls an action of the bridge from a server's page. */
+const bridge = (page: Page, action: string) =>
+  page.evaluate(
+    (name) =>
+      (globalThis as unknown as { cenacleDesktop: Record<string, () => Promise<void>> })
+        .cenacleDesktop[name]!(),
+    action,
+  );
+
+/** Which servers' windows are shown, by origin. */
+const shown = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => w.isVisible())
+      .map((w) => w.webContents.getURL()),
+  );
+
+test('keeps several servers apart and switches between them', async () => {
+  const second = await startFake('session-token-of-second');
+  try {
+    const data = mkdtempSync(join(tmpdir(), 'cenacle-desktop-servers-'));
+    let app = await launch(data);
+    let pair = await app.firstWindow();
+    await pair.getByLabel('Server address').fill(fake.chat);
+    await pair.getByRole('button', { name: 'Continue' }).click();
+    await signIn(app);
+    const first = await windowAt(app, fake.chat);
+    await expect(first.locator('#who')).toHaveText('Signed in as Ayşe Yılmaz');
+
+    // Adding a server can be given up: back to the server shown.
+    await bridge(first, 'addServer');
+    pair = await windowAt(app, `cenacle-app://local/dist/pages/pair.html`);
+    await pair.getByRole('button', { name: 'Back' }).click();
+    await expect.poll(() => shown(app)).toEqual([expect.stringContaining(fake.chat)]);
+
+    // The second server signs in on its own; each gets only its own token.
+    await bridge(first, 'addServer');
+    pair = await windowAt(app, `cenacle-app://local/dist/pages/pair.html`);
+    await pair.getByLabel('Server address').fill(second.chat);
+    await pair.getByRole('button', { name: 'Continue' }).click();
+    await signIn(app, 'correct horse', second);
+    const other = await windowAt(app, second.chat);
+    await expect(other.locator('#who')).toHaveText('Signed in as Ayşe Yılmaz');
+    expect(fake.authorizations.filter(Boolean)).not.toContain('Bearer session-token-of-second');
+    expect(second.authorizations.filter(Boolean)).not.toContain(`Bearer ${TOKEN}`);
+    // One window shown; the first server's stays loaded behind it.
+    await expect.poll(() => shown(app)).toEqual([expect.stringContaining(second.chat)]);
+    await expect(first.locator('#who')).toHaveText('Signed in as Ayşe Yılmaz');
+
+    // A paired server's address shows it again, without signing in.
+    await bridge(other, 'addServer');
+    pair = await windowAt(app, `cenacle-app://local/dist/pages/pair.html`);
+    await pair.getByLabel('Server address').fill(fake.chat);
+    await pair.getByRole('button', { name: 'Continue' }).click();
+    await expect.poll(() => shown(app)).toEqual([expect.stringContaining(fake.chat)]);
+    const stored = JSON.parse(readFileSync(join(data, 'config.json'), 'utf8'));
+    expect(stored.servers.map((s: { origin: string }) => s.origin)).toEqual([
+      fake.chat,
+      second.chat,
+    ]);
+    expect(stored.active).toBe(fake.chat);
+    await app.close();
+
+    // Both load again; only the shown one asks to sign in (no keyring here).
+    app = await launch(data);
+    await windowAt(app, second.chat);
+    await windowAt(app, `${fake.idp}/login`);
+    expect(app.windows().some((w) => w.url().startsWith(`${second.idp}/login`))).toBe(false);
+    await signIn(app);
+    const again = await windowAt(app, fake.chat);
+    await expect(again.locator('#who')).toHaveText('Signed in as Ayşe Yılmaz');
+
+    // Removing the shown server shows the other one.
+    // The page goes with its window before the call returns.
+    await bridge(again, 'removeServer').catch(() => undefined);
+    await expect
+      .poll(() => JSON.parse(readFileSync(join(data, 'config.json'), 'utf8')).servers.length)
+      .toBe(1);
+    await windowAt(app, `${second.idp}/login`);
+    expect(app.windows().some((w) => w.url().startsWith(fake.chat))).toBe(false);
+    await app.close();
+  } finally {
+    await second.close();
+  }
+});
+
+test('an app updated from one server keeps it, its data where it was', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'cenacle-desktop-legacy-'));
+  writeFileSync(
+    join(data, 'config.json'),
+    JSON.stringify({ server: fake.chat, recent: [], idp: fake.idp, closeToTray: true }),
+  );
+  const app = await launch(data);
+  await signIn(app);
+  const main = await windowAt(app, fake.chat);
+  await expect(main.locator('#who')).toHaveText('Signed in as Ayşe Yılmaz');
+  const stored = JSON.parse(readFileSync(join(data, 'config.json'), 'utf8'));
+  expect(stored.servers).toEqual([
+    expect.objectContaining({
+      origin: fake.chat,
+      partition: 'persist:cenacle',
+      tokenFile: 'session.bin',
+    }),
+  ]);
+  expect(stored.server).toBeUndefined();
+  await app.close();
 });

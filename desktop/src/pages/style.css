@@ -182,7 +182,8 @@ a:focus-visible {
 }
 .alert[hidden],
 form[hidden],
-#confirm[hidden] {
+#confirm[hidden],
+.secondary[hidden] {
   display: none;
 }
 .after {
@@ -254,6 +255,13 @@ form[hidden],
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.actions .primary {
+  flex: 1 1 auto;
+  padding: 0 20px;
+}
+.actions .secondary {
+  margin-top: 14px;
 }
 .link {
   min-height: 44px;

@@ -9,6 +9,12 @@ export interface DesktopBridge {
   signIn: (returnTo: string, theme?: 'light' | 'dark') => Promise<void>;
   signOut: () => Promise<void>;
   changeServer: () => Promise<void>;
+  /** Opens the pairing page to add another server (from 1.0's desktop app, ADR 0062). */
+  addServer?: () => Promise<void>;
+  /** Signs out of this server and forgets it (from 1.0's desktop app). */
+  removeServer?: () => Promise<void>;
+  /** The app's menu of servers at a point of the page; the page never sees the list. */
+  showServers?: (at: { x: number; y: number }) => Promise<void>;
   setBadge: (count: number) => Promise<void>;
   setTitleBar: (colors: { color: string; symbolColor: string }) => Promise<void>;
   prefs: () => Promise<DesktopPrefs | null>;
@@ -30,6 +36,10 @@ export interface DesktopPrefs {
   updates?: boolean;
   /** The organization set the server and people cannot change it. */
   serverLocked?: boolean;
+  /** Another server can be added (from 1.0's desktop app). */
+  canAddServer?: boolean;
+  /** How many servers the app is paired with (from 1.0's desktop app). */
+  servers?: number;
 }
 
 /** The desktop app around this page, or undefined in a browser. */

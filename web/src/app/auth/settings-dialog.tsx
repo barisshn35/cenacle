@@ -460,6 +460,7 @@ export function SettingsDialog({
 function DesktopPrefsPanel() {
   const { t } = useTranslation();
   const [prefs, setPrefs] = useState<DesktopPrefs | null>(null);
+  const [removing, setRemoving] = useState(false);
   useEffect(() => {
     void desktop?.prefs().then(setPrefs);
   }, []);
@@ -494,13 +495,34 @@ function DesktopPrefsPanel() {
               {t('settings.checkUpdates')}
             </Button>
           )}
-          {!prefs.serverLocked && (
-            <Button variant="outline" onClick={() => void desktop?.changeServer()}>
-              {t('settings.changeServer')}
-            </Button>
-          )}
+          {!prefs.serverLocked &&
+            (desktop?.addServer ? (
+              <>
+                {prefs.canAddServer && (
+                  <Button variant="outline" onClick={() => void desktop?.addServer?.()}>
+                    {t('settings.addServer')}
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => setRemoving(true)}>
+                  {t('settings.removeServer')}
+                </Button>
+              </>
+            ) : (
+              <Button variant="outline" onClick={() => void desktop?.changeServer()}>
+                {t('settings.changeServer')}
+              </Button>
+            ))}
         </div>
       )}
+      <ConfirmDialog
+        open={removing}
+        onOpenChange={setRemoving}
+        severity="s2"
+        title={t('settings.removeServerTitle', { host: window.location.host })}
+        description={t('settings.removeServerHint')}
+        confirmLabel={t('settings.removeServer')}
+        onConfirm={() => desktop?.removeServer?.()}
+      />
     </>
   );
 }

@@ -16,6 +16,10 @@
   $('connect').textContent = texts.connect;
   $('next').textContent = texts.next;
   $('recent-title').textContent = texts.recent;
+  // Adding another server: back to the one shown before.
+  $('close').textContent = texts.back;
+  $('close').hidden = !(await api.state())?.canClose;
+  $('close').addEventListener('click', () => void api.close());
 
   const error = (code, version) => {
     const box = $('error');

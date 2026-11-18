@@ -43,7 +43,8 @@ const body = (req: IncomingMessage) =>
     req.on('end', () => resolve(data));
   });
 
-export async function startFake(): Promise<Fake> {
+/** Starts a stand-in server; another one gives another token. */
+export async function startFake(token = TOKEN): Promise<Fake> {
   const state = {
     challenge: '',
     code: '',
@@ -102,7 +103,7 @@ export async function startFake(): Promise<Fake> {
       state.authorizations.push(req.headers.authorization);
       state.cookies.push(req.headers.cookie);
     }
-    const signedIn = req.headers.authorization === `Bearer ${TOKEN}`;
+    const signedIn = req.headers.authorization === `Bearer ${token}`;
     const json = (status: number, value: unknown) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(value));
@@ -140,7 +141,7 @@ export async function startFake(): Promise<Fake> {
           state.refused++;
           return json(400, { code: 'invalid_code' });
         }
-        return json(200, { token: TOKEN, expires_at: '2126-01-01T00:00:00Z' });
+        return json(200, { token, expires_at: '2126-01-01T00:00:00Z' });
       }
       case '/api/auth/logout':
         return json(200, { end_session_url: '' });

@@ -10,6 +10,13 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- The desktop app keeps up to 10 servers (ADR 0062), each with its own session, data and
+  Cenacle ID pages. The server's name in the window's bar opens the app's menu of servers
+  (switch, or add one; the tray has the same); every server stays connected for its
+  notifications, and the badge adds them up. Settings → This app has Add a server and Remove
+  this server. A server's pages never learn which other servers are paired. An updated app
+  keeps its server and stays signed in; `LockServer` makes the organization's server the
+  only one. `cenacle://open/…?server=<host>` opens a link at a named server.
 - Socket mode for bots (ADR 0061): a bot that Cenacle cannot reach connects to
   `wss://…/api/socket` with its token and receives its events (acknowledged, sent again
   when not), slash commands and interactions (answered within 10 seconds, across instances)
