@@ -1455,6 +1455,71 @@
     "dayCount_one": "{{count}} meeting",
     "dayCount_other": "{{count}} meetings"
   },
+  "gettingStarted": {
+    "title": "Getting started",
+    "progress": "{{done}} of {{count}}",
+    "lede": "A few steps to make Cenacle yours. What Cenacle can tell is ticked off on its own; mark the rest done yourself.",
+    "you": "You",
+    "server": "Your server",
+    "hide": "Hide this list",
+    "hidden": "The getting-started list is hidden.",
+    "failed": "Couldn't save that. Try again.",
+    "mark": "Mark done",
+    "unmark": "Not done",
+    "markNamed": "Mark done: {{step}}",
+    "unmarkNamed": "Not done: {{step}}",
+    "done": "done",
+    "toDo": "to do",
+    "actions": {
+      "picture": "Add a picture",
+      "channel": "Browse channels",
+      "notifications": "Notifications",
+      "desktop": "Get the app",
+      "mail": "Set the mail server"
+    },
+    "steps": {
+      "picture": {
+        "title": "Add a profile picture",
+        "hint": "People recognise you faster in conversations."
+      },
+      "channel": {
+        "title": "Join a channel",
+        "hint": "Find the channels of your team and the topics you follow."
+      },
+      "message": {
+        "title": "Send your first message",
+        "hint": "Say hello in a channel, or write to someone directly."
+      },
+      "notifications": {
+        "title": "Turn on notifications",
+        "hint": "Allow this browser to notify you, or use the desktop app."
+      },
+      "desktop": {
+        "title": "Install the desktop app",
+        "hint": "Cenacle stays open in the tray and notifies you like other apps."
+      },
+      "mail": {
+        "title": "Set the mail server",
+        "hint": "Meeting invitations and e-mail notifications go out through it."
+      },
+      "people": {
+        "title": "Bring people in",
+        "hint": "People sign in with their directory account; invite those from outside with workspace invitations or guest links."
+      },
+      "privacy": {
+        "title": "Publish a privacy policy",
+        "hint": "Set CENACLE_PRIVACY_URL on the server: sign-in pages and the apps link to it."
+      },
+      "calls": {
+        "title": "Set up calls",
+        "hint": "Calls need the media server (cenacle-media); the installation guide's calls chapter says how."
+      },
+      "backups": {
+        "title": "Plan backups",
+        "hint": "Back up the databases, the file store and Cenacle ID's signing keys, as the backup guide says, and try a restore."
+      }
+    }
+  },
   "oauth": {
     "title": "Allow {{app}} to act for you?",
     "as": "You are signed in as {{name}}.",

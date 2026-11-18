@@ -142,9 +142,12 @@ type Tab =
 export function SettingsDialog({
   open,
   onOpenChange,
+  initialTab = 'account',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The tab it opens at. */
+  initialTab?: 'account' | 'notifications';
 }) {
   const { t } = useTranslation();
   const session = useSession();
@@ -182,7 +185,7 @@ export function SettingsDialog({
       ? [{ label: t('settings.adminGroup'), tabs: ['texts', 'announcements', 'signIn'] as Tab[] }]
       : []),
   ];
-  const [tab, setTab] = useState<Tab>('account');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const ICONS: Record<Tab, typeof UserIcon> = {
     account: UserIcon,
     appearance: PaletteIcon,

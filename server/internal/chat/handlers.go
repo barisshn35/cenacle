@@ -79,6 +79,8 @@ type Handlers struct {
 	// AdminEmail is the configured instance administrator's address (group
 	// mappings re-apply roles).
 	AdminEmail string
+	// PrivacyURL is the operator's privacy policy ("" none).
+	PrivacyURL string
 	// PublicURL is the app's origin, for webhook addresses.
 	PublicURL string
 	// Version is the build version; Settings the configuration with secrets

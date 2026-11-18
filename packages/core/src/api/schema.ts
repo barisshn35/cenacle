@@ -563,6 +563,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/me/getting-started': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The steps of your first days, and an administrator's
+     * @description Steps Cenacle can tell are done by themselves; the others are done once you mark
+     *     them. Administrator steps are listed for instance administrators only.
+     */
+    get: operations['getGettingStarted'];
+    /** Mark steps done (or not) and hide or show the list */
+    put: operations['setGettingStarted'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/me/tokens': {
     parameters: {
       query?: never;
@@ -7995,6 +8017,36 @@ export interface components {
     AssistantsPolicy: {
       enabled: boolean;
     };
+    /** @enum {string} */
+    GettingStartedStep:
+      | 'picture'
+      | 'channel'
+      | 'message'
+      | 'notifications'
+      | 'desktop'
+      | 'mail'
+      | 'people'
+      | 'privacy'
+      | 'calls'
+      | 'backups';
+    GettingStartedItem: {
+      key: components['schemas']['GettingStartedStep'];
+      /** @description Done */
+      done: boolean;
+      /** @description The person marked it done. */
+      marked: boolean;
+    };
+    GettingStarted: {
+      hidden: boolean;
+      steps: components['schemas']['GettingStartedItem'][];
+      /** @description Empty for everyone but instance administrators. */
+      admin_steps: components['schemas']['GettingStartedItem'][];
+    };
+    GettingStartedInput: {
+      hidden?: boolean;
+      mark?: components['schemas']['GettingStartedStep'];
+      unmark?: components['schemas']['GettingStartedStep'];
+    };
     /**
      * @description read allows GET requests only; write allows every request a token may make.
      * @enum {string}
@@ -9763,6 +9815,55 @@ export interface operations {
           'application/json': components['schemas']['AssistantsPolicy'];
         };
       };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  getGettingStarted: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The steps. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GettingStarted'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  setGettingStarted: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GettingStartedInput'];
+      };
+    };
+    responses: {
+      /** @description The steps. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['GettingStarted'];
+        };
+      };
+      400: components['responses']['Problem'];
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
     };

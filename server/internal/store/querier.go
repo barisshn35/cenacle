@@ -620,6 +620,10 @@ type Querier interface {
 	GetWorkspaceMemberName(ctx context.Context, arg GetWorkspaceMemberNameParams) (string, error)
 	// GetWorkspaceRole returns the user's role in a workspace ('' when not a member).
 	GetWorkspaceRole(ctx context.Context, arg GetWorkspaceRoleParams) (string, error)
+	// Getting started (G49).
+	// GettingStarted is what Cenacle can tell of a person's first steps, with
+	// what they marked themselves.
+	GettingStarted(ctx context.Context, userID pgtype.UUID) (GettingStartedRow, error)
 	// HideUsedSticker takes a sticker some message shows out of the picker; the
 	// message keeps it.
 	HideUsedSticker(ctx context.Context, id pgtype.UUID) (int64, error)
@@ -982,6 +986,8 @@ type Querier interface {
 	// those following the thread, as a mention.
 	NotifyCandidates(ctx context.Context, arg NotifyCandidatesParams) ([]NotifyCandidatesRow, error)
 	PendingFileTexts(ctx context.Context, rowLimit int32) ([]PendingFileTextsRow, error)
+	// PeopleBesides tells whether anyone but this person uses the installation.
+	PeopleBesides(ctx context.Context, userID pgtype.UUID) (bool, error)
 	// PeopleSharingChannels is everyone who is in a channel of the workspace with
 	// the person (what a guest may see of a workspace).
 	PeopleSharingChannels(ctx context.Context, arg PeopleSharingChannelsParams) ([]pgtype.UUID, error)
@@ -1233,6 +1239,7 @@ type Querier interface {
 	SetFederationError(ctx context.Context, arg SetFederationErrorParams) error
 	SetFederationPolicy(ctx context.Context, arg SetFederationPolicyParams) error
 	SetFileText(ctx context.Context, arg SetFileTextParams) error
+	SetGettingStarted(ctx context.Context, arg SetGettingStartedParams) error
 	SetGroupCreation(ctx context.Context, arg SetGroupCreationParams) error
 	// SetGuestRoles makes a person a guest wherever they are a member, an
 	// administrator or an owner (or takes it back when they are not a guest any

@@ -611,6 +611,10 @@ export async function mockApi(
   );
   // Meetings (ADR 0054): an empty calendar, the language told, no subscription.
   await page.route(/\/api\/calendar\?/, (route) => route.fulfill({ json: { items: [] } }));
+  // Getting started (G49): hidden unless a test shows it.
+  await page.route('**/api/me/getting-started', (route) =>
+    route.fulfill({ json: { hidden: true, steps: [], admin_steps: [] } }),
+  );
   await page.route('**/api/me/language', (route) => route.fulfill({ status: 204 }));
   await page.route('**/api/me/calendar-feed', (route) =>
     route.request().method() === 'GET'

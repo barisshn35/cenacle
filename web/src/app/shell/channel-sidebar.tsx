@@ -22,6 +22,7 @@ import { useActiveWorkspace } from '../chat/active-workspace';
 import { WorkspaceMenu } from '../chat/workspace-menu';
 import { useQuickSwitcher } from '../chat/quick-switcher-state';
 import { HomeLinks } from '../threads/home-links';
+import { GettingStartedEntry } from '../getting-started/getting-started-panel';
 import { SidebarSections } from './sidebar-sections';
 
 export function ChannelSidebar({ mobile = false }: { mobile?: boolean }) {
@@ -67,6 +68,7 @@ export function ChannelSidebar({ mobile = false }: { mobile?: boolean }) {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
+        <GettingStartedEntry />
         <CurrentUser onSettings={mobile ? () => setSettings(true) : undefined} />
       </SidebarFooter>
       {settings && <SettingsDialog open onOpenChange={setSettings} />}

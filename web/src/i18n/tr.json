@@ -1455,6 +1455,71 @@
     "dayCount_one": "{{count}} toplantı",
     "dayCount_other": "{{count}} toplantı"
   },
+  "gettingStarted": {
+    "title": "Başlarken",
+    "progress": "{{count}} adımdan {{done}}",
+    "lede": "Cenacle'ı kendinize göre hazırlamak için birkaç adım. Cenacle'ın anlayabildikleri kendiliğinden işaretlenir; kalanları siz yapıldı olarak işaretleyin.",
+    "you": "Siz",
+    "server": "Sunucunuz",
+    "hide": "Bu listeyi gizle",
+    "hidden": "Başlarken listesi gizlendi.",
+    "failed": "Kaydedilemedi. Yeniden deneyin.",
+    "mark": "Yapıldı",
+    "unmark": "Yapılmadı",
+    "markNamed": "Yapıldı: {{step}}",
+    "unmarkNamed": "Yapılmadı: {{step}}",
+    "done": "yapıldı",
+    "toDo": "yapılacak",
+    "actions": {
+      "picture": "Resim ekle",
+      "channel": "Kanallara göz at",
+      "notifications": "Bildirimler",
+      "desktop": "Uygulamayı indir",
+      "mail": "Posta sunucusunu ayarla"
+    },
+    "steps": {
+      "picture": {
+        "title": "Profil resmi ekleyin",
+        "hint": "Konuşmalarda sizi daha çabuk tanırlar."
+      },
+      "channel": {
+        "title": "Bir kanala katılın",
+        "hint": "Ekibinizin kanallarını ve izlediğiniz konuları bulun."
+      },
+      "message": {
+        "title": "İlk mesajınızı gönderin",
+        "hint": "Bir kanalda merhaba deyin ya da birine doğrudan yazın."
+      },
+      "notifications": {
+        "title": "Bildirimleri açın",
+        "hint": "Bu tarayıcının size bildirim göstermesine izin verin ya da masaüstü uygulamasını kullanın."
+      },
+      "desktop": {
+        "title": "Masaüstü uygulamasını kurun",
+        "hint": "Cenacle tepside açık kalır ve diğer uygulamalar gibi bildirim gösterir."
+      },
+      "mail": {
+        "title": "Posta sunucusunu ayarlayın",
+        "hint": "Toplantı davetleri ve e-posta bildirimleri onunla gönderilir."
+      },
+      "people": {
+        "title": "Kişileri getirin",
+        "hint": "Kişiler dizin hesaplarıyla giriş yapar; dışarıdan gelenleri çalışma alanı davetleri ya da misafir bağlantılarıyla çağırın."
+      },
+      "privacy": {
+        "title": "Gizlilik politikası yayımlayın",
+        "hint": "Sunucuda CENACLE_PRIVACY_URL değişkenini ayarlayın: giriş sayfaları ve uygulamalar ona bağlantı verir."
+      },
+      "calls": {
+        "title": "Görüşmeleri kurun",
+        "hint": "Görüşmeler medya sunucusunu (cenacle-media) ister; kurulum rehberinin görüşmeler bölümü nasıl yapılacağını anlatır."
+      },
+      "backups": {
+        "title": "Yedeklemeyi planlayın",
+        "hint": "Yedekleme rehberinde anlatıldığı gibi veritabanlarını, dosya deposunu ve Cenacle ID imzalama anahtarlarını yedekleyin ve bir geri yükleme deneyin."
+      }
+    }
+  },
   "oauth": {
     "title": "{{app}} sizin adınıza işlem yapabilsin mi?",
     "as": "{{name}} olarak oturum açtınız.",

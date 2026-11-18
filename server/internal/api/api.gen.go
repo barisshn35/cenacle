@@ -1392,6 +1392,48 @@ func (e FormFieldKind) Valid() bool {
 	}
 }
 
+// Defines values for GettingStartedStep.
+const (
+	GettingStartedStepBackups       GettingStartedStep = "backups"
+	GettingStartedStepCalls         GettingStartedStep = "calls"
+	GettingStartedStepChannel       GettingStartedStep = "channel"
+	GettingStartedStepDesktop       GettingStartedStep = "desktop"
+	GettingStartedStepMail          GettingStartedStep = "mail"
+	GettingStartedStepMessage       GettingStartedStep = "message"
+	GettingStartedStepNotifications GettingStartedStep = "notifications"
+	GettingStartedStepPeople        GettingStartedStep = "people"
+	GettingStartedStepPicture       GettingStartedStep = "picture"
+	GettingStartedStepPrivacy       GettingStartedStep = "privacy"
+)
+
+// Valid indicates whether the value is a known member of the GettingStartedStep enum.
+func (e GettingStartedStep) Valid() bool {
+	switch e {
+	case GettingStartedStepBackups:
+		return true
+	case GettingStartedStepCalls:
+		return true
+	case GettingStartedStepChannel:
+		return true
+	case GettingStartedStepDesktop:
+		return true
+	case GettingStartedStepMail:
+		return true
+	case GettingStartedStepMessage:
+		return true
+	case GettingStartedStepNotifications:
+		return true
+	case GettingStartedStepPeople:
+		return true
+	case GettingStartedStepPicture:
+		return true
+	case GettingStartedStepPrivacy:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GroupMappingRole.
 const (
 	GroupMappingRoleAdmin  GroupMappingRole = "admin"
@@ -4340,6 +4382,34 @@ type ForwardInfo struct {
 	MessageId   openapi_types.UUID `json:"message_id"`
 }
 
+// GettingStarted defines model for GettingStarted.
+type GettingStarted struct {
+	// AdminSteps Empty for everyone but instance administrators.
+	AdminSteps []GettingStartedItem `json:"admin_steps"`
+	Hidden     bool                 `json:"hidden"`
+	Steps      []GettingStartedItem `json:"steps"`
+}
+
+// GettingStartedInput defines model for GettingStartedInput.
+type GettingStartedInput struct {
+	Hidden *bool               `json:"hidden,omitempty"`
+	Mark   *GettingStartedStep `json:"mark,omitempty"`
+	Unmark *GettingStartedStep `json:"unmark,omitempty"`
+}
+
+// GettingStartedItem defines model for GettingStartedItem.
+type GettingStartedItem struct {
+	// Done Done
+	Done bool               `json:"done"`
+	Key  GettingStartedStep `json:"key"`
+
+	// Marked The person marked it done.
+	Marked bool `json:"marked"`
+}
+
+// GettingStartedStep defines model for GettingStartedStep.
+type GettingStartedStep string
+
 // GroupMapping defines model for GroupMapping.
 type GroupMapping struct {
 	// Candidates Set when the mapping needs review: the group's name changed at Cenacle ID, but several groups had it (ADR 0046). The new names it may mean; the mapping matches none of them until an administrator saves it (keeps it as it is), maps one of them instead or removes it.
@@ -7225,6 +7295,9 @@ type SetMyAppearanceJSONRequestBody = Appearance
 // CreateAssistantTokenJSONRequestBody defines body for CreateAssistantToken for application/json ContentType.
 type CreateAssistantTokenJSONRequestBody CreateAssistantTokenJSONBody
 
+// SetGettingStartedJSONRequestBody defines body for SetGettingStarted for application/json ContentType.
+type SetGettingStartedJSONRequestBody = GettingStartedInput
+
 // SetLanguageJSONRequestBody defines body for SetLanguage for application/json ContentType.
 type SetLanguageJSONRequestBody SetLanguageJSONBody
 
@@ -8201,6 +8274,12 @@ type ServerInterface interface {
 	// DeleteFont Remove a font you uploaded
 	// (DELETE /api/me/fonts/{font_id})
 	DeleteFont(w http.ResponseWriter, r *http.Request, fontId openapi_types.UUID)
+	// GetGettingStarted The steps of your first days, and an administrator's
+	// (GET /api/me/getting-started)
+	GetGettingStarted(w http.ResponseWriter, r *http.Request)
+	// SetGettingStarted Mark steps done (or not) and hide or show the list
+	// (PUT /api/me/getting-started)
+	SetGettingStarted(w http.ResponseWriter, r *http.Request)
 	// ListMyGifs Your GIFs, newest first
 	// (GET /api/me/gifs)
 	ListMyGifs(w http.ResponseWriter, r *http.Request)
@@ -10112,6 +10191,18 @@ func (_ Unimplemented) UploadFont(w http.ResponseWriter, r *http.Request, params
 // DeleteFont Remove a font you uploaded
 // (DELETE /api/me/fonts/{font_id})
 func (_ Unimplemented) DeleteFont(w http.ResponseWriter, r *http.Request, fontId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGettingStarted The steps of your first days, and an administrator's
+// (GET /api/me/getting-started)
+func (_ Unimplemented) GetGettingStarted(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetGettingStarted Mark steps done (or not) and hide or show the list
+// (PUT /api/me/getting-started)
+func (_ Unimplemented) SetGettingStarted(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -17347,6 +17438,34 @@ func (siw *ServerInterfaceWrapper) DeleteFont(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetGettingStarted operation middleware
+func (siw *ServerInterfaceWrapper) GetGettingStarted(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGettingStarted(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetGettingStarted operation middleware
+func (siw *ServerInterfaceWrapper) SetGettingStarted(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetGettingStarted(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyGifs operation middleware
 func (siw *ServerInterfaceWrapper) ListMyGifs(w http.ResponseWriter, r *http.Request) {
 
@@ -22155,6 +22274,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/admin/assistants", wrapper.SetAssistantsPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/me/getting-started", wrapper.GetGettingStarted)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/me/getting-started", wrapper.SetGettingStarted)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/me/tokens", wrapper.ListPersonalTokens)

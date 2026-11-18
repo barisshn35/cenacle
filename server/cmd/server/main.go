@@ -410,6 +410,7 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 			Limiter:           valkey,
 			Replays:           valkey,
 			Sockets:           &chat.BotSockets{Valkey: valkey},
+			PrivacyURL:        cfg.PrivacyURL,
 			Cookies:           cookies,
 			Log:               log,
 			Configured:        append([]string{cfg.AnnouncementChannel}, cfg.DefaultChannels...),

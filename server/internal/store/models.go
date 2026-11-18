@@ -582,6 +582,13 @@ type FormSubmission struct {
 	CreatedAt   time.Time   `json:"created_at"`
 }
 
+type GettingStarted struct {
+	UserID    pgtype.UUID        `json:"user_id"`
+	Marked    []string           `json:"marked"`
+	HiddenAt  pgtype.Timestamptz `json:"hidden_at"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
 type GroupRenameState struct {
 	ID     bool  `json:"id"`
 	Cursor int64 `json:"cursor"`

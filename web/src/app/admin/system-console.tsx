@@ -73,7 +73,9 @@ const overviewQuery = {
  */
 export function SystemConsole({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
-  const [section, setSection] = useState<Section>('overview');
+  const [section, setSection] = useState<Section>(
+    () => (useSystemConsole.getState().section as Section | null) ?? 'overview',
+  );
   const overview = useQuery(overviewQuery);
   return (
     <Dialog open onOpenChange={onOpenChange}>

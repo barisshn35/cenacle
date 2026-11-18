@@ -776,6 +776,40 @@ paths:
               schema: { $ref: '#/components/schemas/AssistantsPolicy' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/me/getting-started:
+    get:
+      tags: [profiles]
+      operationId: getGettingStarted
+      summary: The steps of your first days, and an administrator's
+      description: |
+        Steps Cenacle can tell are done by themselves; the others are done once you mark
+        them. Administrator steps are listed for instance administrators only.
+      responses:
+        '200':
+          description: The steps.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GettingStarted' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [profiles]
+      operationId: setGettingStarted
+      summary: Mark steps done (or not) and hide or show the list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GettingStartedInput' }
+      responses:
+        '200':
+          description: The steps.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GettingStarted' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /api/me/tokens:
     get:
       tags: [profiles]
@@ -11117,6 +11151,32 @@ components:
       required: [enabled]
       properties:
         enabled: { type: boolean }
+    GettingStartedStep:
+      type: string
+      enum: [picture, channel, message, notifications, desktop, mail, people, privacy, calls, backups]
+    GettingStartedItem:
+      type: object
+      required: [key, done, marked]
+      properties:
+        key: { $ref: '#/components/schemas/GettingStartedStep' }
+        done: { type: boolean, description: Done, by Cenacle's count or the person's mark. }
+        marked: { type: boolean, description: The person marked it done. }
+    GettingStarted:
+      type: object
+      required: [hidden, steps, admin_steps]
+      properties:
+        hidden: { type: boolean }
+        steps: { type: array, items: { $ref: '#/components/schemas/GettingStartedItem' } }
+        admin_steps:
+          type: array
+          description: Empty for everyone but instance administrators.
+          items: { $ref: '#/components/schemas/GettingStartedItem' }
+    GettingStartedInput:
+      type: object
+      properties:
+        hidden: { type: boolean }
+        mark: { $ref: '#/components/schemas/GettingStartedStep' }
+        unmark: { $ref: '#/components/schemas/GettingStartedStep' }
     TokenScope:
       type: string
       enum: [read, write]

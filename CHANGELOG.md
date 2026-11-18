@@ -10,6 +10,12 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Getting started: a list in the foot of the sidebar with a person's first steps (a picture,
+  a channel, a first message, notifications, the desktop app) and, for instance
+  administrators, the server's (mail server, people, privacy policy, calls, backups). Steps
+  Cenacle can tell tick themselves off; the others are marked done; the list hides (with
+  undo) and leads to where each step is done. `GET`/`PUT /api/me/getting-started`.
+  Migration 00088.
 - The desktop app keeps up to 10 servers (ADR 0062), each with its own session, data and
   Cenacle ID pages. The server's name in the window's bar opens the app's menu of servers
   (switch, or add one; the tray has the same); every server stays connected for its
