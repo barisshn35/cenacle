@@ -1633,12 +1633,30 @@
       "drop": "Throw away"
     }
   },
+  "drafts": {
+    "tabs": {
+      "drafts": "Drafts",
+      "scheduled": "Scheduled"
+    },
+    "none": "No drafts. What you type and do not send shows here.",
+    "inThread": "In a thread",
+    "open": "Open",
+    "openNamed": "Open the draft in {{channel}}",
+    "deleteNamed": "Delete the draft in {{channel}}",
+    "deleted": "Draft deleted.",
+    "deleteFailed": "The draft could not be deleted. Try again.",
+    "syncedNote": "Drafts follow you to your other devices; those of encrypted channels stay on this one.",
+    "deviceNote": "Drafts stay on this device.",
+    "count_one": "{{count}} draft",
+    "count_other": "{{count}} drafts"
+  },
   "home": {
     "today": "Today",
     "calendar": "Calendar",
     "threads": "Threads",
     "activity": "Inbox",
     "saved": "Saved",
+    "drafts": "Drafts",
     "unreads": "All unreads",
     "tasks": "Tasks",
     "more": "Show more",
@@ -1662,6 +1680,7 @@
       "threads": "Threads you started, replied to or were mentioned in. New replies first.",
       "activity": "What needs you: mentions, replies and reactions. New rows stay lit until you open or mark them.",
       "saved": "Messages you kept to come back to. Set a reminder or mark them done.",
+      "drafts": "What you typed and have not sent yet, and what is scheduled to go out later.",
       "unreads": "Every channel with messages you have not read.",
       "tasks": "What waits for you: approvals, forms and list rows assigned to you.",
       "events": "Meetings and gatherings in this workspace.",
@@ -3024,6 +3043,11 @@
       "removeTitle": "Delete {{name}}?",
       "removeHint_one": "{{count}} person loses the access they gave it; its tokens stop at once.",
       "removeHint_other": "{{count}} people lose the access they gave it; its tokens stop at once."
+    },
+    "syncedDrafts": {
+      "title": "Drafts",
+      "allow": "Keep people's drafts on the server",
+      "hint": "Drafts follow people from one device to another. Drafts of encrypted channels always stay on the device. Turning this off deletes every draft kept on the server; each device keeps its own."
     },
     "personalTokens": {
       "title": "Personal access tokens",

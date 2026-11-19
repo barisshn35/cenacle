@@ -545,6 +545,67 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/me/drafts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Your unsent drafts, kept on the server so they follow you between devices
+     * @description Drafts of channels you are still in, newest first (at most 500). Never those of encrypted or archived channels. When the installation keeps drafts on devices only, `enabled` is false and the list is empty.
+     */
+    get: operations['listDrafts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/me/drafts/{channel_id}': {
+    parameters: {
+      query?: {
+        /** @description The thread the draft replies in; absent for the channel itself. */
+        root_id?: string;
+      };
+      header?: never;
+      path: {
+        channel_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Keep a draft (replacing the one there was) */
+    put: operations['setDraft'];
+    post?: never;
+    /** Throw a draft away (or it was sent) */
+    delete: operations['deleteDraft'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/admin/drafts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Whether drafts are kept on the server (instance administrators) */
+    get: operations['getSyncedDraftsPolicy'];
+    /** Keep drafts on the server, or on devices only (turning it off deletes every draft kept on the server) */
+    put: operations['setSyncedDraftsPolicy'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/admin/assistants': {
     parameters: {
       query?: never;
@@ -8014,6 +8075,23 @@ export interface components {
       /** @description The token's name. */
       assistant: string;
     };
+    Draft: {
+      /** Format: uuid */
+      channel_id: string;
+      /** Format: uuid */
+      root_id?: string | null;
+      /** Format: uuid */
+      workspace_id: string;
+      body: string;
+      /** Format: date-time */
+      updated_at: string;
+    };
+    DraftInput: {
+      body: string;
+    };
+    SyncedDraftsPolicy: {
+      enabled: boolean;
+    };
     AssistantsPolicy: {
       enabled: boolean;
     };
@@ -9769,6 +9847,138 @@ export interface operations {
         content?: never;
       };
       401: components['responses']['Problem'];
+    };
+  };
+  listDrafts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The drafts. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            enabled: boolean;
+            drafts: components['schemas']['Draft'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+    };
+  };
+  setDraft: {
+    parameters: {
+      query?: {
+        /** @description The thread the draft replies in; absent for the channel itself. */
+        root_id?: string;
+      };
+      header?: never;
+      path: {
+        channel_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DraftInput'];
+      };
+    };
+    responses: {
+      /** @description Kept. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Draft'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  deleteDraft: {
+    parameters: {
+      query?: {
+        /** @description The thread the draft replies in; absent for the channel itself. */
+        root_id?: string;
+      };
+      header?: never;
+      path: {
+        channel_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Gone. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  getSyncedDraftsPolicy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The policy. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SyncedDraftsPolicy'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+    };
+  };
+  setSyncedDraftsPolicy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SyncedDraftsPolicy'];
+      };
+    };
+    responses: {
+      /** @description Set. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SyncedDraftsPolicy'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
     };
   };
   getAssistantsPolicy: {

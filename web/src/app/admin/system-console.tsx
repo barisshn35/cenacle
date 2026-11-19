@@ -700,13 +700,15 @@ function SecurityPanel() {
         path="/api/admin/personal-tokens"
         affects="personal-tokens"
       />
+      <PolicyToggle name="syncedDrafts" path="/api/admin/drafts" affects="drafts" />
     </div>
   );
 }
 
 /**
- * An instance-wide permission that is off by default: assistants over MCP
- * (ADR 0056) and personal access tokens (ADR 0061).
+ * An instance-wide permission: assistants over MCP (ADR 0056) and personal
+ * access tokens (ADR 0061), off by default; drafts kept on the server (ADR
+ * 0063), on by default.
  */
 function PolicyToggle({ name, path, affects }: { name: string; path: string; affects: string }) {
   const { t } = useTranslation();

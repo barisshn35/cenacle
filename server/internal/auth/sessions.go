@@ -208,6 +208,10 @@ func (s *Sessions) DeleteExpired(ctx context.Context) (int64, error) {
 	if err := s.Queries.PruneOAuth(ctx); err != nil {
 		return 0, fmt.Errorf("prune oauth: %w", err)
 	}
+	// Drafts no one can send any more (ADR 0063).
+	if _, err := s.Queries.PruneDrafts(ctx); err != nil {
+		return 0, fmt.Errorf("prune drafts: %w", err)
+	}
 	l, err := s.Limits(ctx)
 	if err != nil {
 		return 0, err

@@ -16,6 +16,7 @@ import {
 import { InlineError } from '@cenacle/ui/components/error-state';
 import { Input } from '@cenacle/ui/components/input';
 import { Label } from '@cenacle/ui/components/label';
+import { cn } from '@cenacle/ui/lib/utils';
 import { cancelScheduled, scheduledQuery, scheduleMessage } from './commands';
 import { channelsQuery } from './data';
 import { dateLocale } from '../../i18n/time-format';
@@ -52,8 +53,11 @@ function useFormatWhen() {
     }).format(new Date(d));
 }
 
-/** What is scheduled, with a way to cancel each. */
-function ScheduledList() {
+/**
+ * What is scheduled, with a way to cancel each: in the send-later dialog, and
+ * as the Drafts view's second tab (`inView`, no heading of its own).
+ */
+export function ScheduledList({ inView = false }: { inView?: boolean }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const formatWhen = useFormatWhen();
@@ -69,14 +73,33 @@ function ScheduledList() {
   });
   const items = list.data ?? [];
   return (
-    <section aria-labelledby="scheduled-title" className="flex flex-col gap-2">
-      <h3 id="scheduled-title" className="text-sm font-semibold">
-        {t('scheduled.listTitle', { count: items.length })}
-      </h3>
+    <section
+      aria-labelledby={inView ? undefined : 'scheduled-title'}
+      aria-label={inView ? t('drafts.tabs.scheduled') : undefined}
+      className="flex flex-col gap-2"
+    >
+      {!inView && (
+        <h3 id="scheduled-title" className="text-sm font-semibold">
+          {t('scheduled.listTitle', { count: items.length })}
+        </h3>
+      )}
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('scheduled.none')}</p>
+        <p
+          className={
+            inView
+              ? 'py-8 text-center text-sm text-muted-foreground'
+              : 'text-sm text-muted-foreground'
+          }
+        >
+          {t('scheduled.none')}
+        </p>
       ) : (
-        <ul className="flex max-h-64 flex-col divide-y overflow-y-auto rounded-lg border">
+        <ul
+          className={cn(
+            'flex flex-col divide-y rounded-lg border',
+            !inView && 'max-h-64 overflow-y-auto',
+          )}
+        >
           {items.map((s) => (
             <li
               key={s.id}

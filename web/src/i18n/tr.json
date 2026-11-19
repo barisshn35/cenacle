@@ -1633,12 +1633,30 @@
       "drop": "At"
     }
   },
+  "drafts": {
+    "tabs": {
+      "drafts": "Taslaklar",
+      "scheduled": "Zamanlanmış"
+    },
+    "none": "Taslak yok. Yazıp göndermedikleriniz burada görünür.",
+    "inThread": "Bir yanıt dizisinde",
+    "open": "Aç",
+    "openNamed": "{{channel}} içindeki taslağı açın",
+    "deleteNamed": "{{channel}} içindeki taslağı silin",
+    "deleted": "Taslak silindi.",
+    "deleteFailed": "Taslak silinemedi. Yeniden deneyin.",
+    "syncedNote": "Taslaklarınız diğer cihazlarınıza da gelir; şifreli kanallarınkiler bu cihazda kalır.",
+    "deviceNote": "Taslaklar bu cihazda kalır.",
+    "count_one": "{{count}} taslak",
+    "count_other": "{{count}} taslak"
+  },
   "home": {
     "today": "Bugün",
     "calendar": "Takvim",
     "threads": "Yanıt dizileri",
     "activity": "Gelen kutusu",
     "saved": "Kaydedilenler",
+    "drafts": "Taslaklar",
     "unreads": "Tüm okunmamışlar",
     "tasks": "Görevler",
     "more": "Daha fazla göster",
@@ -1662,6 +1680,7 @@
       "threads": "Başlattığınız, yanıtladığınız ya da anıldığınız diziler. Yeni yanıtlar önce.",
       "activity": "Sizi bekleyenler: anılmalar, yanıtlar ve tepkiler. Yeni satırlar açana ya da işaretleyene kadar vurgulu kalır.",
       "saved": "Geri dönmek için kaydettiğiniz mesajlar. Hatırlatma kurun ya da tamamlandı sayın.",
+      "drafts": "Yazıp henüz göndermedikleriniz ve daha sonra gidecek zamanlanmış mesajlar.",
       "unreads": "Okumadığınız mesajları olan her kanal.",
       "tasks": "Sizi bekleyenler: onaylar, formlar ve size atanmış liste satırları.",
       "events": "Bu çalışma alanındaki toplantılar ve buluşmalar.",
@@ -3024,6 +3043,11 @@
       "removeTitle": "{{name}} silinsin mi?",
       "removeHint_one": "{{count}} kişinin verdiği erişim kalkar; belirteçleri hemen durur.",
       "removeHint_other": "{{count}} kişinin verdiği erişim kalkar; belirteçleri hemen durur."
+    },
+    "syncedDrafts": {
+      "title": "Taslaklar",
+      "allow": "Kişilerin taslaklarını sunucuda tut",
+      "hint": "Taslaklar kişiyle birlikte bir cihazdan ötekine geçer. Şifreli kanalların taslakları her zaman cihazda kalır. Kapatmak, sunucudaki bütün taslakları siler; her cihaz kendi taslaklarını tutar."
     },
     "personalTokens": {
       "title": "Kişisel erişim belirteçleri",

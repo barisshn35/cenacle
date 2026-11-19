@@ -389,6 +389,14 @@ type DocVersion struct {
 	CreatedAt time.Time   `json:"created_at"`
 }
 
+type Draft struct {
+	UserID    pgtype.UUID `json:"user_id"`
+	ChannelID pgtype.UUID `json:"channel_id"`
+	RootID    pgtype.UUID `json:"root_id"`
+	Body      string      `json:"body"`
+	UpdatedAt time.Time   `json:"updated_at"`
+}
+
 type E2eBackup struct {
 	ID        pgtype.UUID `json:"id"`
 	UserID    pgtype.UUID `json:"user_id"`
@@ -679,6 +687,7 @@ type InstanceSetting struct {
 	SmtpPassword          string             `json:"smtp_password"`
 	SmtpFrom              string             `json:"smtp_from"`
 	PersonalTokensEnabled bool               `json:"personal_tokens_enabled"`
+	SyncedDraftsEnabled   bool               `json:"synced_drafts_enabled"`
 }
 
 type LegalHold struct {

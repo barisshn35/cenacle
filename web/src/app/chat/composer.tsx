@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AssistantDraftBar } from '../assistants/draft-bar';
+import { useDraft } from '../drafts/use-draft';
 import { toast } from 'sonner';
 import { ApiError } from '@cenacle/core/api';
 import {
@@ -24,7 +25,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@cenacle/ui/components/dropdown-menu';
-import { DraftStore } from '@cenacle/core/drafts';
 import { Button } from '@cenacle/ui/components/button';
 import { BroadcastConfirm } from '../richer/broadcast';
 import { BurnChoice } from '../richer/burn';
@@ -73,10 +73,6 @@ const MAX_LENGTH = 4000;
 const MAX_HEIGHT = 240;
 /** Typing notices go out at most this often (ms) while typing. */
 const TYPING_EVERY = 3_000;
-/** Workspaces arrive in v0.6; until then drafts belong to one implicit workspace. */
-const WORKSPACE = 'default';
-
-const drafts = new DraftStore();
 
 /** Mentions of many people; above this many members they are confirmed first. */
 const BROADCAST = /(^|[^\w@])@(channel|everyone|all|kanal|herkes|here|burada)\b/i;
@@ -105,7 +101,8 @@ function ConnectionNotice() {
 
 /**
  * Message input. Enter sends, Shift+Enter adds a line. The text is kept as a
- * draft per channel in IndexedDB until it is sent.
+ * draft per channel and thread until it is sent (on the device and, where the
+ * installation allows, on the server).
  */
 export function Composer({
   channelId,
@@ -124,8 +121,6 @@ export function Composer({
   const ids = thread
     ? { input: 'thread-composer', hint: 'thread-composer-hint', count: 'thread-composer-count' }
     : { input: 'composer', hint: 'composer-hint', count: 'composer-count' };
-  // Drafts of a thread are kept apart from the channel's.
-  const draftId = thread ? `${channelId}:${thread.rootId}` : channelId;
   const [also, setAlso] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const [priorityOpen, setPriorityOpen] = useState(false);
@@ -162,9 +157,6 @@ export function Composer({
   }, [encrypted]);
   const conversation = !!channel && isConversation(channel);
   const [body, setBody] = useState('');
-  // The draft has been read; until then typing must not be overwritten by it,
-  // and nothing is saved.
-  const loaded = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   // The latest text, for saving the draft when the composer goes away.
   const latest = useRef('');
@@ -183,7 +175,6 @@ export function Composer({
   };
   const { send } = useSendMessage();
   const queryClient = useQueryClient();
-  const key = { workspaceId: WORKSPACE, channelId: draftId };
   const mentions = useMentionPicker({
     channelId,
     input,
@@ -205,39 +196,15 @@ export function Composer({
     if (uploads.add(files)) toast(t('files.tooMany'));
   };
 
-  // Load the channel's draft (the composer is keyed by channel).
-  useEffect(() => {
-    let cancelled = false;
-    const k = { workspaceId: WORKSPACE, channelId: draftId };
-    void drafts
-      .get(k)
-      .catch(() => undefined)
-      .then((d) => {
-        if (cancelled) return;
-        loaded.current = true;
-        if (latest.current === '' && d) {
-          latest.current = d.body;
-          setBody(d.body);
-        } else if (latest.current !== '') {
-          // Typed before the draft arrived: what was typed wins.
-          if (!unsaved.current) void drafts.save(k, latest.current).catch(() => undefined);
-        }
-      });
-    return () => {
-      cancelled = true;
-      if (loaded.current && !unsaved.current)
-        void drafts.save(k, latest.current).catch(() => undefined);
-    };
-  }, [draftId]);
-
-  // Save drafts shortly after typing stops.
-  useEffect(() => {
-    if (!loaded.current || unsaved.current) return;
-    const timer = setTimeout(() => {
-      void drafts.save({ workspaceId: WORKSPACE, channelId: draftId }, body).catch(() => undefined);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [body, draftId]);
+  // Drafts of a thread are kept apart from the channel's.
+  const discardDraft = useDraft({
+    channelId,
+    rootId: thread?.rootId ?? null,
+    body,
+    latest,
+    unsaved,
+    apply: change,
+  });
 
   // Grow with the text up to a limit; scroll only beyond it.
   useEffect(() => {
@@ -261,7 +228,7 @@ export function Composer({
     mentions.reset();
     change('');
     lastTyping.current = 0;
-    void drafts.delete(key).catch(() => undefined);
+    discardDraft();
   };
 
   /** Runs a slash command; its answer shows above the composer or in the channel. */

@@ -12,6 +12,8 @@ export interface Draft {
   body: string;
   /** Epoch milliseconds of the last change. */
   updatedAt: number;
+  /** The server holds this text (drafts kept on the server, ADR 0063). */
+  synced?: boolean;
 }
 
 export type DraftKey = Pick<Draft, 'workspaceId' | 'channelId'>;
@@ -42,15 +44,28 @@ export class DraftStore {
     return this.db.drafts.get(key(k));
   }
 
-  /** Saves the body; an empty or whitespace-only body deletes the draft. */
-  async save(k: DraftKey, body: string): Promise<Draft | undefined> {
+  /**
+   * Saves the body; an empty or whitespace-only body deletes the draft.
+   * `synced` says the server already holds this very text.
+   */
+  async save(k: DraftKey, body: string, synced = false): Promise<Draft | undefined> {
     if (body.trim() === '') {
       await this.delete(k);
       return undefined;
     }
-    const draft: Draft = { ...k, body, updatedAt: this.now() };
+    const draft: Draft = { ...k, body, updatedAt: this.now(), synced };
     await this.db.drafts.put(draft);
     return draft;
+  }
+
+  /** Notes that the server holds the draft, if its text is still `body`. */
+  async markSynced(k: DraftKey, body: string): Promise<void> {
+    await this.db.drafts
+      .where('[workspaceId+channelId]')
+      .equals(key(k))
+      .modify((d) => {
+        if (d.body === body) d.synced = true;
+      });
   }
 
   async delete(k: DraftKey): Promise<void> {

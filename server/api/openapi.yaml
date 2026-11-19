@@ -746,6 +746,94 @@ paths:
       responses:
         '204': { description: Gone. }
         '401': { $ref: '#/components/responses/Problem' }
+  /api/me/drafts:
+    get:
+      tags: [chat]
+      operationId: listDrafts
+      summary: Your unsent drafts, kept on the server so they follow you between devices
+      description: >
+        Drafts of channels you are still in, newest first (at most 500). Never
+        those of encrypted or archived channels. When the installation keeps
+        drafts on devices only, `enabled` is false and the list is empty.
+      responses:
+        '200':
+          description: The drafts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, drafts]
+                properties:
+                  enabled: { type: boolean }
+                  drafts: { type: array, items: { $ref: '#/components/schemas/Draft' } }
+        '401': { $ref: '#/components/responses/Problem' }
+  /api/me/drafts/{channel_id}:
+    parameters:
+      - { name: channel_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - name: root_id
+        in: query
+        required: false
+        description: The thread the draft replies in; absent for the channel itself.
+        schema: { type: string, format: uuid }
+    put:
+      tags: [chat]
+      operationId: setDraft
+      summary: Keep a draft (replacing the one there was)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInput' }
+      responses:
+        '200':
+          description: Kept.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [chat]
+      operationId: deleteDraft
+      summary: Throw a draft away (or it was sent)
+      responses:
+        '204': { description: Gone. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /api/admin/drafts:
+    get:
+      tags: [admin]
+      operationId: getSyncedDraftsPolicy
+      summary: Whether drafts are kept on the server (instance administrators)
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncedDraftsPolicy' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [admin]
+      operationId: setSyncedDraftsPolicy
+      summary: Keep drafts on the server, or on devices only (turning it off deletes every draft kept on the server)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncedDraftsPolicy' }
+      responses:
+        '200':
+          description: Set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncedDraftsPolicy' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /api/admin/assistants:
     get:
       tags: [admin]
@@ -11146,6 +11234,26 @@ components:
         body: { type: string }
         created_at: { type: string, format: date-time }
         assistant: { type: string, description: The token's name. }
+    Draft:
+      type: object
+      required: [channel_id, workspace_id, body, updated_at]
+      properties:
+        channel_id: { type: string, format: uuid }
+        root_id: { type: string, format: uuid, nullable: true }
+        workspace_id: { type: string, format: uuid }
+        body: { type: string }
+        updated_at: { type: string, format: date-time }
+    DraftInput:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body: { type: string, minLength: 1, maxLength: 4000 }
+    SyncedDraftsPolicy:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     AssistantsPolicy:
       type: object
       required: [enabled]

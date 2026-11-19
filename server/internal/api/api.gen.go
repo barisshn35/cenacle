@@ -4167,6 +4167,20 @@ type DocVersion struct {
 	Seq        int64              `json:"seq"`
 }
 
+// Draft defines model for Draft.
+type Draft struct {
+	Body        string              `json:"body"`
+	ChannelId   openapi_types.UUID  `json:"channel_id"`
+	RootId      *openapi_types.UUID `json:"root_id,omitempty"`
+	UpdatedAt   time.Time           `json:"updated_at"`
+	WorkspaceId openapi_types.UUID  `json:"workspace_id"`
+}
+
+// DraftInput defines model for DraftInput.
+type DraftInput struct {
+	Body string `json:"body"`
+}
+
 // E2EDevice defines model for E2EDevice.
 type E2EDevice struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -5628,6 +5642,11 @@ type Subscription struct {
 	Url       string             `json:"url"`
 }
 
+// SyncedDraftsPolicy defines model for SyncedDraftsPolicy.
+type SyncedDraftsPolicy struct {
+	Enabled bool `json:"enabled"`
+}
+
 // Tab defines model for Tab.
 type Tab struct {
 	CanDelete bool                `json:"can_delete"`
@@ -6549,6 +6568,18 @@ type CreateAssistantTokenJSONBodyDays int
 // CreateAssistantTokenJSONBodyScopes defines parameters for CreateAssistantToken.
 type CreateAssistantTokenJSONBodyScopes string
 
+// DeleteDraftParams defines parameters for DeleteDraft.
+type DeleteDraftParams struct {
+	// RootId The thread the draft replies in; absent for the channel itself.
+	RootId *openapi_types.UUID `form:"root_id,omitempty" json:"root_id,omitempty"`
+}
+
+// SetDraftParams defines parameters for SetDraft.
+type SetDraftParams struct {
+	// RootId The thread the draft replies in; absent for the channel itself.
+	RootId *openapi_types.UUID `form:"root_id,omitempty" json:"root_id,omitempty"`
+}
+
 // UploadFontParams defines parameters for UploadFont.
 type UploadFontParams struct {
 	Name string `form:"name" json:"name"`
@@ -7037,6 +7068,9 @@ type CreateInfoBarrierJSONRequestBody = InfoBarrierInput
 // AdminSetBotDisabledJSONRequestBody defines body for AdminSetBotDisabled for application/json ContentType.
 type AdminSetBotDisabledJSONRequestBody AdminSetBotDisabledJSONBody
 
+// SetSyncedDraftsPolicyJSONRequestBody defines body for SetSyncedDraftsPolicy for application/json ContentType.
+type SetSyncedDraftsPolicyJSONRequestBody = SyncedDraftsPolicy
+
 // SetE2EEscrowKeyJSONRequestBody defines body for SetE2EEscrowKey for application/json ContentType.
 type SetE2EEscrowKeyJSONRequestBody SetE2EEscrowKeyJSONBody
 
@@ -7294,6 +7328,9 @@ type SetMyAppearanceJSONRequestBody = Appearance
 
 // CreateAssistantTokenJSONRequestBody defines body for CreateAssistantToken for application/json ContentType.
 type CreateAssistantTokenJSONRequestBody CreateAssistantTokenJSONBody
+
+// SetDraftJSONRequestBody defines body for SetDraft for application/json ContentType.
+type SetDraftJSONRequestBody = DraftInput
 
 // SetGettingStartedJSONRequestBody defines body for SetGettingStarted for application/json ContentType.
 type SetGettingStartedJSONRequestBody = GettingStartedInput
@@ -7602,6 +7639,12 @@ type ServerInterface interface {
 	// AdminSetBotDisabled Turn a bot off or on (instance administrators)
 	// (PATCH /api/admin/bots/{bot_id})
 	AdminSetBotDisabled(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
+	// GetSyncedDraftsPolicy Whether drafts are kept on the server (instance administrators)
+	// (GET /api/admin/drafts)
+	GetSyncedDraftsPolicy(w http.ResponseWriter, r *http.Request)
+	// SetSyncedDraftsPolicy Keep drafts on the server, or on devices only (turning it off deletes every draft kept on the server)
+	// (PUT /api/admin/drafts)
+	SetSyncedDraftsPolicy(w http.ResponseWriter, r *http.Request)
 	// DeleteE2EEscrowKey Stop requiring escrow (instance administrators)
 	// (DELETE /api/admin/e2e/escrow)
 	DeleteE2EEscrowKey(w http.ResponseWriter, r *http.Request)
@@ -8262,6 +8305,15 @@ type ServerInterface interface {
 	// CreateCalendarFeed Make a new private calendar subscription address
 	// (POST /api/me/calendar-feed)
 	CreateCalendarFeed(w http.ResponseWriter, r *http.Request)
+	// ListDrafts Your unsent drafts, kept on the server so they follow you between devices
+	// (GET /api/me/drafts)
+	ListDrafts(w http.ResponseWriter, r *http.Request)
+	// DeleteDraft Throw a draft away (or it was sent)
+	// (DELETE /api/me/drafts/{channel_id})
+	DeleteDraft(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, params DeleteDraftParams)
+	// SetDraft Keep a draft (replacing the one there was)
+	// (PUT /api/me/drafts/{channel_id})
+	SetDraft(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, params SetDraftParams)
 	// ExportMyData Download your data (NDJSON; contents listed in docs/privacy.md)
 	// (GET /api/me/export)
 	ExportMyData(w http.ResponseWriter, r *http.Request)
@@ -8847,6 +8899,18 @@ func (_ Unimplemented) AdminListBots(w http.ResponseWriter, r *http.Request) {
 // AdminSetBotDisabled Turn a bot off or on (instance administrators)
 // (PATCH /api/admin/bots/{bot_id})
 func (_ Unimplemented) AdminSetBotDisabled(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSyncedDraftsPolicy Whether drafts are kept on the server (instance administrators)
+// (GET /api/admin/drafts)
+func (_ Unimplemented) GetSyncedDraftsPolicy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSyncedDraftsPolicy Keep drafts on the server, or on devices only (turning it off deletes every draft kept on the server)
+// (PUT /api/admin/drafts)
+func (_ Unimplemented) SetSyncedDraftsPolicy(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10167,6 +10231,24 @@ func (_ Unimplemented) GetCalendarFeed(w http.ResponseWriter, r *http.Request) {
 // CreateCalendarFeed Make a new private calendar subscription address
 // (POST /api/me/calendar-feed)
 func (_ Unimplemented) CreateCalendarFeed(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDrafts Your unsent drafts, kept on the server so they follow you between devices
+// (GET /api/me/drafts)
+func (_ Unimplemented) ListDrafts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDraft Throw a draft away (or it was sent)
+// (DELETE /api/me/drafts/{channel_id})
+func (_ Unimplemented) DeleteDraft(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, params DeleteDraftParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDraft Keep a draft (replacing the one there was)
+// (PUT /api/me/drafts/{channel_id})
+func (_ Unimplemented) SetDraft(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, params SetDraftParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11561,6 +11643,34 @@ func (siw *ServerInterfaceWrapper) AdminSetBotDisabled(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminSetBotDisabled(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSyncedDraftsPolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetSyncedDraftsPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSyncedDraftsPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSyncedDraftsPolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetSyncedDraftsPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSyncedDraftsPolicy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17351,6 +17461,104 @@ func (siw *ServerInterfaceWrapper) CreateCalendarFeed(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListDrafts operation middleware
+func (siw *ServerInterfaceWrapper) ListDrafts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrafts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDraft operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channel_id" -------------
+	var channelId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channel_id", chi.URLParam(r, "channel_id"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDraftParams
+
+	// ------------- Optional query parameter "root_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "root_id", r.URL.Query(), &params.RootId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "root_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDraft(w, r, channelId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDraft operation middleware
+func (siw *ServerInterfaceWrapper) SetDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channel_id" -------------
+	var channelId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channel_id", chi.URLParam(r, "channel_id"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetDraftParams
+
+	// ------------- Optional query parameter "root_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "root_id", r.URL.Query(), &params.RootId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "root_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "root_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDraft(w, r, channelId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportMyData operation middleware
 func (siw *ServerInterfaceWrapper) ExportMyData(w http.ResponseWriter, r *http.Request) {
 
@@ -22268,6 +22476,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/me/assistant-drafts/{channel_id}", wrapper.DeleteAssistantDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/me/drafts", wrapper.ListDrafts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/me/drafts/{channel_id}", wrapper.DeleteDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/me/drafts/{channel_id}", wrapper.SetDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/drafts", wrapper.GetSyncedDraftsPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/drafts", wrapper.SetSyncedDraftsPolicy)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/admin/assistants", wrapper.GetAssistantsPolicy)

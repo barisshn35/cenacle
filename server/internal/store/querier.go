@@ -181,6 +181,7 @@ type Querier interface {
 	CountConnectedCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
 	CountCustomEmoji(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountDLPRules(ctx context.Context, workspaceID pgtype.UUID) (int64, error)
+	CountDrafts(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountForms(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountHeldMessages(ctx context.Context, arg CountHeldMessagesParams) (int64, error)
 	CountInfoBarriers(ctx context.Context) (int64, error)
@@ -294,6 +295,8 @@ type Querier interface {
 	CustomEmojiExists(ctx context.Context, arg CustomEmojiExistsParams) (bool, error)
 	DecideSpillageReport(ctx context.Context, arg DecideSpillageReportParams) (SpillageReport, error)
 	DeleteAdminRole(ctx context.Context, id pgtype.UUID) (AdminRole, error)
+	// The installation keeps drafts on devices only from now on.
+	DeleteAllDrafts(ctx context.Context) (int64, error)
 	DeleteAssistantDraft(ctx context.Context, arg DeleteAssistantDraftParams) (int64, error)
 	DeleteAutomodRule(ctx context.Context, id pgtype.UUID) (int64, error)
 	DeleteBanner(ctx context.Context) error
@@ -307,6 +310,7 @@ type Querier interface {
 	DeleteDLPRule(ctx context.Context, id pgtype.UUID) (int64, error)
 	DeleteDialog(ctx context.Context, id pgtype.UUID) error
 	DeleteDocUpdatesUpTo(ctx context.Context, arg DeleteDocUpdatesUpToParams) error
+	DeleteDraft(ctx context.Context, arg DeleteDraftParams) (int64, error)
 	DeleteEscrowKey(ctx context.Context) error
 	// DeleteExpiredSessions removes the sessions GetActiveSession no longer
 	// accepts (the session policy included), so what hangs on a session (push
@@ -599,6 +603,7 @@ type Querier interface {
 	GetSpillageReport(ctx context.Context, id pgtype.UUID) (SpillageReport, error)
 	GetSticker(ctx context.Context, id pgtype.UUID) (Sticker, error)
 	GetStickerPack(ctx context.Context, id pgtype.UUID) (StickerPack, error)
+	GetSyncedDraftsEnabled(ctx context.Context) (bool, error)
 	GetSystemBot(ctx context.Context, workspaceID pgtype.UUID) (GetSystemBotRow, error)
 	GetTabByCanvas(ctx context.Context, canvasID pgtype.UUID) (ChannelTab, error)
 	GetTabByList(ctx context.Context, listID pgtype.UUID) (ChannelTab, error)
@@ -745,6 +750,9 @@ type Querier interface {
 	ListDLPRules(ctx context.Context, workspaceID pgtype.UUID) ([]DlpRule, error)
 	ListDeliveries(ctx context.Context, arg ListDeliveriesParams) ([]EventDelivery, error)
 	ListDocVersions(ctx context.Context, arg ListDocVersionsParams) ([]ListDocVersionsRow, error)
+	// A person's drafts in the channels they are still in (never encrypted or
+	// archived ones), newest first.
+	ListDrafts(ctx context.Context, userID pgtype.UUID) ([]ListDraftsRow, error)
 	// ListEditsOfMessages returns the earlier versions of messages, oldest first.
 	ListEditsOfMessages(ctx context.Context, messageIds []pgtype.UUID) ([]ListEditsOfMessagesRow, error)
 	ListEnabledAutomodRules(ctx context.Context, workspaceID pgtype.UUID) ([]AutomodRule, error)
@@ -1004,6 +1012,9 @@ type Querier interface {
 	// PruneDocVersions deletes versions older than the cut-off beyond the newest
 	// keep of their document, except in channels under legal hold.
 	PruneDocVersions(ctx context.Context, arg PruneDocVersionsParams) (int64, error)
+	// Drafts no one can send any more: the person left the channel, or it was
+	// encrypted or archived since.
+	PruneDrafts(ctx context.Context) (int64, error)
 	// PruneLinkPreviews deletes up to row_limit link previews fetched before the
 	// cut-off (CENACLE_LINK_PREVIEW_RETENTION) and returns their pictures; messages
 	// that showed one show the bare link. A message posted later fetches it again.
@@ -1232,6 +1243,7 @@ type Querier interface {
 	SetDirectoryPhoto(ctx context.Context, arg SetDirectoryPhotoParams) error
 	// SetDirectoryProfile keeps a chosen @username for people without a directory one.
 	SetDirectoryProfile(ctx context.Context, arg SetDirectoryProfileParams) error
+	SetDraft(ctx context.Context, arg SetDraftParams) (time.Time, error)
 	SetEmailNotification(ctx context.Context, arg SetEmailNotificationParams) error
 	SetEscrowKey(ctx context.Context, arg SetEscrowKeyParams) (E2eEscrow, error)
 	SetFederationConnectionPolicy(ctx context.Context, arg SetFederationConnectionPolicyParams) (FederationConnection, error)
@@ -1276,6 +1288,7 @@ type Querier interface {
 	SetSessionPolicy(ctx context.Context, arg SetSessionPolicyParams) error
 	SetSoundDefaults(ctx context.Context, arg SetSoundDefaultsParams) error
 	SetSpillageReviewers(ctx context.Context, arg SetSpillageReviewersParams) error
+	SetSyncedDraftsEnabled(ctx context.Context, enabled bool) error
 	// SetThreadFollowing records a choice to follow (from the latest reply on: older
 	// ones count as read) or to stop following a thread.
 	SetThreadFollowing(ctx context.Context, arg SetThreadFollowingParams) error

@@ -99,6 +99,7 @@ const homeRoutes = (
     'threads',
     'activity',
     'saved',
+    'drafts',
     'unreads',
     'tasks',
     'events',

@@ -10,6 +10,14 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Drafts follow people between devices (ADR 0063): what is typed and not sent is kept on the
+  server as well as the device, per channel and thread, and opens in the message box on
+  another device. A Drafts view lists them (open, delete with undo) beside a tab of scheduled
+  messages; the sidebar shows it while there are drafts. Drafts of encrypted channels stay
+  on the device. Administrators can keep drafts on devices only (System console → Security),
+  which deletes those on the server. `GET /api/me/drafts`, `PUT`/`DELETE
+/api/me/drafts/{channel_id}`, `GET`/`PUT /api/admin/drafts`. Drafts (and assistants'
+  drafts) are now in the data export and are deleted on erasure. Migration 00089.
 - Getting started: a list in the foot of the sidebar with a person's first steps (a picture,
   a channel, a first message, notifications, the desktop app) and, for instance
   administrators, the server's (mail server, people, privacy policy, calls, backups). Steps

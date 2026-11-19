@@ -44,6 +44,7 @@ import { EventsList } from '../community/events';
 import { PlaybooksList } from '../community/playbooks';
 import { MyTasks } from '../collab/my-tasks';
 import { TodayView } from './today';
+import { DraftsView } from '../drafts/drafts-view';
 import { CalendarView } from '../meetings/calendar-page';
 import { UserAvatar } from '../profile/avatar';
 import { plainText } from '../search/search';
@@ -78,6 +79,7 @@ export type HomeView =
   | 'threads'
   | 'activity'
   | 'saved'
+  | 'drafts'
   | 'unreads'
   | 'tasks'
   | 'events'
@@ -183,6 +185,7 @@ export function HomeViewPage({ view, mobile = false }: { view: HomeView; mobile?
       {view === 'threads' && <ThreadsList />}
       {view === 'activity' && <InboxBoard />}
       {view === 'saved' && <SavedList />}
+      {view === 'drafts' && <DraftsView />}
       {view === 'unreads' && <UnreadsList />}
       {view === 'tasks' && <MyTasks />}
       {view === 'events' && <EventsList />}

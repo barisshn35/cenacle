@@ -24,7 +24,7 @@ describe('DraftStore', () => {
   it('saves and reads a draft per channel', async () => {
     await store.save(a, 'hello');
     await store.save(c, 'other workspace');
-    expect(await store.get(a)).toEqual({ ...a, body: 'hello', updatedAt: 1_000 });
+    expect(await store.get(a)).toEqual({ ...a, body: 'hello', updatedAt: 1_000, synced: false });
     expect((await store.get(c))?.body).toBe('other workspace');
     expect(await store.get(b)).toBeUndefined();
   });
@@ -34,6 +34,15 @@ describe('DraftStore', () => {
     clock = 2_000;
     await store.save(a, 'v2');
     expect(await store.get(a)).toMatchObject({ body: 'v2', updatedAt: 2_000 });
+  });
+
+  it('notes that the server holds a draft only while its text is unchanged', async () => {
+    await store.save(a, 'v1');
+    await store.markSynced(a, 'v1');
+    expect((await store.get(a))?.synced).toBe(true);
+    await store.save(a, 'v2');
+    await store.markSynced(a, 'v1');
+    expect((await store.get(a))?.synced).toBe(false);
   });
 
   it('deletes the draft when the body becomes empty', async () => {

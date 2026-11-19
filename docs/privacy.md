@@ -36,22 +36,24 @@ server is run is up to its operator.
 
 ### Chat
 
-| Data                                                                                                | Why                                               | Kept                                                             |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| Profile: name, username, picture, time zone, status                                                 | so others know who they talk to                   | until changed or the person is erased (the picture goes with it) |
-| Messages, earlier versions of edited ones, files                                                    | the conversation itself                           | until deleted, or by the workspace's retention policy            |
-| Reactions, mentions, saved messages, reminders, scheduled posts                                     | features the person uses                          | until removed                                                    |
-| What was read (per channel), threads followed, receipts                                             | unread counts; read receipts only if turned on    | while the person is a member                                     |
-| Presence and "last seen" (the person can hide last seen)                                            | showing who is around                             | presence for minutes; last seen until the next visit             |
-| Signed-in devices: the browser's or app's user agent (up to 512 characters), address (IP), last use | listing devices and signing them out              | until signed out or the session expires                          |
-| Notification settings, push subscriptions                                                           | sending notifications where the person wants them | until changed or removed                                         |
-| Audit log: who changed what, with the address (IP)                                                  | security and accountability for administrators    | `CENACLE_AUDIT_RETENTION` (default: kept)                        |
-| AI requests: kind and size only, never their text                                                   | limits and accountability (only with AI)          | `CENACLE_AI_REQUEST_RETENTION` (default: kept)                   |
-| The answer to the AI notice, with its time and model                                                | no AI request without consent                     | until changed or the person is erased                            |
-| Link previews: title, description and picture of public pages                                       | previews in messages                              | `CENACLE_LINK_PREVIEW_RETENTION` (default: kept)                 |
+| Data                                                                                                | Why                                               | Kept                                                                                                        |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Profile: name, username, picture, time zone, status                                                 | so others know who they talk to                   | until changed or the person is erased (the picture goes with it)                                            |
+| Messages, earlier versions of edited ones, files                                                    | the conversation itself                           | until deleted, or by the workspace's retention policy                                                       |
+| Reactions, mentions, saved messages, reminders, scheduled posts                                     | features the person uses                          | until removed                                                                                               |
+| What was read (per channel), threads followed, receipts                                             | unread counts; read receipts only if turned on    | while the person is a member                                                                                |
+| Presence and "last seen" (the person can hide last seen)                                            | showing who is around                             | presence for minutes; last seen until the next visit                                                        |
+| Signed-in devices: the browser's or app's user agent (up to 512 characters), address (IP), last use | listing devices and signing them out              | until signed out or the session expires                                                                     |
+| Drafts: text typed and not sent, per channel and thread (never of encrypted channels)               | following the person to their other devices       | until sent or thrown away, the person leaves the channel, or the administrator keeps drafts on devices only |
+| Notification settings, push subscriptions                                                           | sending notifications where the person wants them | until changed or removed                                                                                    |
+| Audit log: who changed what, with the address (IP)                                                  | security and accountability for administrators    | `CENACLE_AUDIT_RETENTION` (default: kept)                                                                   |
+| AI requests: kind and size only, never their text                                                   | limits and accountability (only with AI)          | `CENACLE_AI_REQUEST_RETENTION` (default: kept)                                                              |
+| The answer to the AI notice, with its time and model                                                | no AI request without consent                     | until changed or the person is erased                                                                       |
+| Link previews: title, description and picture of public pages                                       | previews in messages                              | `CENACLE_LINK_PREVIEW_RETENTION` (default: kept)                                                            |
 
-Drafts of messages stay on the person's device (the browser's or app's storage), not on the
-server.
+Drafts are also kept on the device (the browser's or app's storage); an administrator can keep
+them there only (System console → Security → Drafts), which deletes those on the server.
+Drafts of encrypted channels never leave the device.
 
 Encrypted channels (MLS) are stored as ciphertext: the server cannot read them. The keys stay
 on people's devices; a recovery copy is kept only if the person or operator set one up.

@@ -611,6 +611,32 @@ export async function mockApi(
   );
   // Meetings (ADR 0054): an empty calendar, the language told, no subscription.
   await page.route(/\/api\/calendar\?/, (route) => route.fulfill({ json: { items: [] } }));
+  // Drafts kept on the server (ADR 0063): a small store of its own per page.
+  const drafts = new Map<string, Record<string, unknown>>();
+  await page.route(/\/api\/me\/drafts(\/|$)/, (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.pathname === '/api/me/drafts') {
+      return route.fulfill({ json: { enabled: true, drafts: [...drafts.values()].reverse() } });
+    }
+    const channelId = url.pathname.split('/').pop()!;
+    const rootId = url.searchParams.get('root_id');
+    const key = `${channelId}:${rootId ?? ''}`;
+    if (req.method() === 'DELETE') {
+      drafts.delete(key);
+      return route.fulfill({ status: 204 });
+    }
+    const draft = {
+      channel_id: channelId,
+      root_id: rootId,
+      workspace_id: DEFAULT_WS,
+      body: (req.postDataJSON() as { body: string }).body,
+      updated_at: new Date().toISOString(),
+    };
+    drafts.delete(key);
+    drafts.set(key, draft);
+    return route.fulfill({ json: draft });
+  });
   // Getting started (G49): hidden unless a test shows it.
   await page.route('**/api/me/getting-started', (route) =>
     route.fulfill({ json: { hidden: true, steps: [], admin_steps: [] } }),

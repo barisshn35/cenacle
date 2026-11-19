@@ -348,6 +348,8 @@ SELECT 'message_version'::text AS kind,
        jsonb_build_object('message_id', e.message_id, 'body', e.body, 'written_at', e.written_at, 'replaced_at', e.replaced_at) AS data
 FROM message_edits e JOIN messages m ON m.id = e.message_id WHERE m.author_id = $1
 UNION ALL SELECT 'scheduled_message', to_jsonb(s) FROM scheduled_messages s WHERE s.owner_id = $1 OR s.author_id = $1
+UNION ALL SELECT 'draft', to_jsonb(d) FROM drafts d WHERE d.user_id = $1
+UNION ALL SELECT 'assistant_draft', to_jsonb(ad) FROM assistant_drafts ad WHERE ad.user_id = $1
 UNION ALL SELECT 'form_submission', to_jsonb(f) FROM form_submissions f WHERE f.user_id = $1
 UNION ALL SELECT 'poll_vote', to_jsonb(v) FROM poll_votes v WHERE v.user_id = $1
 UNION ALL SELECT 'event_rsvp', to_jsonb(r) FROM event_rsvps r WHERE r.user_id = $1

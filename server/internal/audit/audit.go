@@ -56,6 +56,8 @@ const (
 	PersonalTokenCreated  = "personal_token.created" //nolint:gosec // an event name, not a credential
 	PersonalTokenRevoked  = "personal_token.revoked" //nolint:gosec // an event name, not a credential
 	PersonalTokensChanged = "personal_token.policy_changed"
+	// Drafts kept on the server (ADR 0063).
+	SyncedDraftsChanged = "draft.policy_changed"
 	// OAuth apps (ADR 0061).
 	OAuthAppChanged      = "instance.oauth_app_changed"
 	OAuthAppAllowed      = "oauth.app_allowed"
