@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"path"
 	"strings"
 	"time"
 	"unicode"
@@ -64,6 +65,9 @@ type Files struct {
 	Store   storage.Store
 	Scanner *clamav.Scanner // nil: files are not scanned
 	MaxSize int64
+	// Office converts Office and OpenDocument files to PDF previews; nil:
+	// they get none (ADR 0064).
+	Office *preview.Office
 	// previews bounds concurrent image decoding (memory).
 	previews chan struct{}
 }
@@ -75,6 +79,9 @@ func NewFiles(store storage.Store, scanner *clamav.Scanner, maxSize int64) *File
 
 func fileKey(id pgtype.UUID) string  { return "files/" + uuid(id).String() }
 func thumbKey(id pgtype.UUID) string { return "thumbs/" + uuid(id).String() }
+
+// previewKey is the PDF preview of an Office or OpenDocument file.
+func previewKey(id pgtype.UUID) string { return "previews/" + uuid(id).String() }
 
 // uploadKey is where a browser's upload lands on backends that stage uploads.
 func uploadKey(id pgtype.UUID) string { return "uploads/" + uuid(id).String() }
@@ -90,6 +97,9 @@ func (fs *Files) formKey(id pgtype.UUID) string {
 func fileAPI(f store.File) api.FileInfo {
 	out := api.FileInfo{Id: uuid(f.ID), Name: f.Name, ContentType: f.ContentType, Size: f.Size,
 		HasThumbnail: f.HasThumbnail}
+	if f.PreviewState == "done" {
+		out.HasPreview = ptr(true)
+	}
 	if f.Encrypted {
 		out.Encrypted = ptr(true)
 	}
@@ -436,7 +446,8 @@ func (fs *Files) Ingest(ctx context.Context, q *store.Queries, f store.File, r i
 
 // check scans an uploaded file, recognizes images and makes their preview.
 func (fs *Files) check(ctx context.Context, f store.File) (store.FinishUploadParams, error) {
-	out := store.FinishUploadParams{ID: f.ID, CheckClaim: f.CheckClaim, Status: "ready", ContentType: f.ContentType}
+	out := store.FinishUploadParams{ID: f.ID, CheckClaim: f.CheckClaim, Status: "ready", ContentType: f.ContentType,
+		PreviewState: "none"}
 	if f.Encrypted {
 		return out, nil // ciphertext: nothing to scan, recognize or preview
 	}
@@ -472,6 +483,9 @@ func (fs *Files) check(ctx context.Context, f store.File) (store.FinishUploadPar
 	case strings.HasPrefix(f.ContentType, "image/") || strings.HasPrefix(f.ContentType, "text/html"):
 		// Claimed an image (or a page) it is not: never show it as one.
 		out.ContentType = "application/octet-stream"
+	}
+	if fs.Office != nil && f.Size <= preview.MaxOfficeSize && preview.OfficeExt(out.ContentType, f.Name) != "" {
+		out.PreviewState = "pending" // converted by the FilePreviewer job
 	}
 	if !preview.Images[out.ContentType] || f.Size > maxPreviewSize {
 		return out, nil
@@ -526,6 +540,8 @@ func (fs *Files) remove(ctx context.Context, f store.File) {
 	if f.HasThumbnail {
 		_ = fs.Store.Remove(ctx, thumbKey(f.ID))
 	}
+	// Even while 'pending': a conversion may be finishing.
+	_ = fs.Store.Remove(ctx, previewKey(f.ID))
 }
 
 // readableFile loads a ready file the user may see: one in a visible message
@@ -545,7 +561,8 @@ func (h *Handlers) readableFile(w http.ResponseWriter, r *http.Request, id opena
 	}
 	f := store.File{ID: row.ID, WorkspaceID: row.WorkspaceID, ChannelID: row.ChannelID, UploaderID: row.UploaderID,
 		MessageID: row.MessageID, Name: row.Name, ContentType: row.ContentType, Size: row.Size, Status: row.Status,
-		Width: row.Width, Height: row.Height, HasThumbnail: row.HasThumbnail, CreatedAt: row.CreatedAt}
+		Width: row.Width, Height: row.Height, HasThumbnail: row.HasThumbnail, PreviewState: row.PreviewState,
+		CreatedAt: row.CreatedAt}
 	if f.Status != "ready" || row.MessageDeleted || (!f.MessageID.Valid && f.UploaderID != user.ID) {
 		notFound()
 		return f, false
@@ -633,6 +650,25 @@ func (h *Handlers) GetFileThumbnail(w http.ResponseWriter, r *http.Request, file
 	h.serveObject(w, r, thumbKey(f.ID), "preview-"+f.Name, contentType, f.CreatedAt, false)
 }
 
+// GetFilePreview implements api.ServerInterface: the PDF made of an Office
+// or OpenDocument file (ADR 0064).
+func (h *Handlers) GetFilePreview(w http.ResponseWriter, r *http.Request, fileID openapi_types.UUID) {
+	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
+	if !ok || !h.filesOn(w, r) {
+		return
+	}
+	f, ok := h.readableFile(w, r, fileID, p.User)
+	if !ok {
+		return
+	}
+	if f.PreviewState != "done" {
+		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusNotFound, Code: httpx.CodeNotFound, Detail: "The file has no preview."})
+		return
+	}
+	name := strings.TrimSuffix(f.Name, path.Ext(f.Name)) + ".pdf"
+	h.serveObject(w, r, previewKey(f.ID), name, "application/pdf", f.CreatedAt, false)
+}
+
 // thumbType reads the type of a stored preview from its first bytes.
 func (fs *Files) thumbType(ctx context.Context, f store.File) string {
 	obj, err := fs.Store.Open(ctx, thumbKey(f.ID))
@@ -670,10 +706,10 @@ func (h *Handlers) ListChannelFiles(w http.ResponseWriter, r *http.Request, chan
 	out := make([]api.ChannelFile, 0, len(rows))
 	for _, row := range rows {
 		info := fileAPI(store.File{ID: row.ID, Name: row.Name, ContentType: row.ContentType, Size: row.Size,
-			Width: row.Width, Height: row.Height, HasThumbnail: row.HasThumbnail})
+			Width: row.Width, Height: row.Height, HasThumbnail: row.HasThumbnail, PreviewState: row.PreviewState})
 		out = append(out, api.ChannelFile{
 			Id: info.Id, Name: info.Name, ContentType: info.ContentType, Size: info.Size, Width: info.Width,
-			Height: info.Height, HasThumbnail: info.HasThumbnail, MessageId: uuid(row.MessageID),
+			Height: info.Height, HasThumbnail: info.HasThumbnail, HasPreview: info.HasPreview, MessageId: uuid(row.MessageID),
 			Uploader: api.Author{Id: uuid(row.UploaderID), DisplayName: row.UploaderName}, CreatedAt: row.CreatedAt,
 		})
 	}
@@ -704,6 +740,7 @@ func (fs *Files) PruneFiles(ctx context.Context, q *store.Queries) (int, error) 
 		if f.HasThumbnail {
 			_ = fs.Store.Remove(ctx, thumbKey(f.ID))
 		}
+		_ = fs.Store.Remove(ctx, previewKey(f.ID))
 		ids = append(ids, f.ID)
 	}
 	return len(ids), q.DeleteFiles(ctx, ids)

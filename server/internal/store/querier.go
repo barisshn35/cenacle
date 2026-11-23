@@ -993,6 +993,8 @@ type Querier interface {
 	// settings. A reply kept in its thread is only for the people it mentions and
 	// those following the thread, as a mention.
 	NotifyCandidates(ctx context.Context, arg NotifyCandidatesParams) ([]NotifyCandidatesRow, error)
+	// PendingFilePreviews are files waiting for the Office converter.
+	PendingFilePreviews(ctx context.Context, rowLimit int32) ([]PendingFilePreviewsRow, error)
 	PendingFileTexts(ctx context.Context, rowLimit int32) ([]PendingFileTextsRow, error)
 	// PeopleBesides tells whether anyone but this person uses the installation.
 	PeopleBesides(ctx context.Context, userID pgtype.UUID) (bool, error)
@@ -1250,6 +1252,8 @@ type Querier interface {
 	SetFederationConnectionStatus(ctx context.Context, arg SetFederationConnectionStatusParams) (FederationConnection, error)
 	SetFederationError(ctx context.Context, arg SetFederationErrorParams) error
 	SetFederationPolicy(ctx context.Context, arg SetFederationPolicyParams) error
+	// SetFilePreview records a conversion; no row when the file went meanwhile.
+	SetFilePreview(ctx context.Context, arg SetFilePreviewParams) (int64, error)
 	SetFileText(ctx context.Context, arg SetFileTextParams) error
 	SetGettingStarted(ctx context.Context, arg SetGettingStartedParams) error
 	SetGroupCreation(ctx context.Context, arg SetGroupCreationParams) error

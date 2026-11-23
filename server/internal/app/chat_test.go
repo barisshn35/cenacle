@@ -32,6 +32,7 @@ import (
 	"github.com/Cenacle-TR/cenacle/server/internal/egress"
 	"github.com/Cenacle-TR/cenacle/server/internal/events"
 	"github.com/Cenacle-TR/cenacle/server/internal/notify"
+	"github.com/Cenacle-TR/cenacle/server/internal/preview"
 	"github.com/Cenacle-TR/cenacle/server/internal/realtime"
 	"github.com/Cenacle-TR/cenacle/server/internal/storage"
 	"github.com/Cenacle-TR/cenacle/server/internal/store"
@@ -108,6 +109,8 @@ type options struct {
 	members func(realtime.MembershipSource) realtime.MembershipSource
 	// mailManaged is a mail server the server's own settings name.
 	mailManaged *notify.SMTP
+	// office converts Office files to PDF previews (with files).
+	office *preview.Office
 }
 
 func newStack(t *testing.T, sh shared, o options) *stack {
@@ -175,6 +178,7 @@ func newStack(t *testing.T, sh shared, o options) *stack {
 		files = chat.NewFiles(testdb.Storage(t), o.scanner, 5<<20)
 		maxFileSize = 5 << 20
 	}
+	files.Office = o.office
 	router = app.NewRouter(app.Deps{
 		Log: log,
 		Auth: &auth.Handlers{

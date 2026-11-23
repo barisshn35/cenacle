@@ -44,7 +44,7 @@ const claimUpload = `-- name: ClaimUpload :one
 UPDATE files SET check_claim = gen_random_uuid(), check_until = now() + interval '10 minutes'
 WHERE id = $1 AND uploader_id = $2 AND status = 'uploading'
   AND (check_until IS NULL OR check_until < now())
-RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until
+RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until, preview_state
 `
 
 type ClaimUploadParams struct {
@@ -81,6 +81,7 @@ func (q *Queries) ClaimUpload(ctx context.Context, arg ClaimUploadParams) (File,
 		&i.Encrypted,
 		&i.CheckClaim,
 		&i.CheckUntil,
+		&i.PreviewState,
 	)
 	return i, err
 }
@@ -101,7 +102,7 @@ const createFile = `-- name: CreateFile :one
 INSERT INTO files (workspace_id, channel_id, uploader_id, name, content_type, size, media_kind, duration_ms, waveform, encrypted)
 VALUES ($1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10)
-RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until
+RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until, preview_state
 `
 
 type CreateFileParams struct {
@@ -154,6 +155,7 @@ func (q *Queries) CreateFile(ctx context.Context, arg CreateFileParams) (File, e
 		&i.Encrypted,
 		&i.CheckClaim,
 		&i.CheckUntil,
+		&i.PreviewState,
 	)
 	return i, err
 }
@@ -169,7 +171,7 @@ func (q *Queries) DeleteFiles(ctx context.Context, ids []pgtype.UUID) error {
 
 const deleteUnattachedFile = `-- name: DeleteUnattachedFile :one
 DELETE FROM files WHERE id = $1 AND uploader_id = $2 AND message_id IS NULL
-RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until
+RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until, preview_state
 `
 
 type DeleteUnattachedFileParams struct {
@@ -203,15 +205,17 @@ func (q *Queries) DeleteUnattachedFile(ctx context.Context, arg DeleteUnattached
 		&i.Encrypted,
 		&i.CheckClaim,
 		&i.CheckUntil,
+		&i.PreviewState,
 	)
 	return i, err
 }
 
 const finishUpload = `-- name: FinishUpload :one
 UPDATE files SET status = $1, content_type = $2, width = $3,
-    height = $4, has_thumbnail = $5, check_until = NULL
-WHERE id = $6 AND status = 'uploading' AND check_claim = $7
-RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until
+    height = $4, has_thumbnail = $5, preview_state = $6,
+    check_until = NULL
+WHERE id = $7 AND status = 'uploading' AND check_claim = $8
+RETURNING id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until, preview_state
 `
 
 type FinishUploadParams struct {
@@ -220,6 +224,7 @@ type FinishUploadParams struct {
 	Width        pgtype.Int4 `json:"width"`
 	Height       pgtype.Int4 `json:"height"`
 	HasThumbnail bool        `json:"has_thumbnail"`
+	PreviewState string      `json:"preview_state"`
 	ID           pgtype.UUID `json:"id"`
 	CheckClaim   pgtype.UUID `json:"check_claim"`
 }
@@ -233,6 +238,7 @@ func (q *Queries) FinishUpload(ctx context.Context, arg FinishUploadParams) (Fil
 		arg.Width,
 		arg.Height,
 		arg.HasThumbnail,
+		arg.PreviewState,
 		arg.ID,
 		arg.CheckClaim,
 	)
@@ -260,12 +266,13 @@ func (q *Queries) FinishUpload(ctx context.Context, arg FinishUploadParams) (Fil
 		&i.Encrypted,
 		&i.CheckClaim,
 		&i.CheckUntil,
+		&i.PreviewState,
 	)
 	return i, err
 }
 
 const getFile = `-- name: GetFile :one
-SELECT id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until FROM files WHERE id = $1
+SELECT id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until, preview_state FROM files WHERE id = $1
 `
 
 func (q *Queries) GetFile(ctx context.Context, id pgtype.UUID) (File, error) {
@@ -294,12 +301,13 @@ func (q *Queries) GetFile(ctx context.Context, id pgtype.UUID) (File, error) {
 		&i.Encrypted,
 		&i.CheckClaim,
 		&i.CheckUntil,
+		&i.PreviewState,
 	)
 	return i, err
 }
 
 const getFileForReader = `-- name: GetFileForReader :one
-SELECT f.id, f.workspace_id, f.channel_id, f.uploader_id, f.message_id, f.attached_at, f.name, f.content_type, f.size, f.status, f.width, f.height, f.has_thumbnail, f.created_at, f.media_kind, f.duration_ms, f.waveform, f.content_text, f.content_state, f.encrypted, f.check_claim, f.check_until, (m.deleted_at IS NOT NULL)::boolean AS message_deleted
+SELECT f.id, f.workspace_id, f.channel_id, f.uploader_id, f.message_id, f.attached_at, f.name, f.content_type, f.size, f.status, f.width, f.height, f.has_thumbnail, f.created_at, f.media_kind, f.duration_ms, f.waveform, f.content_text, f.content_state, f.encrypted, f.check_claim, f.check_until, f.preview_state, (m.deleted_at IS NOT NULL)::boolean AS message_deleted
 FROM files f LEFT JOIN messages m ON m.id = f.message_id
 WHERE f.id = $1
 `
@@ -327,6 +335,7 @@ type GetFileForReaderRow struct {
 	Encrypted      bool               `json:"encrypted"`
 	CheckClaim     pgtype.UUID        `json:"check_claim"`
 	CheckUntil     pgtype.Timestamptz `json:"check_until"`
+	PreviewState   string             `json:"preview_state"`
 	MessageDeleted bool               `json:"message_deleted"`
 }
 
@@ -358,13 +367,14 @@ func (q *Queries) GetFileForReader(ctx context.Context, id pgtype.UUID) (GetFile
 		&i.Encrypted,
 		&i.CheckClaim,
 		&i.CheckUntil,
+		&i.PreviewState,
 		&i.MessageDeleted,
 	)
 	return i, err
 }
 
 const listChannelFiles = `-- name: ListChannelFiles :many
-SELECT f.id, f.workspace_id, f.channel_id, f.uploader_id, f.message_id, f.attached_at, f.name, f.content_type, f.size, f.status, f.width, f.height, f.has_thumbnail, f.created_at, f.media_kind, f.duration_ms, f.waveform, f.content_text, f.content_state, f.encrypted, f.check_claim, f.check_until, u.display_name AS uploader_name
+SELECT f.id, f.workspace_id, f.channel_id, f.uploader_id, f.message_id, f.attached_at, f.name, f.content_type, f.size, f.status, f.width, f.height, f.has_thumbnail, f.created_at, f.media_kind, f.duration_ms, f.waveform, f.content_text, f.content_state, f.encrypted, f.check_claim, f.check_until, f.preview_state, u.display_name AS uploader_name
 FROM files f
 JOIN messages m ON m.id = f.message_id AND m.deleted_at IS NULL
 JOIN users u ON u.id = f.uploader_id
@@ -403,6 +413,7 @@ type ListChannelFilesRow struct {
 	Encrypted    bool               `json:"encrypted"`
 	CheckClaim   pgtype.UUID        `json:"check_claim"`
 	CheckUntil   pgtype.Timestamptz `json:"check_until"`
+	PreviewState string             `json:"preview_state"`
 	UploaderName string             `json:"uploader_name"`
 }
 
@@ -440,6 +451,7 @@ func (q *Queries) ListChannelFiles(ctx context.Context, arg ListChannelFilesPara
 			&i.Encrypted,
 			&i.CheckClaim,
 			&i.CheckUntil,
+			&i.PreviewState,
 			&i.UploaderName,
 		); err != nil {
 			return nil, err
@@ -453,7 +465,7 @@ func (q *Queries) ListChannelFiles(ctx context.Context, arg ListChannelFilesPara
 }
 
 const listMessageFiles = `-- name: ListMessageFiles :many
-SELECT id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until FROM files WHERE message_id = ANY($1::uuid[]) ORDER BY id
+SELECT id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until, preview_state FROM files WHERE message_id = ANY($1::uuid[]) ORDER BY id
 `
 
 func (q *Queries) ListMessageFiles(ctx context.Context, messageIds []pgtype.UUID) ([]File, error) {
@@ -488,6 +500,7 @@ func (q *Queries) ListMessageFiles(ctx context.Context, messageIds []pgtype.UUID
 			&i.Encrypted,
 			&i.CheckClaim,
 			&i.CheckUntil,
+			&i.PreviewState,
 		); err != nil {
 			return nil, err
 		}
@@ -500,7 +513,7 @@ func (q *Queries) ListMessageFiles(ctx context.Context, messageIds []pgtype.UUID
 }
 
 const listStaleFiles = `-- name: ListStaleFiles :many
-SELECT id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until FROM files
+SELECT id, workspace_id, channel_id, uploader_id, message_id, attached_at, name, content_type, size, status, width, height, has_thumbnail, created_at, media_kind, duration_ms, waveform, content_text, content_state, encrypted, check_claim, check_until, preview_state FROM files
 WHERE message_id IS NULL AND (attached_at IS NOT NULL OR created_at < now() - interval '1 day')
 ORDER BY created_at
 LIMIT $1
@@ -540,6 +553,47 @@ func (q *Queries) ListStaleFiles(ctx context.Context, rowLimit int32) ([]File, e
 			&i.Encrypted,
 			&i.CheckClaim,
 			&i.CheckUntil,
+			&i.PreviewState,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pendingFilePreviews = `-- name: PendingFilePreviews :many
+SELECT id, name, content_type, size FROM files
+WHERE preview_state = 'pending' AND status = 'ready'
+ORDER BY id
+LIMIT $1
+`
+
+type PendingFilePreviewsRow struct {
+	ID          pgtype.UUID `json:"id"`
+	Name        string      `json:"name"`
+	ContentType string      `json:"content_type"`
+	Size        int64       `json:"size"`
+}
+
+// PendingFilePreviews are files waiting for the Office converter.
+func (q *Queries) PendingFilePreviews(ctx context.Context, rowLimit int32) ([]PendingFilePreviewsRow, error) {
+	rows, err := q.db.Query(ctx, pendingFilePreviews, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PendingFilePreviewsRow
+	for rows.Next() {
+		var i PendingFilePreviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ContentType,
+			&i.Size,
 		); err != nil {
 			return nil, err
 		}
@@ -566,4 +620,22 @@ type ReleaseUploadParams struct {
 func (q *Queries) ReleaseUpload(ctx context.Context, arg ReleaseUploadParams) error {
 	_, err := q.db.Exec(ctx, releaseUpload, arg.ID, arg.CheckClaim)
 	return err
+}
+
+const setFilePreview = `-- name: SetFilePreview :execrows
+UPDATE files SET preview_state = $1 WHERE id = $2
+`
+
+type SetFilePreviewParams struct {
+	PreviewState string      `json:"preview_state"`
+	ID           pgtype.UUID `json:"id"`
+}
+
+// SetFilePreview records a conversion; no row when the file went meanwhile.
+func (q *Queries) SetFilePreview(ctx context.Context, arg SetFilePreviewParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setFilePreview, arg.PreviewState, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -11,6 +11,13 @@ export const fileUrl = (id: string, download = false) =>
   `/api/files/${id}/content${download ? '?download=true' : ''}`;
 export const thumbnailUrl = (id: string) => `/api/files/${id}/thumbnail`;
 
+/** Shown in the PDF viewer: PDFs themselves, and the PDF of an Office file (G31). */
+export const canPreview = (f: Pick<FileInfo, 'content_type' | 'has_preview' | 'encrypted'>) =>
+  !f.encrypted && (f.content_type === 'application/pdf' || !!f.has_preview);
+
+export const previewUrl = (f: Pick<FileInfo, 'id' | 'content_type'>) =>
+  f.content_type === 'application/pdf' ? fileUrl(f.id) : `/api/files/${f.id}/preview`;
+
 export const isImage = (f: Pick<FileInfo, 'content_type'>) =>
   /^image\/(jpeg|png|gif|webp)$/.test(f.content_type);
 

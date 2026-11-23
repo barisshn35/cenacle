@@ -140,6 +140,9 @@ type Config struct {
 	FilesMaxSize int64
 	// ClamAVAddr is a clamd TCP address (host:port) to scan files; empty: no scan.
 	ClamAVAddr string
+	// OfficePreviewURL is a Gotenberg service on an internal network that
+	// converts Office files to PDF previews; empty: none (ADR 0064).
+	OfficePreviewURL string
 
 	// SMTPHost turns on e-mail (missed mentions and messages); empty: no e-mail.
 	SMTPHost     string
@@ -286,6 +289,13 @@ func load(lookup LookupFunc, readFile ReadFileFunc, serve bool) (Config, error) 
 		cfg.FilesMaxSize = int64(mb) << 20
 	}
 	cfg.ClamAVAddr = strings.TrimSpace(l.str("CENACLE_CLAMAV_ADDR", ""))
+	if raw := strings.TrimSpace(l.str("CENACLE_OFFICE_PREVIEW_URL", "")); raw != "" {
+		u, err := url.Parse(raw)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			l.fail("CENACLE_OFFICE_PREVIEW_URL: expected an http(s) URL without credentials or query")
+		}
+		cfg.OfficePreviewURL = strings.TrimSuffix(raw, "/")
+	}
 	cfg.SMTPHost = strings.TrimSpace(l.str("CENACLE_SMTP_HOST", ""))
 	if port, err := strconv.Atoi(l.str("CENACLE_SMTP_PORT", "587")); err != nil || port < 1 || port > 65535 {
 		l.fail("CENACLE_SMTP_PORT: a port number")

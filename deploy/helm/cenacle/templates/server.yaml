@@ -123,6 +123,7 @@ spec:
             {{- end }}
             - { name: CENACLE_FILES_MAX_SIZE_MB, value: {{ .Values.files.maxSizeMB | quote }} }
             - { name: CENACLE_CLAMAV_ADDR, value: {{ .Values.files.clamavAddr | quote }} }
+            - { name: CENACLE_OFFICE_PREVIEW_URL, value: {{ .Values.files.officePreviewUrl | quote }} }
             {{- end }}
             {{- if .Values.smtp.host }}
             - { name: CENACLE_SMTP_HOST, value: {{ .Values.smtp.host | quote }} }

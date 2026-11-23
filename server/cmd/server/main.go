@@ -60,6 +60,7 @@ import (
 	"github.com/Cenacle-TR/cenacle/server/internal/jobs"
 	"github.com/Cenacle-TR/cenacle/server/internal/logging"
 	"github.com/Cenacle-TR/cenacle/server/internal/notify"
+	"github.com/Cenacle-TR/cenacle/server/internal/preview"
 	"github.com/Cenacle-TR/cenacle/server/internal/realtime"
 	"github.com/Cenacle-TR/cenacle/server/internal/storage"
 	"github.com/Cenacle-TR/cenacle/server/internal/store"
@@ -256,6 +257,7 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 			scanner = &clamav.Scanner{Addr: cfg.ClamAVAddr}
 		}
 		files = chat.NewFiles(objects, scanner, cfg.FilesMaxSize)
+		files.Office = officePreviews(cfg)
 		maxFileSize = cfg.FilesMaxSize
 		checkers = append(checkers, objects)
 	}
@@ -295,6 +297,9 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	extract.IsolatePDF(exe, extract.ChildCommand)
 	deps.FileText = &chat.FileTextReader{Queries: queries, Files: files, Log: log}
+	if files.Office != nil {
+		deps.FilePreviews = &chat.FilePreviewer{Queries: queries, Files: files, Log: log}
+	}
 	deps.Archive = &chat.ArchiveExporter{Queries: queries, Files: files, Host: cfg.PublicURL.Hostname(), Log: log}
 	deps.AuditStream = &chat.AuditForwarder{Queries: queries, Egress: egressClient, Server: cfg.PublicURL.String(), Log: log}
 	if cfg.LinkPreviews {
@@ -640,7 +645,23 @@ func commandFiles(cfg config.Config) (*chat.Files, func(), error) {
 	if cfg.ClamAVAddr != "" {
 		scanner = &clamav.Scanner{Addr: cfg.ClamAVAddr}
 	}
-	return chat.NewFiles(objects, scanner, cfg.FilesMaxSize), valkey.Close, nil
+	files := chat.NewFiles(objects, scanner, cfg.FilesMaxSize)
+	files.Office = officePreviews(cfg)
+	return files, valkey.Close, nil
+}
+
+// officePreviews is the Office converter, when the installation runs one.
+func officePreviews(cfg config.Config) *preview.Office {
+	if cfg.OfficePreviewURL == "" {
+		return nil
+	}
+	// An internal service: no proxy, and nothing but its own answers.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	return &preview.Office{URL: cfg.OfficePreviewURL, Client: &http.Client{
+		Transport:     transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 // exportWorkspaces writes a Cenacle export.

@@ -96,6 +96,17 @@ understands Turkish better and needs more processor time; the service uses up to
 and text stay on this host and are not stored. Each workspace's administrators then allow
 captions in its call settings.
 
+**Previews of Office files** (optional, ADR 0064): `--office-previews` adds a converter
+on this host, Gotenberg with LibreOffice, in the `office-previews.yml` overlay. Word, Excel,
+PowerPoint and OpenDocument files up to 50 MB are converted to PDF once, after they are
+uploaded, and shown in the app; without it they stay download cards (PDF, video and audio
+files are shown either way). The converter runs on an internal network without internet,
+with no macros and nothing fetched from documents; documents and previews stay on this host.
+It needs about 1.3 GB of disk for its image and up to 1.5 GB of memory and 2 CPUs
+(`CENACLE_OFFICE_PREVIEWS_MEMORY`, `CENACLE_OFFICE_PREVIEWS_CPUS`). By hand: add
+`-f office-previews.yml` to every `docker compose` command. Files uploaded before it was
+turned on get no preview.
+
 ## Installing by hand
 
 1. Get the deployment files:
@@ -175,16 +186,17 @@ checks access first. Settings (in `.env.prod`); the server's own default and the
 `prod.yml` passes differ for some of them, and the second is what a Compose installation
 gets when `.env.prod` does not set it:
 
-| Setting                     | Server default                                             | `prod.yml`                   | Meaning                                                                                                                                 |
-| --------------------------- | ---------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `CENACLE_FILES_MAX_SIZE_MB` | `100`                                                      | `100`                        | The largest file.                                                                                                                       |
-| `CENACLE_FILES_BACKEND`     | unset: `s3` if `CENACLE_S3_ENDPOINT` is set, off otherwise | unset (so `s3`, with Garage) | Where files are kept: `s3`, `azure` (Azure Blob Storage), `dir` (a directory of the server) or `off`.                                   |
-| `CENACLE_S3_ENDPOINT`       | (none)                                                     | `http://garage:3900`         | Another S3 service instead of Garage (then also `CENACLE_S3_UPLOAD_URL` and the keys); empty: files are off.                            |
-| `CENACLE_S3_REGION`         | `garage`                                                   | `garage`                     | The region the S3 service expects.                                                                                                      |
-| `CENACLE_S3_BUCKET`         | `cenacle-files`                                            | `cenacle-files`              | The bucket; Caddy passes uploads to `/<bucket>/` on the chat domain.                                                                    |
-| `CENACLE_S3_UPLOAD_URL`     | `<CENACLE_PUBLIC_URL>/<bucket>/`                           | `https://<domain>/<bucket>/` | Where browsers post uploads. For an external S3 service, its bucket URL; allow `POST` from the app's origin in the bucket's CORS rules. |
-| `CENACLE_FILES_DIR`         | (none; required with `dir`)                                | `/data/files`                | The directory of the `dir` backend (an absolute path).                                                                                  |
-| `CENACLE_CLAMAV_ADDR`       | (none)                                                     | (none)                       | A clamd to scan every file, e.g. `clamav:3310` with the `clamav` profile. Rejected files are deleted.                                   |
+| Setting                      | Server default                                             | `prod.yml`                   | Meaning                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `CENACLE_FILES_MAX_SIZE_MB`  | `100`                                                      | `100`                        | The largest file.                                                                                                                       |
+| `CENACLE_FILES_BACKEND`      | unset: `s3` if `CENACLE_S3_ENDPOINT` is set, off otherwise | unset (so `s3`, with Garage) | Where files are kept: `s3`, `azure` (Azure Blob Storage), `dir` (a directory of the server) or `off`.                                   |
+| `CENACLE_S3_ENDPOINT`        | (none)                                                     | `http://garage:3900`         | Another S3 service instead of Garage (then also `CENACLE_S3_UPLOAD_URL` and the keys); empty: files are off.                            |
+| `CENACLE_S3_REGION`          | `garage`                                                   | `garage`                     | The region the S3 service expects.                                                                                                      |
+| `CENACLE_S3_BUCKET`          | `cenacle-files`                                            | `cenacle-files`              | The bucket; Caddy passes uploads to `/<bucket>/` on the chat domain.                                                                    |
+| `CENACLE_S3_UPLOAD_URL`      | `<CENACLE_PUBLIC_URL>/<bucket>/`                           | `https://<domain>/<bucket>/` | Where browsers post uploads. For an external S3 service, its bucket URL; allow `POST` from the app's origin in the bucket's CORS rules. |
+| `CENACLE_FILES_DIR`          | (none; required with `dir`)                                | `/data/files`                | The directory of the `dir` backend (an absolute path).                                                                                  |
+| `CENACLE_CLAMAV_ADDR`        | (none)                                                     | (none)                       | A clamd to scan every file, e.g. `clamav:3310` with the `clamav` profile. Rejected files are deleted.                                   |
+| `CENACLE_OFFICE_PREVIEW_URL` | (none)                                                     | (none)                       | A Gotenberg service that converts Office files to PDF previews; `office-previews.yml` sets it (see below).                              |
 
 With `CENACLE_S3_ENDPOINT=` (empty) and no `CENACLE_FILES_BACKEND`, or with
 `CENACLE_FILES_BACKEND=off`, files are off and the app hides the attach button.

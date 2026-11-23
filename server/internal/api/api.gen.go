@@ -3748,7 +3748,10 @@ type ChannelFile struct {
 	DurationMs  *int      `json:"duration_ms,omitempty"`
 
 	// Encrypted Encrypted in the browser; the key is in the message.
-	Encrypted    *bool                 `json:"encrypted,omitempty"`
+	Encrypted *bool `json:"encrypted,omitempty"`
+
+	// HasPreview A PDF preview of this Office or OpenDocument file is at /api/files/{id}/preview.
+	HasPreview   *bool                 `json:"has_preview,omitempty"`
 	HasThumbnail bool                  `json:"has_thumbnail"`
 	Height       *int                  `json:"height"`
 	Id           openapi_types.UUID    `json:"id"`
@@ -4301,7 +4304,10 @@ type FileInfo struct {
 	DurationMs  *int   `json:"duration_ms,omitempty"`
 
 	// Encrypted Encrypted in the browser; the key is in the message.
-	Encrypted    *bool              `json:"encrypted,omitempty"`
+	Encrypted *bool `json:"encrypted,omitempty"`
+
+	// HasPreview A PDF preview of this Office or OpenDocument file is at /api/files/{id}/preview.
+	HasPreview   *bool              `json:"has_preview,omitempty"`
 	HasThumbnail bool               `json:"has_thumbnail"`
 	Height       *int               `json:"height"`
 	Id           openapi_types.UUID `json:"id"`
@@ -8197,6 +8203,9 @@ type ServerInterface interface {
 	// GetFileContent The file itself
 	// (GET /api/files/{file_id}/content)
 	GetFileContent(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID, params GetFileContentParams)
+	// GetFilePreview The PDF made of an Office or OpenDocument file
+	// (GET /api/files/{file_id}/preview)
+	GetFilePreview(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID)
 	// GetFileThumbnail A small preview of an image (at most 480 pixels wide and high)
 	// (GET /api/files/{file_id}/thumbnail)
 	GetFileThumbnail(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID)
@@ -10015,6 +10024,12 @@ func (_ Unimplemented) CompleteUpload(w http.ResponseWriter, r *http.Request, fi
 // GetFileContent The file itself
 // (GET /api/files/{file_id}/content)
 func (_ Unimplemented) GetFileContent(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID, params GetFileContentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFilePreview The PDF made of an Office or OpenDocument file
+// (GET /api/files/{file_id}/preview)
+func (_ Unimplemented) GetFilePreview(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -16632,6 +16647,32 @@ func (siw *ServerInterfaceWrapper) GetFileContent(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetFilePreview operation middleware
+func (siw *ServerInterfaceWrapper) GetFilePreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "file_id" -------------
+	var fileId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "file_id", chi.URLParam(r, "file_id"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFilePreview(w, r, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetFileThumbnail operation middleware
 func (siw *ServerInterfaceWrapper) GetFileThumbnail(w http.ResponseWriter, r *http.Request) {
 
@@ -23196,6 +23237,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/files/{file_id}/thumbnail", wrapper.GetFileThumbnail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/files/{file_id}/preview", wrapper.GetFilePreview)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/channels/{channel_id}/messages", wrapper.ListMessages)

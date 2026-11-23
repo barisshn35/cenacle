@@ -51,6 +51,8 @@ Usage: sudo sh install.sh [options]
   --captions MODEL     live captions in calls, on this host: base (faster) or small (better
                        Turkish); turns calls on and downloads the model (without internet,
                        copy ggml-MODEL.bin into captions-models/ first)
+  --office-previews    previews of Office and OpenDocument files, converted on this host
+                       (Gotenberg with LibreOffice, about 1.3 GB image, up to 1.5 GB memory)
   --yes                ask nothing: the values above must be given as options
   --wait SECONDS       how long to wait for the services (default 600)
   -h, --help           this text
@@ -59,7 +61,7 @@ EOF
 
 domain='' id_domain='' admin_email='' acme_email='' tls_mode=''
 dir=/opt/cenacle keep_selinux='' skip_ports='' yes=''
-calls_mode='' calls_turn='' calls_public_ip='' calls_image='' captions_model=''
+calls_mode='' calls_turn='' calls_public_ip='' calls_image='' captions_model='' office_previews=''
 [ "${CENACLE_CALLS:-off}" != on ] || calls_mode=1
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -76,6 +78,7 @@ while [ $# -gt 0 ]; do
     --media-public-ip) calls_public_ip=${2:?--media-public-ip needs a value}; shift 2 ;;
     --media-image) calls_image=${2:?--media-image needs a value}; shift 2 ;;
     --captions) captions_model=${2:?--captions needs base or small}; calls_mode=1; shift 2 ;;
+    --office-previews) office_previews=1; shift ;;
     --yes) yes=1; shift ;;
     --wait) WAIT_SECONDS=${2:?--wait needs a value}; shift 2 ;;
     -h | --help) usage; exit 0 ;;
@@ -210,6 +213,8 @@ for d in "$data_dir" "$compose_dir"; do
 done
 
 dc() {
+  # Office previews (ADR 0064): on once install.sh --office-previews ran.
+  if [ -f .office-previews ]; then set -- -f office-previews.yml "$@"; fi
   if [ -f .env.calls ]; then
     set -- --env-file .env.prod --env-file .env.calls "$@"
     if grep -q '^CENACLE_CAPTIONS_MODEL=' .env.calls; then set -- -f captions.yml "$@"; fi
@@ -479,6 +484,11 @@ if [ -f .env.calls ]; then
   fi
 else
   say "calls are off (install.sh --calls turns them on; docs/install/calls.md)"
+fi
+
+if [ -n "$office_previews" ]; then
+  : > .office-previews
+  say "Office previews: on; documents are converted to PDF on this host and never leave it"
 fi
 
 # 5. Start and wait.

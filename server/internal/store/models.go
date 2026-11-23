@@ -566,6 +566,7 @@ type File struct {
 	Encrypted    bool               `json:"encrypted"`
 	CheckClaim   pgtype.UUID        `json:"check_claim"`
 	CheckUntil   pgtype.Timestamptz `json:"check_until"`
+	PreviewState string             `json:"preview_state"`
 }
 
 type Form struct {

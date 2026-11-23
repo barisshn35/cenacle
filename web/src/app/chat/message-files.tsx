@@ -10,8 +10,9 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { buttonVariants } from '@cenacle/ui/components/button';
-import { fileUrl, formatSize, isImage, thumbnailUrl, type FileInfo } from './files';
+import { canPreview, fileUrl, formatSize, isImage, thumbnailUrl, type FileInfo } from './files';
 import { Lightbox } from './lightbox';
+import { PdfViewer } from './pdf-viewer';
 import { ClipPlayer, VoicePlayer } from '../richer/voice';
 
 export function FileTypeIcon({
@@ -34,35 +35,88 @@ export function FileTypeIcon({
   return <Icon aria-hidden strokeWidth={1.75} className={className} />;
 }
 
-/** A file that is not an image: its name, size and a download link. */
-export function FileCard({ file }: { file: FileInfo }) {
+/** Played in the browser: the types the server sends to be shown, not saved. */
+const PLAYABLE = /^(video\/(mp4|webm)|audio\/(mpeg|ogg|wav|webm|mp4))$/;
+
+/**
+ * A file that is not an image: its name, size and a download link. A file the
+ * app can show (`onPreview`) opens in the viewer by its name; audio and video
+ * (`children`) play below it.
+ */
+export function FileCard({
+  file,
+  onPreview,
+  children,
+}: {
+  file: FileInfo;
+  onPreview?: () => void;
+  children?: React.ReactNode;
+}) {
   const { t, i18n } = useTranslation();
+  const name = 'flex min-h-target items-center font-medium hover:underline';
   return (
     <div
       data-testid="file"
-      className="flex w-full max-w-sm items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm"
+      className="flex w-full max-w-sm flex-col gap-2 rounded-lg border bg-card px-3 py-2 text-sm"
     >
-      <FileTypeIcon file={file} className="size-6 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-3">
+        <FileTypeIcon file={file} className="size-6 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          {onPreview ? (
+            <button
+              type="button"
+              onClick={onPreview}
+              aria-label={t('files.preview.open', { name: file.name })}
+              className={`${name} max-w-full rounded-sm text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+            >
+              <span className="truncate">{file.name}</span>
+            </button>
+          ) : (
+            <a href={fileUrl(file.id)} target="_blank" rel="noopener" className={name}>
+              <span className="truncate">{file.name}</span>
+            </a>
+          )}
+          <p className="text-xs text-muted-foreground">{formatSize(file.size, i18n.language)}</p>
+        </div>
         <a
-          href={fileUrl(file.id)}
-          target="_blank"
-          rel="noopener"
-          className="flex min-h-target items-center font-medium hover:underline"
+          href={fileUrl(file.id, true)}
+          download={file.name}
+          aria-label={t('files.downloadNamed', { name: file.name })}
+          className={buttonVariants({ size: 'icon-sm', variant: 'ghost' })}
         >
-          <span className="truncate">{file.name}</span>
+          <DownloadIcon aria-hidden strokeWidth={1.75} />
         </a>
-        <p className="text-xs text-muted-foreground">{formatSize(file.size, i18n.language)}</p>
       </div>
-      <a
-        href={fileUrl(file.id, true)}
-        download={file.name}
-        aria-label={t('files.downloadNamed', { name: file.name })}
-        className={buttonVariants({ size: 'icon-sm', variant: 'ghost' })}
-      >
-        <DownloadIcon aria-hidden strokeWidth={1.75} />
-      </a>
+      {children}
     </div>
+  );
+}
+
+/** Audio and video files play in the message; one that cannot stays a card. */
+function MediaFile({ file }: { file: FileInfo }) {
+  const [broken, setBroken] = useState(false);
+  const video = file.content_type.startsWith('video/');
+  const shared = {
+    src: fileUrl(file.id),
+    controls: true,
+    preload: 'metadata',
+    onError: () => setBroken(true),
+  } as const;
+  return (
+    <FileCard file={file}>
+      {broken ? null : video ? (
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- an uploaded file carries no captions
+        <video
+          {...shared}
+          data-testid="video"
+          playsInline
+          className="max-h-72 w-full rounded-md bg-black"
+        />
+      ) : (
+        // eslint-disable-next-line jsx-a11y/media-has-caption -- an uploaded file carries no captions
+        <audio {...shared} data-testid="audio" className="w-full" />
+      )}
+    </FileCard>
   );
 }
 
@@ -70,6 +124,7 @@ export function FileCard({ file }: { file: FileInfo }) {
 export function MessageFiles({ files }: { files: FileInfo[] | undefined }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<number | null>(null);
+  const [previewing, setPreviewing] = useState<FileInfo | null>(null);
   if (!files?.length) return null;
   const media = files.filter((f) => f.media_kind);
   const images = files.filter((f) => isImage(f) && !f.media_kind);
@@ -103,10 +158,19 @@ export function MessageFiles({ files }: { files: FileInfo[] | undefined }) {
         </ul>
       )}
       {images.length > 1 && <Gallery images={images} onOpen={setOpen} />}
-      {others.map((f) => (
-        <FileCard key={f.id} file={f} />
-      ))}
+      {others.map((f) =>
+        !f.encrypted && PLAYABLE.test(f.content_type) ? (
+          <MediaFile key={f.id} file={f} />
+        ) : (
+          <FileCard
+            key={f.id}
+            file={f}
+            onPreview={canPreview(f) ? () => setPreviewing(f) : undefined}
+          />
+        ),
+      )}
       <Lightbox images={images} index={open} onClose={() => setOpen(null)} />
+      <PdfViewer file={previewing} onClose={() => setPreviewing(null)} />
     </div>
   );
 }

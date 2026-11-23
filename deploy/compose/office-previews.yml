@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Opt-in overlay over prod.yml: previews of Office and OpenDocument files
+# (ADR 0064). Gotenberg (MIT) converts them to PDF with LibreOffice (MPL-2.0)
+# in its own container. Only the chat server reaches it, on an internal
+# network without internet; documents never leave this host.
+services:
+  server:
+    environment:
+      CENACLE_OFFICE_PREVIEW_URL: http://office-previews:3000
+    networks:
+      office-previews: {}
+  office-previews:
+    # Gotenberg 9.9.3 with LibreOffice only (2026-11-22); pinned by digest.
+    image: ${CENACLE_OFFICE_PREVIEWS_IMAGE:-gotenberg/gotenberg@sha256:d7c238a1b1f5726c0e82e5838b2b5acbbead95a4f4a367c6ffa05c2dc20485f6}
+    command:
+      - gotenberg
+      # Nothing but converting uploaded documents: no fetching of URLs, no
+      # callbacks, no PDF routes, no macros (off by default).
+      - --api-disable-download-from
+      - --webhook-disable
+      - --pdf-disable-routes
+      - --pdf-disable-stages
+      - --libreoffice-deny-private-ips
+      - --libreoffice-deny-public-ips
+      - --api-body-limit=51MB
+      - --api-timeout=110s
+      - --libreoffice-max-memory=${CENACLE_OFFICE_PREVIEWS_MAX_MEMORY:-1GB}
+      - --libreoffice-max-queue-size=8
+      - --log-level=warn
+    environment:
+      OTEL_SDK_DISABLED: 'true'
+    init: false # the image runs tini
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=512m,nosuid,nodev
+      - /home/gotenberg:size=64m,nosuid,nodev
+    mem_limit: ${CENACLE_OFFICE_PREVIEWS_MEMORY:-1536m}
+    cpus: ${CENACLE_OFFICE_PREVIEWS_CPUS:-2}
+    pids_limit: 256
+    restart: unless-stopped
+    networks: [office-previews]
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: '3' }
+networks:
+  office-previews:
+    internal: true

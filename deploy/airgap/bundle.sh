@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Builds an offline bundle of every image the production stack uses (and,
-# with --observability / --clamav / --backup, the optional ones) on a machine
+# with --observability / --clamav / --backup / --office-previews, the optional
+# ones) on a machine
 # with internet access:
 #
-#   deploy/airgap/bundle.sh [--observability] [--clamav] [--backup] [output-dir]
+#   deploy/airgap/bundle.sh [--observability] [--clamav] [--backup] [--office-previews] [output-dir]
 #
 # --backup adds the WAL-G image of backup.yml, which is built from sources on
 # the internet. The bundle also holds empty files for every secret the stack
@@ -27,6 +28,7 @@ for arg in "$@"; do
     --observability) files="$files -f observability.yml" ;;
     --clamav) profiles="$profiles --profile clamav" ;;
     --backup) backup=1 ;;
+    --office-previews) files="$files -f office-previews.yml" ;;
     --calls) calls_bundle=1 ;;
     --calls-turn) calls_bundle=1; turn_bundle=1 ;;
     -*) echo "unknown option $arg" >&2; exit 2 ;;

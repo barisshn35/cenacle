@@ -98,6 +98,9 @@ files:
   maxSizeMB: 100
   # A clamd address (host:port) to scan files; empty: no scanning.
   clamavAddr: ''
+  # A Gotenberg service (LibreOffice) that converts Office files to PDF
+  # previews, e.g. http://office-previews:3000; empty: none (ADR 0064).
+  officePreviewUrl: ''
 
 # Private networks bots may be reached in (comma-separated).
 egressAllow: ''

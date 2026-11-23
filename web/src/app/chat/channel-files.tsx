@@ -7,6 +7,7 @@ import { Button, buttonVariants } from '@cenacle/ui/components/button';
 import { Skeleton } from '@cenacle/ui/components/skeleton';
 import { cn } from '@cenacle/ui/lib/utils';
 import {
+  canPreview,
   channelFilesQuery,
   fileUrl,
   formatSize,
@@ -16,6 +17,7 @@ import {
 } from './files';
 import { Lightbox } from './lightbox';
 import { FileTypeIcon } from './message-files';
+import { PdfViewer } from './pdf-viewer';
 import { dateLocale } from '../../i18n/time-format';
 
 type Kind = 'image' | 'document' | 'media' | 'other';
@@ -40,6 +42,7 @@ export function ChannelFiles({ channelId }: { channelId: string }) {
   const files = useInfiniteQuery(channelFilesQuery(channelId));
   const [open, setOpen] = useState<number | null>(null);
   const [kind, setKind] = useState<Kind | 'all'>('all');
+  const [previewing, setPreviewing] = useState<ChannelFile | null>(null);
   const all: ChannelFile[] = files.data?.pages.flatMap((p) => p.files) ?? [];
   const kinds = (['image', 'document', 'media', 'other'] as const).filter((k) =>
     all.some((f) => kindOf(f) === k),
@@ -103,14 +106,25 @@ export function ChannelFiles({ channelId }: { channelId: string }) {
                   <FileTypeIcon file={f} className="size-9 shrink-0 p-1.5 text-muted-foreground" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <a
-                    href={fileUrl(f.id)}
-                    target="_blank"
-                    rel="noopener"
-                    className="flex min-h-target items-center hover:underline"
-                  >
-                    <span className="truncate">{f.name}</span>
-                  </a>
+                  {canPreview(f) ? (
+                    <button
+                      type="button"
+                      aria-label={t('files.preview.open', { name: f.name })}
+                      onClick={() => setPreviewing(f)}
+                      className="flex min-h-target max-w-full items-center rounded-sm text-start outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <span className="truncate">{f.name}</span>
+                    </button>
+                  ) : (
+                    <a
+                      href={fileUrl(f.id)}
+                      target="_blank"
+                      rel="noopener"
+                      className="flex min-h-target items-center hover:underline"
+                    >
+                      <span className="truncate">{f.name}</span>
+                    </a>
+                  )}
                   <p className="truncate text-xs text-muted-foreground">
                     {f.uploader.display_name} · {date.format(new Date(f.created_at))} ·{' '}
                     {formatSize(f.size, i18n.language)}
@@ -141,6 +155,7 @@ export function ChannelFiles({ channelId }: { channelId: string }) {
         </Button>
       )}
       <Lightbox images={images} index={open} onClose={() => setOpen(null)} />
+      <PdfViewer file={previewing} onClose={() => setPreviewing(null)} />
     </section>
   );
 }

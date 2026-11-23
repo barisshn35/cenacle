@@ -6395,6 +6395,29 @@ paths:
           $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
+  /api/files/{file_id}/preview:
+    parameters:
+      - name: file_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [files]
+      operationId: getFilePreview
+      summary: The PDF made of an Office or OpenDocument file
+      description: >-
+        Present when the file's `has_preview` is true: the installation runs an Office
+        converter (ADR 0064). Served like the file itself (inline, sandboxed).
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
   /api/channels/{channel_id}/messages:
     parameters:
       - name: channel_id
@@ -11695,6 +11718,9 @@ components:
         has_thumbnail: { type: boolean }
         encrypted: { type: boolean, description: Encrypted in the browser; the key is in the message. }
         media_kind: { type: string, enum: [voice, clip], nullable: true }
+        has_preview:
+          type: boolean
+          description: A PDF preview of this Office or OpenDocument file is at /api/files/{id}/preview.
         duration_ms: { type: integer, nullable: true }
         waveform:
           type: array

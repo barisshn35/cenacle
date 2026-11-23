@@ -10,6 +10,13 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Previews of files (ADR 0064): video and audio files play in the message, and PDFs open in
+  the app's viewer (pdf.js), page after page, with zoom and selectable text. With the
+  optional Office converter (`install.sh --office-previews`, the `office-previews.yml`
+  overlay: Gotenberg with LibreOffice on an internal network), Word, Excel, PowerPoint and
+  OpenDocument files are converted to PDF once and open there too.
+  `GET /api/files/{id}/preview`, `FileInfo.has_preview`, `CENACLE_OFFICE_PREVIEW_URL`.
+  Migration 00090.
 - Drafts follow people between devices (ADR 0063): what is typed and not sent is kept on the
   server as well as the device, per channel and thread, and opens in the message box on
   another device. A Drafts view lists them (open, delete with undo) beside a tab of scheduled

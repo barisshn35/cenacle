@@ -4211,6 +4211,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/files/{file_id}/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        file_id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * The PDF made of an Office or OpenDocument file
+     * @description Present when the file's `has_preview` is true: the installation runs an Office converter (ADR 0064). Served like the file itself (inline, sandboxed).
+     */
+    get: operations['getFilePreview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/channels/{channel_id}/messages': {
     parameters: {
       query?: never;
@@ -8504,6 +8526,8 @@ export interface components {
       encrypted?: boolean;
       /** @enum {string|null} */
       media_kind?: 'voice' | 'clip' | null;
+      /** @description A PDF preview of this Office or OpenDocument file is at /api/files/{id}/preview. */
+      has_preview?: boolean;
       duration_ms?: number | null;
       /** @description Up to 64 levels (0–255) of a voice message. */
       waveform?: number[];
@@ -16586,6 +16610,30 @@ export interface operations {
         };
         content: {
           'image/jpeg': string;
+        };
+      };
+      401: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  getFilePreview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        file_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The preview. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': string;
         };
       };
       401: components['responses']['Problem'];

@@ -368,6 +368,7 @@ func (h *Handlers) DecideSpillage(w http.ResponseWriter, r *http.Request, report
 			ctx := context.WithoutCancel(r.Context())
 			_ = h.Files.Store.Remove(ctx, fileKey(f.ID))
 			_ = h.Files.Store.Remove(ctx, thumbKey(f.ID))
+			_ = h.Files.Store.Remove(ctx, previewKey(f.ID))
 		}
 	}
 	h.record(r, rep.WorkspaceID, audit.SpillageDecided, "message", uuid(rep.MessageRef).String(), map[string]any{

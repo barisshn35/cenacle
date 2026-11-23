@@ -37,7 +37,8 @@ WHERE id = @id AND check_claim = @check_claim AND status = 'uploading';
 -- FinishUpload records what the server found out about an uploaded file;
 -- only the completion holding the current claim may (no row otherwise).
 UPDATE files SET status = @status, content_type = @content_type, width = sqlc.narg(width),
-    height = sqlc.narg(height), has_thumbnail = @has_thumbnail, check_until = NULL
+    height = sqlc.narg(height), has_thumbnail = @has_thumbnail, preview_state = @preview_state,
+    check_until = NULL
 WHERE id = @id AND status = 'uploading' AND check_claim = @check_claim
 RETURNING *;
 
@@ -77,3 +78,14 @@ LIMIT @row_limit;
 
 -- name: DeleteFiles :exec
 DELETE FROM files WHERE id = ANY(@ids::uuid[]);
+
+-- name: PendingFilePreviews :many
+-- PendingFilePreviews are files waiting for the Office converter.
+SELECT id, name, content_type, size FROM files
+WHERE preview_state = 'pending' AND status = 'ready'
+ORDER BY id
+LIMIT @row_limit;
+
+-- name: SetFilePreview :execrows
+-- SetFilePreview records a conversion; no row when the file went meanwhile.
+UPDATE files SET preview_state = @preview_state WHERE id = @id;

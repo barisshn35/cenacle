@@ -120,6 +120,10 @@ them migrations (00046 took 29) ([QA report](../qa/report-0.99.1.md)).
 
 ### Next release (after 0.99.5)
 
+- Migration 00090 adds previews of Office files (ADR 0064), off until an installation adds
+  the converter (`install.sh --office-previews`, or the `office-previews.yml` overlay).
+  Rolling it back leaves the stored previews (keys `previews/…` in the object store); they
+  can be deleted.
 - PostgreSQL now runs the stack's own image, `cenacle-postgres`: the same official Alpine
   PostgreSQL 18.6 with pgvector added (ADR 0055); the data directory is kept as it is.
   `install.sh` creates the `vector` extension in the chat database; without `install.sh`,
