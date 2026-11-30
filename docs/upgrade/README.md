@@ -120,6 +120,9 @@ them migrations (00046 took 29) ([QA report](../qa/report-0.99.1.md)).
 
 ### Next release (after 0.99.5)
 
+- Migration 00092 adds AI agents (ADR 0066) and the `agent` kind of AI request records. Rolling
+  it back removes the agents' settings and turns (their bot accounts and answers stay) and
+  the records of their requests.
 - Migration 00091 adds app surfaces (ADR 0065): message actions, link cards drawn by apps,
   app pages and the app directory. Nothing changes for existing bots until their managers
   turn a feature on. Rolling it back drops the actions, the claimed domains, the stored link

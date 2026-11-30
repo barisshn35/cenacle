@@ -121,6 +121,7 @@ type Querier interface {
 	ChannelsFromGroups(ctx context.Context, userID pgtype.UUID) ([]pgtype.UUID, error)
 	// ChannelsOfDevice lists the groups a device is in.
 	ChannelsOfDevice(ctx context.Context, deviceID pgtype.UUID) ([]pgtype.UUID, error)
+	ClaimAgentRuns(ctx context.Context, rowLimit int32) ([]AgentRun, error)
 	// ClaimDueDeliveries takes due deliveries for one attempt; concurrent workers skip
 	// each other's rows. The attempt is counted up front so a crash does not retry forever.
 	// What the bot may no longer get (disabled, unsubscribed or out of the channel since
@@ -172,6 +173,7 @@ type Querier interface {
 	CountActiveDevices(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountActiveRuns(ctx context.Context, playbookID pgtype.UUID) (int32, error)
 	CountAdminRoles(ctx context.Context) (int64, error)
+	CountAgents(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountAssistantTokens(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountAutomodRules(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountBackupBytes(ctx context.Context, userID pgtype.UUID) (int64, error)
@@ -215,6 +217,7 @@ type Querier interface {
 	CountWorkspaceOwners(ctx context.Context, workspaceID pgtype.UUID) (int64, error)
 	CreateActiveSharedChannel(ctx context.Context, arg CreateActiveSharedChannelParams) (SharedChannel, error)
 	CreateAdminRole(ctx context.Context, arg CreateAdminRoleParams) (AdminRole, error)
+	CreateAgent(ctx context.Context, arg CreateAgentParams) (AiAgent, error)
 	CreateAppView(ctx context.Context, arg CreateAppViewParams) (pgtype.UUID, error)
 	CreateArchiveExport(ctx context.Context, arg CreateArchiveExportParams) (ArchiveExport, error)
 	// Assistants over MCP (ADR 0056).
@@ -459,6 +462,8 @@ type Querier interface {
 	// ExportMessages returns a page of messages for eDiscovery, deleted ones
 	// included, oldest first.
 	ExportMessages(ctx context.Context, arg ExportMessagesParams) ([]ExportMessagesRow, error)
+	// FailStaleAgentRuns ends runs a stopped server left running.
+	FailStaleAgentRuns(ctx context.Context) error
 	FeedChecked(ctx context.Context, arg FeedCheckedParams) error
 	FeedFailed(ctx context.Context, arg FeedFailedParams) error
 	// FindImportedMessage finds a message imported before into a channel (for
@@ -470,6 +475,7 @@ type Querier interface {
 	FindUserByEmail(ctx context.Context, email string) (User, error)
 	FindUserForEscrow(ctx context.Context, email string) (FindUserForEscrowRow, error)
 	FindWorkspaceByName(ctx context.Context, name string) (Workspace, error)
+	FinishAgentRun(ctx context.Context, arg FinishAgentRunParams) error
 	FinishDelivery(ctx context.Context, arg FinishDeliveryParams) error
 	FinishRun(ctx context.Context, id pgtype.UUID) (PlaybookRun, error)
 	FinishScheduled(ctx context.Context, arg FinishScheduledParams) error
@@ -512,6 +518,7 @@ type Querier interface {
 	// GetActiveWebhook returns a webhook of an enabled bot with the bot's user.
 	GetActiveWebhook(ctx context.Context, tokenHash []byte) (GetActiveWebhookRow, error)
 	GetAdminRole(ctx context.Context, id pgtype.UUID) (AdminRole, error)
+	GetAgent(ctx context.Context, botID pgtype.UUID) (GetAgentRow, error)
 	// GetAppBot returns a workspace's enabled bot that takes interactions.
 	GetAppBot(ctx context.Context, id pgtype.UUID) (GetAppBotRow, error)
 	GetAppView(ctx context.Context, arg GetAppViewParams) (GetAppViewRow, error)
@@ -609,6 +616,8 @@ type Querier interface {
 	GetReport(ctx context.Context, id pgtype.UUID) (MessageReport, error)
 	GetRsvp(ctx context.Context, arg GetRsvpParams) (EventRsvp, error)
 	GetRun(ctx context.Context, id pgtype.UUID) (PlaybookRun, error)
+	// GetRunMessage returns the message an agent was asked with, as it is now.
+	GetRunMessage(ctx context.Context, id pgtype.UUID) (GetRunMessageRow, error)
 	GetSaved(ctx context.Context, arg GetSavedParams) (SavedMessage, error)
 	GetSessionPolicy(ctx context.Context) (GetSessionPolicyRow, error)
 	GetSharedChannel(ctx context.Context, arg GetSharedChannelParams) (SharedChannel, error)
@@ -720,6 +729,9 @@ type Querier interface {
 	ListAdminRoleGroups(ctx context.Context) ([]AdminRoleGroup, error)
 	ListAdminRoleMembers(ctx context.Context) ([]ListAdminRoleMembersRow, error)
 	ListAdminRoles(ctx context.Context) ([]AdminRole, error)
+	ListAgentRuns(ctx context.Context, botID pgtype.UUID) ([]ListAgentRunsRow, error)
+	// AI agents in channels (ADR 0066).
+	ListAgents(ctx context.Context, workspaceID pgtype.UUID) ([]ListAgentsRow, error)
 	// ListAllChannels returns the public channels of a workspace and its private
 	// channels the user belongs to, with the user's role ('' when not a member).
 	ListAllChannels(ctx context.Context, arg ListAllChannelsParams) ([]ListAllChannelsRow, error)
@@ -1034,6 +1046,7 @@ type Querier interface {
 	// PruneAIRequests deletes up to row_limit records of AI requests from before the
 	// cut-off (CENACLE_AI_REQUEST_RETENTION), along the primary key like audit events.
 	PruneAIRequests(ctx context.Context, arg PruneAIRequestsParams) (int64, error)
+	PruneAgentRuns(ctx context.Context) (int64, error)
 	// PruneAuditEvents deletes up to row_limit audit events from before the cut-off
 	// (CENACLE_AUDIT_RETENTION), never ones a running audit stream has not sent yet.
 	// Event ids are UUIDv7 made from their time, so the oldest id of the cut-off's
@@ -1081,6 +1094,9 @@ type Querier interface {
 	// with each failure in a row, an hour at most.
 	PushFailed(ctx context.Context, endpoint string) error
 	PutSidebarLayout(ctx context.Context, arg PutSidebarLayoutParams) error
+	// QueueAgentRuns asks the agents a message is for: those it mentions, or the
+	// one a one-to-one conversation is with; only agents in the channel.
+	QueueAgentRuns(ctx context.Context, arg QueueAgentRunsParams) error
 	// QueueDeliveries records an event for every enabled subscription of a bot that is a
 	// member of the event's channel and wants this event, except the bot's own messages.
 	// An event that carries a message's content names it (message_id), so the copy goes
@@ -1379,6 +1395,7 @@ type Querier interface {
 	UnsaveSticker(ctx context.Context, arg UnsaveStickerParams) error
 	UnshareChannel(ctx context.Context, arg UnshareChannelParams) error
 	UpdateAdminRole(ctx context.Context, arg UpdateAdminRoleParams) (AdminRole, error)
+	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (AiAgent, error)
 	UpdateAppView(ctx context.Context, arg UpdateAppViewParams) error
 	UpdateAutomodRule(ctx context.Context, arg UpdateAutomodRuleParams) (AutomodRule, error)
 	UpdateBot(ctx context.Context, arg UpdateBotParams) error

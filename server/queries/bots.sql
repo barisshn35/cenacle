@@ -12,6 +12,8 @@ RETURNING *;
 SELECT sqlc.embed(b), u.display_name
 FROM bots b JOIN users u ON u.id = b.user_id
 WHERE b.workspace_id = @workspace_id AND NOT b.is_system
+  -- AI agents are managed as agents (ADR 0066).
+  AND NOT EXISTS (SELECT 1 FROM ai_agents a WHERE a.bot_id = b.id)
 ORDER BY lower(u.display_name), b.id;
 
 -- name: GetBot :one

@@ -119,6 +119,8 @@ ai:
   timeout: 2m
   # Your page on how the model server keeps requests, linked from the AI notice.
   policyUrl: ''
+  # More models of the same API that AI agents may use, comma-separated (ADR 0066).
+  agentModels: ''
 
 # E-mail about missed mentions and direct messages; empty host: no e-mail.
 # The password is the "smtp-password" key of existingSecret (optional).

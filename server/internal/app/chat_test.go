@@ -55,6 +55,8 @@ type stack struct {
 	workflows *chat.WorkflowRunner
 	// federation sends shared channels' events to other servers (by hand).
 	federation *chat.FederationSender
+	// agents answers AI agents' turns (by hand; with a model).
+	agents *chat.AgentRunner
 	// defaultWS is the default workspace, used by calls that name none.
 	defaultWS string
 }
@@ -99,6 +101,8 @@ type options struct {
 	pushKey string
 	// ai turns on the AI features with this model.
 	ai *ai.Client
+	// agentModels are more models agents may use.
+	agentModels []string
 	// semantic finds messages by meaning (with ai).
 	semantic *chat.SemanticIndex
 	// sessionMaxAge replaces the sessions' 24 hours (runs longer than a day).
@@ -196,7 +200,7 @@ func newStack(t *testing.T, sh shared, o options) *stack {
 			AccountURL:        "http://id.test/account",
 			PushPublicKey:     pushKeyFunc(o.pushKey),
 			MessagesPerWindow: o.perWindow, Window: 10 * time.Second, Configured: []string{"Central", "General"},
-			Presence: presence, LinkPreviews: true, AI: o.ai, Semantic: o.semantic, Sessions: sessions, SearchTimeout: o.searchTimeout,
+			Presence: presence, LinkPreviews: true, AI: o.ai, AgentModels: o.agentModels, Semantic: o.semantic, Sessions: sessions, SearchTimeout: o.searchTimeout,
 		},
 		Realtime: &realtime.Handler{
 			Hub: hub, Tickets: sh.valkey, Sessions: sessions, Members: members, Presence: presence, Cookies: cookies, PublicURL: public,
@@ -213,7 +217,9 @@ func newStack(t *testing.T, sh shared, o options) *stack {
 		links: &chat.LinkFetcher{DB: sh.pool, Queries: queries, Egress: egressClient, Log: log,
 			Apps: &chat.Handlers{Queries: queries, Egress: egressClient, Sockets: &chat.BotSockets{Valkey: sh.valkey}, Log: log}},
 		workflows:  &chat.WorkflowRunner{DB: sh.pool, Queries: queries, Egress: egressClient, Log: log},
-		federation: &chat.FederationSender{DB: sh.pool, Queries: queries, Egress: egressClient, Log: log}}
+		federation: &chat.FederationSender{DB: sh.pool, Queries: queries, Egress: egressClient, Log: log},
+		agents: &chat.AgentRunner{Log: log, Chat: &chat.Handlers{Queries: queries, DB: sh.pool, AI: o.ai,
+			AgentModels: o.agentModels, Presence: presence, Log: log}}}
 	if err := sh.pool.QueryRow(context.Background(), "SELECT id::text FROM workspaces WHERE is_default").Scan(&s.defaultWS); err != nil {
 		t.Fatal(err)
 	}

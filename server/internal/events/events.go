@@ -119,6 +119,9 @@ const (
 	// AssistantDraft: an assistant left a draft for the person named in "to"
 	// (ADR 0056).
 	AssistantDraft = "assistant.draft"
+	// AgentFailed: an AI agent could not answer the person named in "to"
+	// (ADR 0066).
+	AgentFailed = "agent.failed"
 )
 
 // ID is a parsed stream id.

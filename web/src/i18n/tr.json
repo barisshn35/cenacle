@@ -3046,6 +3046,44 @@
     "optional": "(isteğe bağlı)",
     "choose": "Seçin…"
   },
+  "agents": {
+    "title": "Yapay zekâ ajanları",
+    "hint": "Ajanlar, bulundukları bir kanalda kendilerinden bahsedildiğinde ya da kendilerine yazıldığında sunucunun yapay zekâ modeliyle yanıt verir. O kişinin adına çalışırlar: bir kanalda yalnızca o kanalı okurlar ve oraya yanıtlarından başka bir şey göndermezler.",
+    "none": "Henüz ajan yok.",
+    "new": "Yeni ajan",
+    "name": "Ad",
+    "description": "Açıklama",
+    "instructions": "Talimatlar",
+    "instructionsHint": "Ajanın ne için olduğu ve nasıl yanıt vereceği. Kanaldaki kişiler bunları görmez.",
+    "model": "Model",
+    "tools": "Araçlar",
+    "toolsHint": "Hepsi yalnızca okur. Bir kanalda yalnızca o kanalı; kişinin ajanla kendi konuşmasında ise o kişinin okuyabildiği her şeyi.",
+    "tool": {
+      "read_channel": "Kanalın son mesajlarını okumak",
+      "read_thread": "Yanıt dizilerini okumak",
+      "search_messages": "Mesajlarda aramak",
+      "list_meetings": "Kişinin toplantılarını görmek (yalnızca kendi konuşmasında)"
+    },
+    "create": "Ajanı oluşturun",
+    "save": "Ajanı kaydedin",
+    "saved": "Ajan kaydedildi.",
+    "addToChannels": "Ajanı kanallara bir kişi gibi ekleyin (kanal ayrıntıları → Kişi ekleyin). Kişiler ona Uygulamalara göz atın bölümünden de yazabilir.",
+    "runs": "Son yanıtlar",
+    "runsHint": "Sorulan ve yanıtlanan metin olmadan 30 gün tutulur.",
+    "noRuns": "Henüz kimse sormadı.",
+    "runIn": "{{channel}} kanalında {{name}}",
+    "runPrivate": "{{name}}, bir konuşmada",
+    "status": {
+      "pending": "Bekliyor",
+      "running": "Yanıtlıyor",
+      "answered": "Yanıtladı",
+      "failed": "Başarısız",
+      "refused": "Yanıtlanmadı"
+    },
+    "written": "Yapay zekâ yazdı ({{model}})",
+    "failed": "{{agent}} yanıt veremedi",
+    "anAgent": "Bir ajan"
+  },
   "apps": {
     "menu": "Uygulamalar",
     "browse": "Uygulamalara göz atın",

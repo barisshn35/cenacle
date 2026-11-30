@@ -38,8 +38,8 @@ export function Attachments({
   const endpoint = message
     ? `/api/channels/${message.channel_id}/messages/${message.id}/actions`
     : view && `/api/app-views/${view.id}/actions`;
-  // An automatic reply is marked on the message itself, not as a card.
-  const cards = items.filter((a) => !a.auto_reply);
+  // An automatic reply and an AI agent's answer are marked on the message itself, not as cards.
+  const cards = items.filter((a) => !a.auto_reply && !a.ai_answer);
   if (cards.length === 0) return null;
   return (
     <div className="mt-1 flex max-w-xl flex-col gap-1.5">

@@ -3046,6 +3046,44 @@
     "optional": "(optional)",
     "choose": "Choose…"
   },
+  "agents": {
+    "title": "AI agents",
+    "hint": "Agents answer with the server's AI model when someone mentions them in a channel they are in, or writes to them. They act as that person: in a channel they read only that channel, and they post nothing but their answer there.",
+    "none": "No agents yet.",
+    "new": "New agent",
+    "name": "Name",
+    "description": "Description",
+    "instructions": "Instructions",
+    "instructionsHint": "What the agent is for and how it answers. People in the channel cannot see these.",
+    "model": "Model",
+    "tools": "Tools",
+    "toolsHint": "All read only. In a channel they read that channel only; in a person's own conversation with the agent, whatever that person can read.",
+    "tool": {
+      "read_channel": "Read the channel's latest messages",
+      "read_thread": "Read threads",
+      "search_messages": "Search messages",
+      "list_meetings": "See the person's meetings (in their own conversation only)"
+    },
+    "create": "Create agent",
+    "save": "Save agent",
+    "saved": "Agent saved.",
+    "addToChannels": "Add the agent to channels like a person (channel details → Add people). People can also write to it from Browse apps.",
+    "runs": "Latest answers",
+    "runsHint": "Kept 30 days, without what was asked or answered.",
+    "noRuns": "Nobody has asked yet.",
+    "runIn": "{{name}} in {{channel}}",
+    "runPrivate": "{{name}}, in a conversation",
+    "status": {
+      "pending": "Waiting",
+      "running": "Answering",
+      "answered": "Answered",
+      "failed": "Failed",
+      "refused": "Not answered"
+    },
+    "written": "Written by AI ({{model}})",
+    "failed": "{{agent}} couldn't answer",
+    "anAgent": "An agent"
+  },
   "apps": {
     "menu": "Apps",
     "browse": "Browse apps",

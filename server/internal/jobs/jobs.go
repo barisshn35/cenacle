@@ -254,6 +254,15 @@ func (MakeFilePreviewsArgs) Kind() string { return "make_file_previews" }
 // FilePreviewInterval is how often new Office files are converted.
 var FilePreviewInterval = 10 * time.Second
 
+// AnswerAgentsArgs answers the turns asked of AI agents (ADR 0066).
+type AnswerAgentsArgs struct{}
+
+// Kind implements river.JobArgs.
+func (AnswerAgentsArgs) Kind() string { return "answer_agents" }
+
+// AgentsInterval is how often agents' turns are taken.
+var AgentsInterval = 2 * time.Second
+
 // ExportArchiveArgs writes whole days of workspaces with daily archive exports.
 type ExportArchiveArgs struct{}
 
@@ -312,6 +321,7 @@ const (
 	NotifyTimeout    = 5 * time.Minute  // a run of web push or e-mail
 	FileTextTimeout  = 15 * time.Minute // a batch of files (each read is bounded)
 	PreviewTimeout   = 15 * time.Minute // a batch of conversions (each is bounded)
+	AgentsTimeout    = 6 * time.Minute  // a few turns at once (each is bounded)
 	ArchiveTimeout   = time.Hour        // whole days of a workspace
 	AuditTimeout     = 10 * time.Minute // a backlog for a SIEM that was away
 	DirectoryTimeout = 15 * time.Minute // a full directory sync
@@ -452,7 +462,9 @@ type Deps struct {
 	FileText Runner
 	// FilePreviews is optional.
 	FilePreviews Runner
-	Log          *slog.Logger
+	// Agents is optional (AI configured).
+	Agents Runner
+	Log    *slog.Logger
 }
 
 // PeriodicOpts are the insert options of every periodic job: at most one
@@ -537,6 +549,10 @@ func NewClient(pool *pgxpool.Pool, d Deps) (*river.Client[pgx.Tx], error) {
 	if d.FileText != nil {
 		river.AddWorker(workers, &runnerWorker[ReadFileTextArgs]{r: d.FileText, what: "file texts read", log: d.Log, timeout: FileTextTimeout})
 		jobs = append(jobs, periodic(FileTextInterval, ReadFileTextArgs{}))
+	}
+	if d.Agents != nil {
+		river.AddWorker(workers, &runnerWorker[AnswerAgentsArgs]{r: d.Agents, what: "agent turns answered", log: d.Log, timeout: AgentsTimeout})
+		jobs = append(jobs, periodic(AgentsInterval, AnswerAgentsArgs{}))
 	}
 	if d.FilePreviews != nil {
 		river.AddWorker(workers, &runnerWorker[MakeFilePreviewsArgs]{r: d.FilePreviews, what: "file previews made", log: d.Log, timeout: PreviewTimeout})

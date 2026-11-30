@@ -123,3 +123,25 @@ func TestEmbedRefusesMismatchedAnswers(t *testing.T) {
 		})
 	}
 }
+
+func TestChatOffersToolsAndReadsCalls(t *testing.T) {
+	var got map[string]any
+	c := hosted(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[
+			{"id":"c1","type":"function","function":{"name":"search_messages","arguments":"{\"query\":\"release\"}"}}]}}]}`))
+	})
+	turn, err := c.Chat(context.Background(), "agent-model", []Turn{{Role: "user", Content: "When is the release?"}},
+		[]Tool{{Name: "search_messages", Description: "Finds messages.", Parameters: map[string]any{"type": "object"}}})
+	if err != nil || len(turn.ToolCalls) != 1 || turn.ToolCalls[0].Function.Name != "search_messages" ||
+		turn.ToolCalls[0].Function.Arguments != `{"query":"release"}` {
+		t.Fatalf("turn = %+v, %v", turn, err)
+	}
+	if got["model"] != "agent-model" {
+		t.Errorf("model = %v", got["model"])
+	}
+	tools, _ := got["tools"].([]any)
+	if len(tools) != 1 {
+		t.Errorf("tools = %v", got["tools"])
+	}
+}

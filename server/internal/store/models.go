@@ -30,6 +30,30 @@ type AdminRoleMember struct {
 	UserID pgtype.UUID `json:"user_id"`
 }
 
+type AgentRun struct {
+	ID          pgtype.UUID        `json:"id"`
+	BotID       pgtype.UUID        `json:"bot_id"`
+	MessageID   pgtype.UUID        `json:"message_id"`
+	ChannelID   pgtype.UUID        `json:"channel_id"`
+	UserID      pgtype.UUID        `json:"user_id"`
+	Status      string             `json:"status"`
+	ToolsUsed   []string           `json:"tools_used"`
+	InputChars  int32              `json:"input_chars"`
+	OutputChars int32              `json:"output_chars"`
+	Reason      string             `json:"reason"`
+	AnswerID    pgtype.UUID        `json:"answer_id"`
+	CreatedAt   time.Time          `json:"created_at"`
+	FinishedAt  pgtype.Timestamptz `json:"finished_at"`
+}
+
+type AiAgent struct {
+	BotID        pgtype.UUID `json:"bot_id"`
+	Instructions string      `json:"instructions"`
+	Model        string      `json:"model"`
+	Tools        []string    `json:"tools"`
+	UpdatedAt    time.Time   `json:"updated_at"`
+}
+
 type AiConsent struct {
 	UserID    pgtype.UUID `json:"user_id"`
 	Accepted  bool        `json:"accepted"`

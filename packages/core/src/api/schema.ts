@@ -3185,6 +3185,64 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/workspaces/{workspace_id}/agents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    /** The workspace's AI agents and the models they may use (owners and admins) */
+    get: operations['listAgents'];
+    put?: never;
+    /** Make an AI agent (a bot account answering with the server's model) */
+    post: operations['createAgent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/agents/{bot_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Change an AI agent's name, description, instructions, model or tools */
+    put: operations['updateAgent'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/agents/{bot_id}/runs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    /** An agent's latest turns, without their text (owners and admins) */
+    get: operations['listAgentRuns'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/bots/{bot_id}/features': {
     parameters: {
       query?: never;
@@ -7261,6 +7319,51 @@ export interface components {
       /** @description Where the bot receives button presses, menu choices and dialog submissions. */
       interactions_url?: string | null;
     };
+    /**
+     * @description Read-only tools. In a channel they read only that channel; in a person's own
+     *     conversation with the agent, what the person can read. list_meetings only there.
+     * @enum {string}
+     */
+    AgentTool: 'read_channel' | 'read_thread' | 'search_messages' | 'list_meetings';
+    AgentInput: {
+      name: string;
+      description?: string;
+      instructions: string;
+      model: string;
+      tools: components['schemas']['AgentTool'][];
+    };
+    Agent: {
+      /** Format: uuid */
+      bot_id: string;
+      /** Format: uuid */
+      user_id: string;
+      name: string;
+      description: string;
+      instructions: string;
+      model: string;
+      tools: components['schemas']['AgentTool'][];
+      disabled: boolean;
+      /** Format: date-time */
+      created_at: string;
+    };
+    AgentRun: {
+      /** Format: uuid */
+      id: string;
+      /** @description Who asked. */
+      user_name: string;
+      channel_name: string;
+      /** @enum {string} */
+      status: 'pending' | 'running' | 'answered' | 'failed' | 'refused';
+      tools_used: string[];
+      input_chars: number;
+      output_chars: number;
+      /** @description Why it failed or was refused. */
+      reason: string;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      finished_at?: string | null;
+    };
     BotFeatures: {
       /** @description Listed under Apps in every message's menu, in this order. */
       message_actions: components['schemas']['MessageActionDef'][];
@@ -8793,6 +8896,10 @@ export interface components {
           name: string;
           values: number[];
         }[];
+      };
+      /** @description The message is an AI agent's answer (written by the server only). */
+      ai_answer?: {
+        model: string;
       };
       /** @description The message is an automatic reply of someone out of office. */
       auto_reply?: {
@@ -15035,6 +15142,123 @@ export interface operations {
           'application/json': {
             /** Format: uuid */
             channel_id: string;
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listAgents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Agents. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            agents: components['schemas']['Agent'][];
+            /** @description The models an agent may use; the first is AI's own. */
+            models: string[];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  createAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AgentInput'];
+      };
+    };
+    responses: {
+      /** @description The agent. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Agent'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  updateAgent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AgentInput'];
+      };
+    };
+    responses: {
+      /** @description The agent. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Agent'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listAgentRuns: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Turns, newest first (up to 100). */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            runs: components['schemas']['AgentRun'][];
           };
         };
       };

@@ -71,7 +71,9 @@ Only what the operator sets up, and what channel managers and administrators con
   service sees only that a notification was sent and its size. The notification policy can
   leave the text, or the sender too, out.
 - **AI** (`CENACLE_AI_URL`): requests go to the model server the operator runs, only after the
-  person accepted the AI notice (see [AI](operations/ai.md)).
+  person accepted the AI notice (see [AI](operations/ai.md)). An AI agent asked in a channel
+  sends the model the question and that channel's messages it reads; its answer is posted
+  there for the channel's members. Its turns are kept 30 days without text (ADR 0066).
 - **Link previews** (`CENACLE_LINK_PREVIEWS`): the server, not the person's browser, fetches
   public pages linked in messages and the picture they name (`og:image`), and keeps a copy;
   those sites see the server's address.

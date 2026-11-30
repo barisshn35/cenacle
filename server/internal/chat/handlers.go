@@ -56,6 +56,8 @@ type Handlers struct {
 	Semantic *SemanticIndex
 	// AIPolicyURL is linked from the AI notice; optional.
 	AIPolicyURL string
+	// AgentModels are the models AI agents may use besides AI's own (ADR 0066).
+	AgentModels []string
 	// Presence tells who is online (for @here); optional.
 	Presence PresenceReader
 	// LinkPreviews: the server fetches previews of links in messages.
@@ -487,6 +489,9 @@ func postMessageTo(ctx context.Context, q *store.Queries, c store.Channel, autho
 		}
 	}
 	if err := addBroadcastMentions(ctx, q, extra.presence, c, msg); err != nil {
+		return api.Message{}, err
+	}
+	if err := queueAgents(ctx, q, c, author, msg, ids); err != nil {
 		return api.Message{}, err
 	}
 	if extra.noGroups {

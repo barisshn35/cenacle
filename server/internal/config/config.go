@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -164,6 +165,9 @@ type Config struct {
 	// AIEmbeddingModel turns on semantic search with a model of the same API
 	// (ADR 0055); empty: off.
 	AIEmbeddingModel string
+	// AIAgentModels are more models of the same API that AI agents may use
+	// (ADR 0066), besides AIModel.
+	AIAgentModels []string
 	// AIPolicyURL is the operator's page on how the model's server keeps
 	// requests, linked from the AI notice people accept; optional.
 	AIPolicyURL string
@@ -319,6 +323,14 @@ func load(lookup LookupFunc, readFile ReadFileFunc, serve bool) (Config, error) 
 	cfg.AIAPIKey = l.str("CENACLE_AI_API_KEY", "")
 	cfg.AITimeout = l.duration("CENACLE_AI_TIMEOUT", 2*time.Minute)
 	cfg.AIEmbeddingModel = strings.TrimSpace(l.str("CENACLE_AI_EMBEDDING_MODEL", ""))
+	for _, m := range strings.Split(l.str("CENACLE_AI_AGENT_MODELS", ""), ",") {
+		if m = strings.TrimSpace(m); m != "" && len(m) <= 200 && !slices.Contains(cfg.AIAgentModels, m) {
+			cfg.AIAgentModels = append(cfg.AIAgentModels, m)
+		}
+	}
+	if len(cfg.AIAgentModels) > 0 && cfg.AIURL == "" {
+		l.fail("CENACLE_AI_AGENT_MODELS: it needs CENACLE_AI_URL (the same API)")
+	}
 	if cfg.AIEmbeddingModel != "" && cfg.AIURL == "" {
 		l.fail("CENACLE_AI_EMBEDDING_MODEL: it needs CENACLE_AI_URL (the same API)")
 	}

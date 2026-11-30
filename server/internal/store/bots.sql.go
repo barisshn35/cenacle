@@ -565,6 +565,8 @@ const listBots = `-- name: ListBots :many
 SELECT b.id, b.workspace_id, b.user_id, b.description, b.created_by, b.created_at, b.disabled_at, b.is_system, b.interactions_url, b.interactions_secret, b.socket_mode, b.views, u.display_name
 FROM bots b JOIN users u ON u.id = b.user_id
 WHERE b.workspace_id = $1 AND NOT b.is_system
+  -- AI agents are managed as agents (ADR 0066).
+  AND NOT EXISTS (SELECT 1 FROM ai_agents a WHERE a.bot_id = b.id)
 ORDER BY lower(u.display_name), b.id
 `
 

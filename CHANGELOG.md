@@ -10,6 +10,15 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- AI agents in channels (ADR 0066): workspace admins make agents (Integrations → AI agents):
+  bot accounts with instructions, a model and read-only tools. Mentioned in a channel or
+  written to in a conversation, an agent answers in the thread with the server's model,
+  marked "Written by AI", as the person who asked (their AI notice and request limit). In a
+  channel its tools read only that channel; in a person's own conversation with it,
+  whatever they can read. Answers mention no one and are held to AutoMod and DLP; turns are
+  kept 30 days without text. `CENACLE_AI_AGENT_MODELS` (Helm `ai.agentModels`),
+  `GET`/`POST /api/workspaces/{id}/agents`, `PUT /api/agents/{id}`,
+  `GET /api/agents/{id}/runs`, `Attachment.ai_answer`, event `agent.failed`. Migration 00092.
 - App surfaces (ADR 0065): apps can add actions to every message's menu (under Apps; the
   person chooses to send a message to the app), draw links to the domains they claim as
   their own cards, and have a page of their own (a Home tab in the conversation with them,

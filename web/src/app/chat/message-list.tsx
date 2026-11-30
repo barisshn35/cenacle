@@ -54,6 +54,7 @@ import { BotBadge } from './bot-badge';
 import { MessageBody } from './markdown/message-body';
 import { MessageActions, MessageEditor } from './message-actions';
 import { AutoReplyLabel } from '../profile/away';
+import { AIAnswerLabel } from '../apps/agents-ui';
 import { useMarkUnread } from './mark-unread';
 import { EditedLabel } from './edit-history';
 import { AckBar, PriorityLabel } from './priority';
@@ -316,6 +317,9 @@ export function MessageRow({
                 </p>
               )}
               <PriorityLabel message={m} />
+              {m.attachments?.[0]?.ai_answer && (
+                <AIAnswerLabel model={m.attachments[0].ai_answer.model} />
+              )}
               {m.attachments?.[0]?.auto_reply && (
                 <AutoReplyLabel
                   until={m.attachments[0].auto_reply.until}

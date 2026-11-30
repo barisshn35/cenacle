@@ -60,6 +60,8 @@ import {
 } from './bots';
 import { directoryQuery, isConversation } from './data';
 import { botFeaturesQuery, setBotFeatures, type BotFeatures } from '../apps/apps';
+import { AgentsSection } from '../apps/agents-ui';
+import { useSession } from '../auth/session';
 import type { Workspace } from './workspaces';
 import { dateLocale } from '../../i18n/time-format';
 
@@ -1186,6 +1188,8 @@ export function IntegrationsDialog({
 }) {
   const { t } = useTranslation();
   const bots = useQuery(botsQuery(workspace.id));
+  // AI agents need a model on the server.
+  const ai = !!useSession().permissions.ai;
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
   const bot = bots.data?.find((b) => b.id === selected);
@@ -1255,6 +1259,7 @@ export function IntegrationsDialog({
                 {t('bots.new')}
               </Button>
             )}
+            {ai && <AgentsSection workspace={workspace} />}
           </div>
         )}
       </DialogContent>

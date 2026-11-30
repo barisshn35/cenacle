@@ -4773,6 +4773,96 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/workspaces/{workspace_id}/agents:
+    parameters:
+      - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [bots]
+      operationId: listAgents
+      summary: The workspace's AI agents and the models they may use (owners and admins)
+      responses:
+        '200':
+          description: Agents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agents, models]
+                properties:
+                  agents:
+                    type: array
+                    items: { $ref: '#/components/schemas/Agent' }
+                  models:
+                    type: array
+                    description: The models an agent may use; the first is AI's own.
+                    items: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [bots]
+      operationId: createAgent
+      summary: Make an AI agent (a bot account answering with the server's model)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentInput' }
+      responses:
+        '201':
+          description: The agent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Agent' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/agents/{bot_id}:
+    parameters:
+      - { name: bot_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [bots]
+      operationId: updateAgent
+      summary: Change an AI agent's name, description, instructions, model or tools
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentInput' }
+      responses:
+        '200':
+          description: The agent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Agent' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/agents/{bot_id}/runs:
+    parameters:
+      - { name: bot_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [bots]
+      operationId: listAgentRuns
+      summary: An agent's latest turns, without their text (owners and admins)
+      responses:
+        '200':
+          description: Turns, newest first (up to 100).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runs]
+                properties:
+                  runs:
+                    type: array
+                    items: { $ref: '#/components/schemas/AgentRun' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/bots/{bot_id}/features:
     parameters:
       - { name: bot_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -10400,6 +10490,55 @@ components:
           type: string
           nullable: true
           description: Where the bot receives button presses, menu choices and dialog submissions.
+    AgentTool:
+      type: string
+      enum: [read_channel, read_thread, search_messages, list_meetings]
+      description: |
+        Read-only tools. In a channel they read only that channel; in a person's own
+        conversation with the agent, what the person can read. list_meetings only there.
+    AgentInput:
+      type: object
+      required: [name, instructions, model, tools]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64 }
+        description: { type: string, maxLength: 250 }
+        instructions: { type: string, maxLength: 4000 }
+        model: { type: string, maxLength: 200 }
+        tools:
+          type: array
+          maxItems: 4
+          items: { $ref: '#/components/schemas/AgentTool' }
+    Agent:
+      type: object
+      required: [bot_id, user_id, name, description, instructions, model, tools, disabled, created_at]
+      properties:
+        bot_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        instructions: { type: string }
+        model: { type: string }
+        tools:
+          type: array
+          items: { $ref: '#/components/schemas/AgentTool' }
+        disabled: { type: boolean }
+        created_at: { type: string, format: date-time }
+    AgentRun:
+      type: object
+      required: [id, user_name, channel_name, status, tools_used, input_chars, output_chars, reason, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_name: { type: string, description: Who asked. }
+        channel_name: { type: string }
+        status: { type: string, enum: [pending, running, answered, failed, refused] }
+        tools_used:
+          type: array
+          items: { type: string }
+        input_chars: { type: integer }
+        output_chars: { type: integer }
+        reason: { type: string, description: Why it failed or was refused. }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time, nullable: true }
     BotFeatures:
       type: object
       required: [message_actions, link_domains, views]
@@ -12083,6 +12222,12 @@ components:
                     type: array
                     maxItems: 24
                     items: { type: number, format: double }
+        ai_answer:
+          type: object
+          description: The message is an AI agent's answer (written by the server only).
+          required: [model]
+          properties:
+            model: { type: string }
         auto_reply:
           type: object
           description: The message is an automatic reply of someone out of office.

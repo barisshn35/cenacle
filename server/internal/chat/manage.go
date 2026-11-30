@@ -639,6 +639,9 @@ func (p Purger) PurgeDeleted(ctx context.Context) (int64, error) {
 	if _, err := p.Queries.PurgeAppViews(ctx); err != nil {
 		return 0, err
 	}
+	if _, err := p.Queries.PruneAgentRuns(ctx); err != nil {
+		return 0, err
+	}
 	return p.Queries.PurgeDeletedMessages(ctx, interval(RestoreWindow))
 }
 
@@ -671,7 +674,8 @@ func (h *Handlers) ReplaceAttachments(w http.ResponseWriter, r *http.Request, ch
 	// Cards the server writes (lines, automatic replies, call summaries) are not the author's to change.
 	var before []api.Attachment
 	_ = json.Unmarshal(m.Attachments, &before)
-	serverCards := len(before) > 0 && (before[0].ChannelEvent != nil || before[0].AutoReply != nil || before[0].CallSummary != nil)
+	serverCards := len(before) > 0 && (before[0].ChannelEvent != nil || before[0].AutoReply != nil || before[0].CallSummary != nil ||
+		before[0].AiAnswer != nil)
 	switch {
 	case m.DeletedAt.Valid:
 		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusNotFound, Code: httpx.CodeNotFound,

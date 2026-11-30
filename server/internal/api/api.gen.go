@@ -135,6 +135,57 @@ func (e AdminRoleKey) Valid() bool {
 	}
 }
 
+// Defines values for AgentRunStatus.
+const (
+	AgentRunStatusAnswered AgentRunStatus = "answered"
+	AgentRunStatusFailed   AgentRunStatus = "failed"
+	AgentRunStatusPending  AgentRunStatus = "pending"
+	AgentRunStatusRefused  AgentRunStatus = "refused"
+	AgentRunStatusRunning  AgentRunStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AgentRunStatus enum.
+func (e AgentRunStatus) Valid() bool {
+	switch e {
+	case AgentRunStatusAnswered:
+		return true
+	case AgentRunStatusFailed:
+		return true
+	case AgentRunStatusPending:
+		return true
+	case AgentRunStatusRefused:
+		return true
+	case AgentRunStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTool.
+const (
+	ListMeetings   AgentTool = "list_meetings"
+	ReadChannel    AgentTool = "read_channel"
+	ReadThread     AgentTool = "read_thread"
+	SearchMessages AgentTool = "search_messages"
+)
+
+// Valid indicates whether the value is a known member of the AgentTool enum.
+func (e AgentTool) Valid() bool {
+	switch e {
+	case ListMeetings:
+		return true
+	case ReadChannel:
+		return true
+	case ReadThread:
+		return true
+	case SearchMessages:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppearanceCodeTheme.
 const (
 	AppearanceCodeThemeCatppuccin AppearanceCodeTheme = "catppuccin"
@@ -3140,6 +3191,53 @@ type AdminWorkspace struct {
 	Name      string             `json:"name"`
 }
 
+// Agent defines model for Agent.
+type Agent struct {
+	BotId        openapi_types.UUID `json:"bot_id"`
+	CreatedAt    time.Time          `json:"created_at"`
+	Description  string             `json:"description"`
+	Disabled     bool               `json:"disabled"`
+	Instructions string             `json:"instructions"`
+	Model        string             `json:"model"`
+	Name         string             `json:"name"`
+	Tools        []AgentTool        `json:"tools"`
+	UserId       openapi_types.UUID `json:"user_id"`
+}
+
+// AgentInput defines model for AgentInput.
+type AgentInput struct {
+	Description  *string     `json:"description,omitempty"`
+	Instructions string      `json:"instructions"`
+	Model        string      `json:"model"`
+	Name         string      `json:"name"`
+	Tools        []AgentTool `json:"tools"`
+}
+
+// AgentRun defines model for AgentRun.
+type AgentRun struct {
+	ChannelName string             `json:"channel_name"`
+	CreatedAt   time.Time          `json:"created_at"`
+	FinishedAt  *time.Time         `json:"finished_at,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	InputChars  int                `json:"input_chars"`
+	OutputChars int                `json:"output_chars"`
+
+	// Reason Why it failed or was refused.
+	Reason    string         `json:"reason"`
+	Status    AgentRunStatus `json:"status"`
+	ToolsUsed []string       `json:"tools_used"`
+
+	// UserName Who asked.
+	UserName string `json:"user_name"`
+}
+
+// AgentRunStatus defines model for AgentRun.Status.
+type AgentRunStatus string
+
+// AgentTool Read-only tools. In a channel they read only that channel; in a person's own
+// conversation with the agent, what the person can read. list_meetings only there.
+type AgentTool string
+
 // App defines model for App.
 type App struct {
 	BotId          openapi_types.UUID `json:"bot_id"`
@@ -3272,6 +3370,11 @@ type AssistantsPolicy struct {
 type Attachment struct {
 	// Actions Buttons and menus (bots with an interactions address).
 	Actions *[]AttachmentAction `json:"actions,omitempty"`
+
+	// AiAnswer The message is an AI agent's answer (written by the server only).
+	AiAnswer *struct {
+		Model string `json:"model"`
+	} `json:"ai_answer,omitempty"`
 
 	// AutoReply The message is an automatic reply of someone out of office.
 	AutoReply *struct {
@@ -7202,6 +7305,9 @@ type EraseUserJSONRequestBody EraseUserJSONBody
 // SetWebAppJSONRequestBody defines body for SetWebApp for application/json ContentType.
 type SetWebAppJSONRequestBody SetWebAppJSONBody
 
+// UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
+type UpdateAgentJSONRequestBody = AgentInput
+
 // RunAppViewActionJSONRequestBody defines body for RunAppViewAction for application/json ContentType.
 type RunAppViewActionJSONRequestBody RunAppViewActionJSONBody
 
@@ -7553,6 +7659,9 @@ type SetWorkspaceCallSettingsJSONRequestBody = CallSettingsInput
 // RenameWorkspaceJSONRequestBody defines body for RenameWorkspace for application/json ContentType.
 type RenameWorkspaceJSONRequestBody RenameWorkspaceJSONBody
 
+// CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
+type CreateAgentJSONRequestBody = AgentInput
+
 // SetWorkspaceAIJSONRequestBody defines body for SetWorkspaceAI for application/json ContentType.
 type SetWorkspaceAIJSONRequestBody SetWorkspaceAIJSONBody
 
@@ -7851,6 +7960,12 @@ type ServerInterface interface {
 	// AdminListWorkspaces Every workspace with its size (instance administrators)
 	// (GET /api/admin/workspaces)
 	AdminListWorkspaces(w http.ResponseWriter, r *http.Request)
+	// UpdateAgent Change an AI agent's name, description, instructions, model or tools
+	// (PUT /api/agents/{bot_id})
+	UpdateAgent(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
+	// ListAgentRuns An agent's latest turns, without their text (owners and admins)
+	// (GET /api/agents/{bot_id}/runs)
+	ListAgentRuns(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
 	// RunAppViewAction Press a button or choose in a menu of an app's page
 	// (POST /api/app-views/{view_id}/actions)
 	RunAppViewAction(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID)
@@ -8736,6 +8851,12 @@ type ServerInterface interface {
 	// RenameWorkspace Change a workspace's name, description or settings (owners and admins)
 	// (PATCH /api/workspaces/{workspace_id})
 	RenameWorkspace(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListAgents The workspace's AI agents and the models they may use (owners and admins)
+	// (GET /api/workspaces/{workspace_id}/agents)
+	ListAgents(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// CreateAgent Make an AI agent (a bot account answering with the server's model)
+	// (POST /api/workspaces/{workspace_id}/agents)
+	CreateAgent(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// SetWorkspaceAI Turn the AI features of a workspace on or off (owners and admins)
 	// (PUT /api/workspaces/{workspace_id}/ai)
 	SetWorkspaceAI(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
@@ -9243,6 +9364,18 @@ func (_ Unimplemented) SetWebApp(w http.ResponseWriter, r *http.Request) {
 // AdminListWorkspaces Every workspace with its size (instance administrators)
 // (GET /api/admin/workspaces)
 func (_ Unimplemented) AdminListWorkspaces(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAgent Change an AI agent's name, description, instructions, model or tools
+// (PUT /api/agents/{bot_id})
+func (_ Unimplemented) UpdateAgent(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAgentRuns An agent's latest turns, without their text (owners and admins)
+// (GET /api/agents/{bot_id}/runs)
+func (_ Unimplemented) ListAgentRuns(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11016,6 +11149,18 @@ func (_ Unimplemented) RenameWorkspace(w http.ResponseWriter, r *http.Request, w
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAgents The workspace's AI agents and the models they may use (owners and admins)
+// (GET /api/workspaces/{workspace_id}/agents)
+func (_ Unimplemented) ListAgents(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAgent Make an AI agent (a bot account answering with the server's model)
+// (POST /api/workspaces/{workspace_id}/agents)
+func (_ Unimplemented) CreateAgent(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SetWorkspaceAI Turn the AI features of a workspace on or off (owners and admins)
 // (PUT /api/workspaces/{workspace_id}/ai)
 func (_ Unimplemented) SetWorkspaceAI(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
@@ -12464,6 +12609,58 @@ func (siw *ServerInterfaceWrapper) AdminListWorkspaces(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminListWorkspaces(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgent operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "bot_id" -------------
+	var botId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot_id", chi.URLParam(r, "bot_id"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgent(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "bot_id" -------------
+	var botId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot_id", chi.URLParam(r, "bot_id"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentRuns(w, r, botId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20412,6 +20609,58 @@ func (siw *ServerInterfaceWrapper) RenameWorkspace(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListAgents operation middleware
+func (siw *ServerInterfaceWrapper) ListAgents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgents(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgent operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgent(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetWorkspaceAI operation middleware
 func (siw *ServerInterfaceWrapper) SetWorkspaceAI(w http.ResponseWriter, r *http.Request) {
 
@@ -23403,6 +23652,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/apps/{bot_id}/conversation", wrapper.OpenAppConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/agents", wrapper.ListAgents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/workspaces/{workspace_id}/agents", wrapper.CreateAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/agents/{bot_id}", wrapper.UpdateAgent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/agents/{bot_id}/runs", wrapper.ListAgentRuns)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/bots/{bot_id}/features", wrapper.GetBotFeatures)

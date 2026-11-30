@@ -354,6 +354,9 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 	if aiClient != nil {
 		semantic = &chat.SemanticIndex{DB: pool, AI: aiClient, Model: cfg.AIEmbeddingModel, Log: log}
 		deps.Semantic = semantic
+		deps.Agents = &chat.AgentRunner{Log: log, Chat: &chat.Handlers{
+			Queries: queries, DB: pool, AI: aiClient, AgentModels: cfg.AIAgentModels, Presence: presence, Log: log,
+		}}
 	}
 	jobClient, err := jobs.NewClient(pool, deps)
 	if err != nil {
@@ -397,6 +400,7 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 			AI:                aiClient,
 			Semantic:          semantic,
 			AIPolicyURL:       cfg.AIPolicyURL,
+			AgentModels:       cfg.AIAgentModels,
 			Queries:           queries,
 			DB:                pool,
 			Egress:            egressClient,

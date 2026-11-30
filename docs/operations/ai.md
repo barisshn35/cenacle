@@ -88,3 +88,23 @@ model indexes every message again.
 If the server stops while it indexes, that run stays "running" in System console → Jobs
 until the job queue gives it up after an hour; indexing then goes on by itself. Nothing is
 lost meanwhile: the messages wait in the queue.
+
+## AI agents
+
+Workspace owners and admins can make agents (Integrations → AI agents, up to 10 per
+workspace; ADR 0066): bot accounts with a name, instructions, a model and read-only tools,
+added to channels like people. Someone mentions an agent in a channel, or writes to it in a
+conversation with it; the agent answers in the thread, marked "Written by AI", with the
+person's AI notice and request limit. In a channel its tools read only that channel; in a
+person's own conversation with it, whatever that person can read. It mentions no one,
+notifies no group and is held to AutoMod and DLP.
+
+Agents use the AI model, or another model of the same server listed for them:
+
+```sh
+CENACLE_AI_AGENT_MODELS=qwen3:14b,llama3.1:8b
+```
+
+Tools need a model that supports tool calls (the `tools` parameter of the chat
+completions API); others answer from the conversation alone. Each turn is kept for 30 days
+without its text (who asked, where, which tools, sizes), shown in the agent's settings.
