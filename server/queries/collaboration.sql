@@ -14,8 +14,8 @@ SELECT * FROM channel_tabs WHERE list_id = @list_id;
 SELECT count(*)::int FROM channel_tabs WHERE channel_id = @channel_id;
 
 -- name: CreateChannelTab :one
-INSERT INTO channel_tabs (channel_id, kind, title, url, canvas_id, list_id, position, created_by)
-VALUES (@channel_id, @kind, @title, sqlc.narg(url), sqlc.narg(canvas_id), sqlc.narg(list_id),
+INSERT INTO channel_tabs (channel_id, kind, title, url, canvas_id, list_id, bot_id, position, created_by)
+VALUES (@channel_id, @kind, @title, sqlc.narg(url), sqlc.narg(canvas_id), sqlc.narg(list_id), sqlc.narg(bot_id),
         (SELECT coalesce(max(position), -1) + 1 FROM channel_tabs WHERE channel_id = @channel_id),
         @created_by)
 RETURNING *;

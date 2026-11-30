@@ -78,6 +78,10 @@ func tabAPI(t store.ChannelTab, c store.Channel, a access, user pgtype.UUID) api
 		id := uuid(t.ListID)
 		out.ListId = &id
 	}
+	if t.BotID.Valid {
+		id := uuid(t.BotID)
+		out.BotId = &id
+	}
 	return out
 }
 
@@ -160,8 +164,23 @@ func (h *Handlers) CreateChannelTab(w http.ResponseWriter, r *http.Request, chan
 		}
 		columns, _ = json.Marshal(cols)
 		board = textOf(b)
+	case api.TabInputKindApp:
+		if in.BotId == nil {
+			badRequest(w, r, "An app tab needs bot_id.")
+			return
+		}
+		bot, err := h.Queries.GetAppBot(r.Context(), pgUUID(*in.BotId))
+		if err != nil && !isNoRows(err) {
+			h.unavailable(w, r, "get app", err)
+			return
+		}
+		if err != nil || bot.WorkspaceID != c.WorkspaceID || !bot.Views {
+			badRequest(w, r, "No app with a page in this workspace.")
+			return
+		}
+		arg.BotID = bot.ID
 	default:
-		badRequest(w, r, "A tab is a canvas, a list or a link.")
+		badRequest(w, r, "A tab is a canvas, a list, a link or an app.")
 		return
 	}
 	n, err := h.Queries.CountChannelTabs(r.Context(), c.ID)

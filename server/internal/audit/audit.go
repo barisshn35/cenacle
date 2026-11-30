@@ -63,6 +63,7 @@ const (
 	OAuthAppAllowed      = "oauth.app_allowed"
 	OAuthAppDisconnected = "oauth.app_disconnected"
 	CommandCreated       = "bot.command_created"
+	BotFeaturesChanged   = "bot.features_changed"
 	CommandDeleted       = "bot.command_deleted"
 	SubscribedTo         = "bot.subscription_created"
 	GroupMappingSet      = "workspace.group_mapping_set"

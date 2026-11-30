@@ -5,7 +5,9 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BlocksIcon,
   ExternalLinkIcon,
+  HouseIcon,
   FileTextIcon,
   KanbanSquareIcon,
   LinkIcon,
@@ -41,23 +43,40 @@ import { InlineError } from '@cenacle/ui/components/error-state';
 import { Input } from '@cenacle/ui/components/input';
 import { Label } from '@cenacle/ui/components/label';
 import type { Channel } from '../chat/data';
+import { appsQuery, type App } from '../apps/apps';
 import { createTab, deleteTab, tabsQuery, updateTab, type Tab, type TabInput } from './collab';
 import { Origin } from './origin';
 
-type NewTab = 'canvas' | 'list' | 'tasks' | 'link';
+type NewTab = 'canvas' | 'list' | 'tasks' | 'link' | 'app';
 
-const TAB_ICONS = { canvas: FileTextIcon, list: TableIcon, link: LinkIcon } as const;
+const TAB_ICONS = {
+  canvas: FileTextIcon,
+  list: TableIcon,
+  link: LinkIcon,
+  app: BlocksIcon,
+} as const;
 
-/** The tabs of a channel: its messages, then canvases, lists and links. */
+/** The search value of an app's home in the conversation with it. */
+export const HOME_TAB = 'home';
+
+/** The tabs of a channel: its messages, then canvases, lists, links and apps. */
 export function ChannelTabs({ channel, active }: { channel: Channel; active?: string }) {
   const { t } = useTranslation();
   const tabs = useQuery(tabsQuery(channel.id)).data ?? [];
+  const apps = useQuery({ ...appsQuery(channel.workspace_id), enabled: !channel.encrypted }).data;
+  // Apps with a page can be tabs; a conversation with one has its home.
+  const pageApps = (apps ?? []).filter((a) => a.views);
+  const homeApp =
+    channel.kind === 'direct'
+      ? pageApps.find((a) => a.user_id === channel.participants[0]?.id)
+      : undefined;
   const [adding, setAdding] = useState<NewTab | null>(null);
+  const [addingApp, setAddingApp] = useState<App | null>(null);
   const [editing, setEditing] = useState<Tab | null>(null);
   const [deleting, setDeleting] = useState<Tab | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  if (tabs.length === 0 && !channel.can_post) return null;
+  if (tabs.length === 0 && !channel.can_post && !homeApp) return null;
 
   const move = (tab: Tab, by: number) => {
     void updateTab(tab.id, { position: tab.position + by }).then(() =>
@@ -85,6 +104,18 @@ export function ChannelTabs({ channel, active }: { channel: Channel; active?: st
         <MessagesSquareIcon aria-hidden className="size-4" strokeWidth={1.75} />
         {t('collab.tabs.messages')}
       </Link>
+      {homeApp && (
+        <Link
+          to="/c/$channelId"
+          params={{ channelId: channel.id }}
+          search={{ tab: HOME_TAB }}
+          aria-current={active === HOME_TAB ? 'page' : undefined}
+          className={item}
+        >
+          <HouseIcon aria-hidden className="size-4" strokeWidth={1.75} />
+          {t('apps.home')}
+        </Link>
+      )}
       {tabs.map((tab) => {
         const Icon = TAB_ICONS[tab.kind];
         const current = tab.id === active;
@@ -189,6 +220,20 @@ export function ChannelTabs({ channel, active }: { channel: Channel; active?: st
               <LinkIcon strokeWidth={1.75} />
               {t('collab.tabs.newLink')}
             </DropdownMenuItem>
+            {pageApps.length > 0 && !channel.encrypted && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{t('apps.menu')}</DropdownMenuLabel>
+                  {pageApps.map((a) => (
+                    <DropdownMenuItem key={a.bot_id} onClick={() => setAddingApp(a)}>
+                      <BlocksIcon strokeWidth={1.75} />
+                      {a.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -206,6 +251,26 @@ export function ChannelTabs({ channel, active }: { channel: Channel; active?: st
                 search: { tab: tab.id },
               });
             }
+          }}
+        />
+      )}
+      {addingApp && (
+        <TabDialog
+          kind="app"
+          initialTitle={addingApp.name}
+          onClose={() => setAddingApp(null)}
+          onSave={async (title) => {
+            const tab = await createTab(channel.id, {
+              kind: 'app',
+              title,
+              bot_id: addingApp.bot_id,
+            });
+            await queryClient.invalidateQueries({ queryKey: ['tabs', channel.id] });
+            void navigate({
+              to: '/c/$channelId',
+              params: { channelId: channel.id },
+              search: { tab: tab.id },
+            });
           }}
         />
       )}
@@ -271,17 +336,19 @@ function newTabInput(
 function TabDialog({
   kind,
   tab,
+  initialTitle = '',
   onClose,
   onSave,
 }: {
   kind: NewTab | Tab['kind'];
   tab?: Tab;
+  initialTitle?: string;
   onClose: () => void;
   onSave: (title: string, url: string) => Promise<unknown>;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [title, setTitle] = useState(tab?.title ?? '');
+  const [title, setTitle] = useState(tab?.title ?? initialTitle);
   const [url, setUrl] = useState(tab?.url ?? 'https://');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);

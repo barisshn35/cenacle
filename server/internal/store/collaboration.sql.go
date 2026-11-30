@@ -62,11 +62,11 @@ func (q *Queries) CreateCanvas(ctx context.Context, arg CreateCanvasParams) (Can
 }
 
 const createChannelTab = `-- name: CreateChannelTab :one
-INSERT INTO channel_tabs (channel_id, kind, title, url, canvas_id, list_id, position, created_by)
-VALUES ($1, $2, $3, $4, $5, $6,
+INSERT INTO channel_tabs (channel_id, kind, title, url, canvas_id, list_id, bot_id, position, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
         (SELECT coalesce(max(position), -1) + 1 FROM channel_tabs WHERE channel_id = $1),
-        $7)
-RETURNING id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at
+        $8)
+RETURNING id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at, bot_id
 `
 
 type CreateChannelTabParams struct {
@@ -76,6 +76,7 @@ type CreateChannelTabParams struct {
 	Url       pgtype.Text `json:"url"`
 	CanvasID  pgtype.UUID `json:"canvas_id"`
 	ListID    pgtype.UUID `json:"list_id"`
+	BotID     pgtype.UUID `json:"bot_id"`
 	CreatedBy pgtype.UUID `json:"created_by"`
 }
 
@@ -87,6 +88,7 @@ func (q *Queries) CreateChannelTab(ctx context.Context, arg CreateChannelTabPara
 		arg.Url,
 		arg.CanvasID,
 		arg.ListID,
+		arg.BotID,
 		arg.CreatedBy,
 	)
 	var i ChannelTab
@@ -101,6 +103,7 @@ func (q *Queries) CreateChannelTab(ctx context.Context, arg CreateChannelTabPara
 		&i.Position,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.BotID,
 	)
 	return i, err
 }
@@ -268,7 +271,7 @@ func (q *Queries) GetCanvas(ctx context.Context, id pgtype.UUID) (GetCanvasRow, 
 }
 
 const getChannelTab = `-- name: GetChannelTab :one
-SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at FROM channel_tabs WHERE id = $1
+SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at, bot_id FROM channel_tabs WHERE id = $1
 `
 
 func (q *Queries) GetChannelTab(ctx context.Context, id pgtype.UUID) (ChannelTab, error) {
@@ -285,6 +288,7 @@ func (q *Queries) GetChannelTab(ctx context.Context, id pgtype.UUID) (ChannelTab
 		&i.Position,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.BotID,
 	)
 	return i, err
 }
@@ -331,7 +335,7 @@ func (q *Queries) GetListItem(ctx context.Context, id pgtype.UUID) (ListItem, er
 }
 
 const getTabByCanvas = `-- name: GetTabByCanvas :one
-SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at FROM channel_tabs WHERE canvas_id = $1
+SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at, bot_id FROM channel_tabs WHERE canvas_id = $1
 `
 
 func (q *Queries) GetTabByCanvas(ctx context.Context, canvasID pgtype.UUID) (ChannelTab, error) {
@@ -348,12 +352,13 @@ func (q *Queries) GetTabByCanvas(ctx context.Context, canvasID pgtype.UUID) (Cha
 		&i.Position,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.BotID,
 	)
 	return i, err
 }
 
 const getTabByList = `-- name: GetTabByList :one
-SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at FROM channel_tabs WHERE list_id = $1
+SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at, bot_id FROM channel_tabs WHERE list_id = $1
 `
 
 func (q *Queries) GetTabByList(ctx context.Context, listID pgtype.UUID) (ChannelTab, error) {
@@ -370,6 +375,7 @@ func (q *Queries) GetTabByList(ctx context.Context, listID pgtype.UUID) (Channel
 		&i.Position,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.BotID,
 	)
 	return i, err
 }
@@ -450,7 +456,7 @@ func (q *Queries) ListAssignedItems(ctx context.Context, arg ListAssignedItemsPa
 }
 
 const listChannelTabs = `-- name: ListChannelTabs :many
-SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at FROM channel_tabs WHERE channel_id = $1 ORDER BY position, id
+SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at, bot_id FROM channel_tabs WHERE channel_id = $1 ORDER BY position, id
 `
 
 func (q *Queries) ListChannelTabs(ctx context.Context, channelID pgtype.UUID) ([]ChannelTab, error) {
@@ -473,6 +479,7 @@ func (q *Queries) ListChannelTabs(ctx context.Context, channelID pgtype.UUID) ([
 			&i.Position,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.BotID,
 		); err != nil {
 			return nil, err
 		}
@@ -524,7 +531,7 @@ func (q *Queries) ListListItems(ctx context.Context, listID pgtype.UUID) ([]List
 const renameChannelTab = `-- name: RenameChannelTab :one
 UPDATE channel_tabs SET title = $1, url = coalesce($2, url)
 WHERE id = $3
-RETURNING id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at
+RETURNING id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at, bot_id
 `
 
 type RenameChannelTabParams struct {
@@ -547,6 +554,7 @@ func (q *Queries) RenameChannelTab(ctx context.Context, arg RenameChannelTabPara
 		&i.Position,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.BotID,
 	)
 	return i, err
 }

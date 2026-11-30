@@ -174,6 +174,15 @@ func richMessages(ctx context.Context, q store.Querier, reader pgtype.UUID, msgs
 		}
 		msgs[index[uuid(p.MessageID)]].LinkPreview = lp
 	}
+	unfurls, err := q.ListUnfurls(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, u := range unfurls {
+		i := index[uuid(u.MessageID)]
+		msgs[i].Unfurl = unfurlAPI(u.Url, u.Attachments, u.AppUserID, u.AppName)
+		msgs[i].LinkPreview = nil
+	}
 	var stickerIDs []pgtype.UUID
 	var burned []pgtype.UUID
 	for _, m := range msgs {
@@ -234,6 +243,7 @@ func hideBurn(m *api.Message) {
 	m.Body = ""
 	m.Mentions = []api.Author{}
 	m.LinkPreview = nil
+	m.Unfurl = nil
 	if m.Burn != nil {
 		m.Burn.Hidden = true
 	}
@@ -363,6 +373,7 @@ type LinkPreviewEvent struct {
 	ChannelID string           `json:"channel_id"`
 	MessageID string           `json:"message_id"`
 	Preview   *api.LinkPreview `json:"link_preview"`
+	Unfurl    *api.Unfurl      `json:"unfurl,omitempty"`
 }
 
 // HideLinkPreview implements api.ServerInterface.

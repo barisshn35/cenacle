@@ -1946,6 +1946,7 @@ func (e SpillageReportStatus) Valid() bool {
 
 // Defines values for TabKind.
 const (
+	TabKindApp    TabKind = "app"
 	TabKindCanvas TabKind = "canvas"
 	TabKindLink   TabKind = "link"
 	TabKindList   TabKind = "list"
@@ -1954,6 +1955,8 @@ const (
 // Valid indicates whether the value is a known member of the TabKind enum.
 func (e TabKind) Valid() bool {
 	switch e {
+	case TabKindApp:
+		return true
 	case TabKindCanvas:
 		return true
 	case TabKindLink:
@@ -1967,6 +1970,7 @@ func (e TabKind) Valid() bool {
 
 // Defines values for TabInputKind.
 const (
+	TabInputKindApp    TabInputKind = "app"
 	TabInputKindCanvas TabInputKind = "canvas"
 	TabInputKindLink   TabInputKind = "link"
 	TabInputKindList   TabInputKind = "list"
@@ -1975,6 +1979,8 @@ const (
 // Valid indicates whether the value is a known member of the TabInputKind enum.
 func (e TabInputKind) Valid() bool {
 	switch e {
+	case TabInputKindApp:
+		return true
 	case TabInputKindCanvas:
 		return true
 	case TabInputKindLink:
@@ -3134,6 +3140,29 @@ type AdminWorkspace struct {
 	Name      string             `json:"name"`
 }
 
+// App defines model for App.
+type App struct {
+	BotId          openapi_types.UUID `json:"bot_id"`
+	Commands       []CommandInfo      `json:"commands"`
+	Description    string             `json:"description"`
+	LinkDomains    []string           `json:"link_domains"`
+	MessageActions []MessageActionDef `json:"message_actions"`
+	Name           string             `json:"name"`
+	UserId         openapi_types.UUID `json:"user_id"`
+	Views          bool               `json:"views"`
+}
+
+// AppView A page an app drew for the person.
+type AppView struct {
+	AppName     string             `json:"app_name"`
+	Attachments []Attachment       `json:"attachments"`
+	BotId       openapi_types.UUID `json:"bot_id"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Text Markdown.
+	Text string `json:"text"`
+}
+
 // Appearance defines model for Appearance.
 type Appearance struct {
 	Code struct {
@@ -3482,6 +3511,18 @@ type Bot struct {
 	// SocketMode The bot receives events, commands and interactions over its WebSocket connection.
 	SocketMode bool               `json:"socket_mode"`
 	UserId     openapi_types.UUID `json:"user_id"`
+}
+
+// BotFeatures defines model for BotFeatures.
+type BotFeatures struct {
+	// LinkDomains Links to these domains and their subdomains are offered to the bot to draw as cards.
+	LinkDomains []string `json:"link_domains"`
+
+	// MessageActions Listed under Apps in every message's menu, in this order.
+	MessageActions []MessageActionDef `json:"message_actions"`
+
+	// Views The bot has a home in the conversation with it and can be a channel tab.
+	Views bool `json:"views"`
 }
 
 // BotToken defines model for BotToken.
@@ -4498,6 +4539,9 @@ type InteractionResult struct {
 
 	// Text A note for the person only.
 	Text *string `json:"text,omitempty"`
+
+	// View A page an app drew for the person.
+	View *AppView `json:"view,omitempty"`
 }
 
 // Invite defines model for Invite.
@@ -4838,6 +4882,9 @@ type Message struct {
 
 	// Title A forum post's title.
 	Title *string `json:"title,omitempty"`
+
+	// Unfurl Cards an app drew for the message's first link (shown instead of its preview).
+	Unfurl *Unfurl `json:"unfurl,omitempty"`
 }
 
 // MessagePriority The message's priority (none when standard).
@@ -4852,6 +4899,13 @@ type MessageAck struct {
 
 	// People Who acknowledged it, first first (up to 50).
 	People []Author `json:"people"`
+}
+
+// MessageActionDef defines model for MessageActionDef.
+type MessageActionDef struct {
+	ActionId    string `json:"action_id"`
+	Description string `json:"description"`
+	Label       string `json:"label"`
 }
 
 // MessageEdit defines model for MessageEdit.
@@ -5655,6 +5709,7 @@ type SyncedDraftsPolicy struct {
 
 // Tab defines model for Tab.
 type Tab struct {
+	BotId     *openapi_types.UUID `json:"bot_id,omitempty"`
 	CanDelete bool                `json:"can_delete"`
 	CanvasId  *openapi_types.UUID `json:"canvas_id,omitempty"`
 	ChannelId openapi_types.UUID  `json:"channel_id"`
@@ -5677,6 +5732,9 @@ type TabKind string
 type TabInput struct {
 	// BoardColumn A list tab: a status or select column to group the board by.
 	BoardColumn *string `json:"board_column,omitempty"`
+
+	// BotId An app tab: the app (one with views).
+	BotId *openapi_types.UUID `json:"bot_id,omitempty"`
 
 	// Columns A list tab: its columns (none: rows with a title only).
 	Columns *[]ListColumn `json:"columns,omitempty"`
@@ -5741,6 +5799,14 @@ type UITexts struct {
 
 	// Texts Replaced texts, by language and key.
 	Texts map[string]map[string]string `json:"texts"`
+}
+
+// Unfurl Cards an app drew for the message's first link (shown instead of its preview).
+type Unfurl struct {
+	AppName     string             `json:"app_name"`
+	AppUserId   openapi_types.UUID `json:"app_user_id"`
+	Attachments []Attachment       `json:"attachments"`
+	Url         string             `json:"url"`
 }
 
 // User defines model for User.
@@ -6063,6 +6129,15 @@ type SetWebAppJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// RunAppViewActionJSONBody defines parameters for RunAppViewAction.
+type RunAppViewActionJSONBody struct {
+	ActionId   string `json:"action_id"`
+	Attachment int    `json:"attachment"`
+
+	// Value The menu option chosen.
+	Value *string `json:"value,omitempty"`
+}
+
 // BackchannelLogoutFormdataBody defines parameters for BackchannelLogout.
 type BackchannelLogoutFormdataBody struct {
 	LogoutToken string `form:"logout_token" json:"logout_token"`
@@ -6263,6 +6338,11 @@ type SummarizeChannelJSONBody struct {
 	RootId *openapi_types.UUID `json:"root_id,omitempty"`
 }
 
+// OpenAppViewJSONBody defines parameters for OpenAppView.
+type OpenAppViewJSONBody struct {
+	TabId *openapi_types.UUID `json:"tab_id,omitempty"`
+}
+
 // SetChannelCategoryJSONBody defines parameters for SetChannelCategory.
 type SetChannelCategoryJSONBody struct {
 	// CategoryId null takes the channel out of its category.
@@ -6374,6 +6454,12 @@ type RunMessageActionJSONBody struct {
 
 	// Value The menu option chosen.
 	Value *string `json:"value,omitempty"`
+}
+
+// RunAppMessageActionJSONBody defines parameters for RunAppMessageAction.
+type RunAppMessageActionJSONBody struct {
+	ActionId string             `json:"action_id"`
+	BotId    openapi_types.UUID `json:"bot_id"`
 }
 
 // ReplaceAttachmentsJSONBody defines parameters for ReplaceAttachments.
@@ -7116,6 +7202,9 @@ type EraseUserJSONRequestBody EraseUserJSONBody
 // SetWebAppJSONRequestBody defines body for SetWebApp for application/json ContentType.
 type SetWebAppJSONRequestBody SetWebAppJSONBody
 
+// RunAppViewActionJSONRequestBody defines body for RunAppViewAction for application/json ContentType.
+type RunAppViewActionJSONRequestBody RunAppViewActionJSONBody
+
 // BackchannelLogoutFormdataRequestBody defines body for BackchannelLogout for application/x-www-form-urlencoded ContentType.
 type BackchannelLogoutFormdataRequestBody BackchannelLogoutFormdataBody
 
@@ -7133,6 +7222,9 @@ type UpdateBotJSONRequestBody UpdateBotJSONBody
 
 // CreateBotCommandJSONRequestBody defines body for CreateBotCommand for application/json ContentType.
 type CreateBotCommandJSONRequestBody CreateBotCommandJSONBody
+
+// SetBotFeaturesJSONRequestBody defines body for SetBotFeatures for application/json ContentType.
+type SetBotFeaturesJSONRequestBody = BotFeatures
 
 // SetBotInteractionsJSONRequestBody defines body for SetBotInteractions for application/json ContentType.
 type SetBotInteractionsJSONRequestBody SetBotInteractionsJSONBody
@@ -7188,6 +7280,9 @@ type UpdateChannelJSONRequestBody = ChannelUpdate
 // SummarizeChannelJSONRequestBody defines body for SummarizeChannel for application/json ContentType.
 type SummarizeChannelJSONRequestBody SummarizeChannelJSONBody
 
+// OpenAppViewJSONRequestBody defines body for OpenAppView for application/json ContentType.
+type OpenAppViewJSONRequestBody OpenAppViewJSONBody
+
 // SetChannelCategoryJSONRequestBody defines body for SetChannelCategory for application/json ContentType.
 type SetChannelCategoryJSONRequestBody SetChannelCategoryJSONBody
 
@@ -7229,6 +7324,9 @@ type EditMessageJSONRequestBody EditMessageJSONBody
 
 // RunMessageActionJSONRequestBody defines body for RunMessageAction for application/json ContentType.
 type RunMessageActionJSONRequestBody RunMessageActionJSONBody
+
+// RunAppMessageActionJSONRequestBody defines body for RunAppMessageAction for application/json ContentType.
+type RunAppMessageActionJSONRequestBody RunAppMessageActionJSONBody
 
 // ReplaceAttachmentsJSONRequestBody defines body for ReplaceAttachments for application/json ContentType.
 type ReplaceAttachmentsJSONRequestBody ReplaceAttachmentsJSONBody
@@ -7753,6 +7851,12 @@ type ServerInterface interface {
 	// AdminListWorkspaces Every workspace with its size (instance administrators)
 	// (GET /api/admin/workspaces)
 	AdminListWorkspaces(w http.ResponseWriter, r *http.Request)
+	// RunAppViewAction Press a button or choose in a menu of an app's page
+	// (POST /api/app-views/{view_id}/actions)
+	RunAppViewAction(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID)
+	// OpenAppConversation The person's conversation with an app (made when needed)
+	// (POST /api/apps/{bot_id}/conversation)
+	OpenAppConversation(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
 	// DownloadArchiveExport Download a daily archive export (owners)
 	// (GET /api/archive-exports/{export_id})
 	DownloadArchiveExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID)
@@ -7801,6 +7905,12 @@ type ServerInterface interface {
 	// ResendDelivery Send a delivery again
 	// (POST /api/bots/{bot_id}/deliveries/{delivery_id}/resend)
 	ResendDelivery(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID, deliveryId openapi_types.UUID)
+	// GetBotFeatures A bot's message actions, claimed link domains and views
+	// (GET /api/bots/{bot_id}/features)
+	GetBotFeatures(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
+	// SetBotFeatures Replace a bot's message actions, claimed link domains and views
+	// (PUT /api/bots/{bot_id}/features)
+	SetBotFeatures(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
 	// DeleteBotInteractions Stop sending the bot interactions
 	// (DELETE /api/bots/{bot_id}/interactions)
 	DeleteBotInteractions(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID)
@@ -7927,6 +8037,9 @@ type ServerInterface interface {
 	// SummarizeChannel Summarize a channel's recent messages, or a thread (members; shown only to the asker)
 	// (POST /api/channels/{channel_id}/ai/summary)
 	SummarizeChannel(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID)
+	// OpenAppView Open an app's page, its home or a channel tab
+	// (POST /api/channels/{channel_id}/app-view)
+	OpenAppView(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID)
 	// ArchiveChannel Archive a channel (channel managers)
 	// (POST /api/channels/{channel_id}/archive)
 	ArchiveChannel(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID)
@@ -8020,6 +8133,9 @@ type ServerInterface interface {
 	// RunMessageAction Press a button or choose in a menu of a bot's card
 	// (POST /api/channels/{channel_id}/messages/{message_id}/actions)
 	RunMessageAction(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, messageId openapi_types.UUID)
+	// RunAppMessageAction Send a message to an app with one of its message actions
+	// (POST /api/channels/{channel_id}/messages/{message_id}/app-actions)
+	RunAppMessageAction(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, messageId openapi_types.UUID)
 	// ReplaceAttachments Replace the cards of your message (live cards)
 	// (PUT /api/channels/{channel_id}/messages/{message_id}/attachments)
 	ReplaceAttachments(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, messageId openapi_types.UUID)
@@ -8098,7 +8214,7 @@ type ServerInterface interface {
 	// ListChannelTabs The tabs of a channel, in order (members)
 	// (GET /api/channels/{channel_id}/tabs)
 	ListChannelTabs(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID)
-	// CreateChannelTab Add a canvas, a list or a link (people who can post)
+	// CreateChannelTab Add a canvas, a list, a link or an app (people who can post)
 	// (POST /api/channels/{channel_id}/tabs)
 	CreateChannelTab(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID)
 	// SetConversationTitle Name a group conversation (its people)
@@ -8632,6 +8748,9 @@ type ServerInterface interface {
 	// SetWorkspaceAppearance The workspace's default theme preset and font template (owners and admins)
 	// (PUT /api/workspaces/{workspace_id}/appearance)
 	SetWorkspaceAppearance(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListApps The workspace's apps and what they offer (members, not guests)
+	// (GET /api/workspaces/{workspace_id}/apps)
+	ListApps(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// ExportArchive The workspace's messages of a period in an archive format (owners)
 	// (GET /api/workspaces/{workspace_id}/archive)
 	ExportArchive(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ExportArchiveParams)
@@ -9127,6 +9246,18 @@ func (_ Unimplemented) AdminListWorkspaces(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RunAppViewAction Press a button or choose in a menu of an app's page
+// (POST /api/app-views/{view_id}/actions)
+func (_ Unimplemented) RunAppViewAction(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OpenAppConversation The person's conversation with an app (made when needed)
+// (POST /api/apps/{bot_id}/conversation)
+func (_ Unimplemented) OpenAppConversation(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DownloadArchiveExport Download a daily archive export (owners)
 // (GET /api/archive-exports/{export_id})
 func (_ Unimplemented) DownloadArchiveExport(w http.ResponseWriter, r *http.Request, exportId openapi_types.UUID) {
@@ -9220,6 +9351,18 @@ func (_ Unimplemented) DeleteBotCommand(w http.ResponseWriter, r *http.Request, 
 // ResendDelivery Send a delivery again
 // (POST /api/bots/{bot_id}/deliveries/{delivery_id}/resend)
 func (_ Unimplemented) ResendDelivery(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID, deliveryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBotFeatures A bot's message actions, claimed link domains and views
+// (GET /api/bots/{bot_id}/features)
+func (_ Unimplemented) GetBotFeatures(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetBotFeatures Replace a bot's message actions, claimed link domains and views
+// (PUT /api/bots/{bot_id}/features)
+func (_ Unimplemented) SetBotFeatures(w http.ResponseWriter, r *http.Request, botId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9475,6 +9618,12 @@ func (_ Unimplemented) SummarizeChannel(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// OpenAppView Open an app's page, its home or a channel tab
+// (POST /api/channels/{channel_id}/app-view)
+func (_ Unimplemented) OpenAppView(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ArchiveChannel Archive a channel (channel managers)
 // (POST /api/channels/{channel_id}/archive)
 func (_ Unimplemented) ArchiveChannel(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID) {
@@ -9661,6 +9810,12 @@ func (_ Unimplemented) RunMessageAction(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RunAppMessageAction Send a message to an app with one of its message actions
+// (POST /api/channels/{channel_id}/messages/{message_id}/app-actions)
+func (_ Unimplemented) RunAppMessageAction(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, messageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ReplaceAttachments Replace the cards of your message (live cards)
 // (PUT /api/channels/{channel_id}/messages/{message_id}/attachments)
 func (_ Unimplemented) ReplaceAttachments(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID, messageId openapi_types.UUID) {
@@ -9817,7 +9972,7 @@ func (_ Unimplemented) ListChannelTabs(w http.ResponseWriter, r *http.Request, c
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateChannelTab Add a canvas, a list or a link (people who can post)
+// CreateChannelTab Add a canvas, a list, a link or an app (people who can post)
 // (POST /api/channels/{channel_id}/tabs)
 func (_ Unimplemented) CreateChannelTab(w http.ResponseWriter, r *http.Request, channelId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -10882,6 +11037,12 @@ func (_ Unimplemented) ComposeWithAI(w http.ResponseWriter, r *http.Request, wor
 // SetWorkspaceAppearance The workspace's default theme preset and font template (owners and admins)
 // (PUT /api/workspaces/{workspace_id}/appearance)
 func (_ Unimplemented) SetWorkspaceAppearance(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListApps The workspace's apps and what they offer (members, not guests)
+// (GET /api/workspaces/{workspace_id}/apps)
+func (_ Unimplemented) ListApps(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12312,6 +12473,58 @@ func (siw *ServerInterfaceWrapper) AdminListWorkspaces(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// RunAppViewAction operation middleware
+func (siw *ServerInterfaceWrapper) RunAppViewAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "view_id" -------------
+	var viewId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "view_id", chi.URLParam(r, "view_id"), &viewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunAppViewAction(w, r, viewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenAppConversation operation middleware
+func (siw *ServerInterfaceWrapper) OpenAppConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "bot_id" -------------
+	var botId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot_id", chi.URLParam(r, "bot_id"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenAppConversation(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DownloadArchiveExport operation middleware
 func (siw *ServerInterfaceWrapper) DownloadArchiveExport(w http.ResponseWriter, r *http.Request) {
 
@@ -12757,6 +12970,58 @@ func (siw *ServerInterfaceWrapper) ResendDelivery(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResendDelivery(w, r, botId, deliveryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBotFeatures operation middleware
+func (siw *ServerInterfaceWrapper) GetBotFeatures(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "bot_id" -------------
+	var botId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot_id", chi.URLParam(r, "bot_id"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBotFeatures(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBotFeatures operation middleware
+func (siw *ServerInterfaceWrapper) SetBotFeatures(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "bot_id" -------------
+	var botId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bot_id", chi.URLParam(r, "bot_id"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bot_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBotFeatures(w, r, botId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13949,6 +14214,32 @@ func (siw *ServerInterfaceWrapper) SummarizeChannel(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// OpenAppView operation middleware
+func (siw *ServerInterfaceWrapper) OpenAppView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channel_id" -------------
+	var channelId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channel_id", chi.URLParam(r, "channel_id"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenAppView(w, r, channelId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ArchiveChannel operation middleware
 func (siw *ServerInterfaceWrapper) ArchiveChannel(w http.ResponseWriter, r *http.Request) {
 
@@ -14904,6 +15195,41 @@ func (siw *ServerInterfaceWrapper) RunMessageAction(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RunMessageAction(w, r, channelId, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunAppMessageAction operation middleware
+func (siw *ServerInterfaceWrapper) RunAppMessageAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channel_id" -------------
+	var channelId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channel_id", chi.URLParam(r, "channel_id"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message_id" -------------
+	var messageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", chi.URLParam(r, "message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunAppMessageAction(w, r, channelId, messageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20190,6 +20516,32 @@ func (siw *ServerInterfaceWrapper) SetWorkspaceAppearance(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ListApps operation middleware
+func (siw *ServerInterfaceWrapper) ListApps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApps(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportArchive operation middleware
 func (siw *ServerInterfaceWrapper) ExportArchive(w http.ResponseWriter, r *http.Request) {
 
@@ -23047,6 +23399,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/bots/{bot_id}/interactions", wrapper.SetBotInteractions)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/apps", wrapper.ListApps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/apps/{bot_id}/conversation", wrapper.OpenAppConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/bots/{bot_id}/features", wrapper.GetBotFeatures)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/bots/{bot_id}/features", wrapper.SetBotFeatures)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/bots/{bot_id}/tokens/{token_id}/rotate", wrapper.RotateBotToken)
 	})
 	r.Group(func(r chi.Router) {
@@ -23117,6 +23481,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/channels/{channel_id}/messages/{message_id}/actions", wrapper.RunMessageAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/channels/{channel_id}/messages/{message_id}/app-actions", wrapper.RunAppMessageAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/channels/{channel_id}/app-view", wrapper.OpenAppView)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/app-views/{view_id}/actions", wrapper.RunAppViewAction)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/dialogs/{dialog_id}", wrapper.SubmitDialog)

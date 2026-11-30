@@ -636,6 +636,9 @@ func (p Purger) PurgeDeleted(ctx context.Context) (int64, error) {
 	if _, err := p.Queries.PurgeDialogs(ctx); err != nil {
 		return 0, err
 	}
+	if _, err := p.Queries.PurgeAppViews(ctx); err != nil {
+		return 0, err
+	}
 	return p.Queries.PurgeDeletedMessages(ctx, interval(RestoreWindow))
 }
 

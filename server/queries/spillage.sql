@@ -58,7 +58,9 @@ WITH m AS (
    -- Queued bot and federation deliveries carry it too (the deletion that
    -- follows names no content, so it still goes).
    deliveries AS (DELETE FROM event_deliveries d WHERE d.message_id = @id RETURNING 1),
-   federated AS (DELETE FROM federation_deliveries f WHERE f.message_id = @id RETURNING 1)
+   federated AS (DELETE FROM federation_deliveries f WHERE f.message_id = @id RETURNING 1),
+   -- An app's cards for the message's link may quote what it links to.
+   unfurls AS (DELETE FROM message_unfurls u WHERE u.message_id = @id RETURNING 1)
 SELECT (SELECT count(*) FROM m)::int AS redacted, (SELECT count(*) FROM edits)::int AS edits,
        (SELECT count(*) FROM reactions)::int AS reactions, (SELECT count(*) FROM mentions)::int AS mentions,
        (SELECT count(*) FROM saved)::int AS saved, (SELECT count(*) FROM reminders)::int AS reminders,

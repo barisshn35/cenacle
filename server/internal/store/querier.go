@@ -215,6 +215,7 @@ type Querier interface {
 	CountWorkspaceOwners(ctx context.Context, workspaceID pgtype.UUID) (int64, error)
 	CreateActiveSharedChannel(ctx context.Context, arg CreateActiveSharedChannelParams) (SharedChannel, error)
 	CreateAdminRole(ctx context.Context, arg CreateAdminRoleParams) (AdminRole, error)
+	CreateAppView(ctx context.Context, arg CreateAppViewParams) (pgtype.UUID, error)
 	CreateArchiveExport(ctx context.Context, arg CreateArchiveExportParams) (ArchiveExport, error)
 	// Assistants over MCP (ADR 0056).
 	CreateAssistantToken(ctx context.Context, arg CreateAssistantTokenParams) (CreateAssistantTokenRow, error)
@@ -297,9 +298,14 @@ type Querier interface {
 	DeleteAdminRole(ctx context.Context, id pgtype.UUID) (AdminRole, error)
 	// The installation keeps drafts on devices only from now on.
 	DeleteAllDrafts(ctx context.Context) (int64, error)
+	// DeleteAppTabs removes a bot's channel tabs (its views were switched off)
+	// and returns their channels.
+	DeleteAppTabs(ctx context.Context, botID pgtype.UUID) ([]pgtype.UUID, error)
 	DeleteAssistantDraft(ctx context.Context, arg DeleteAssistantDraftParams) (int64, error)
 	DeleteAutomodRule(ctx context.Context, id pgtype.UUID) (int64, error)
 	DeleteBanner(ctx context.Context) error
+	DeleteBotLinkDomains(ctx context.Context, botID pgtype.UUID) error
+	DeleteBotMessageActions(ctx context.Context, botID pgtype.UUID) error
 	DeleteCalendarFeed(ctx context.Context, userID pgtype.UUID) (int64, error)
 	DeleteCanvas(ctx context.Context, id pgtype.UUID) error
 	DeleteCategory(ctx context.Context, id pgtype.UUID) (int64, error)
@@ -359,6 +365,7 @@ type Querier interface {
 	DeleteSubscription(ctx context.Context, arg DeleteSubscriptionParams) (int64, error)
 	DeleteUITexts(ctx context.Context, locale string) error
 	DeleteUnattachedFile(ctx context.Context, arg DeleteUnattachedFileParams) (File, error)
+	DeleteUnfurl(ctx context.Context, messageID pgtype.UUID) error
 	DeleteUserFont(ctx context.Context, arg DeleteUserFontParams) (int64, error)
 	DeleteUserGIF(ctx context.Context, arg DeleteUserGIFParams) (int64, error)
 	DeleteUserOAuthGrant(ctx context.Context, arg DeleteUserOAuthGrantParams) (pgtype.UUID, error)
@@ -505,6 +512,9 @@ type Querier interface {
 	// GetActiveWebhook returns a webhook of an enabled bot with the bot's user.
 	GetActiveWebhook(ctx context.Context, tokenHash []byte) (GetActiveWebhookRow, error)
 	GetAdminRole(ctx context.Context, id pgtype.UUID) (AdminRole, error)
+	// GetAppBot returns a workspace's enabled bot that takes interactions.
+	GetAppBot(ctx context.Context, id pgtype.UUID) (GetAppBotRow, error)
+	GetAppView(ctx context.Context, arg GetAppViewParams) (GetAppViewRow, error)
 	GetAppearance(ctx context.Context, userID pgtype.UUID) ([]byte, error)
 	GetArchiveExport(ctx context.Context, id pgtype.UUID) (ArchiveExport, error)
 	GetAssistantsEnabled(ctx context.Context) (bool, error)
@@ -513,6 +523,8 @@ type Querier interface {
 	// ------------------------------------------------------- banner and terms ---
 	GetBanner(ctx context.Context) (InstanceBanner, error)
 	GetBot(ctx context.Context, id pgtype.UUID) (GetBotRow, error)
+	GetBotByUser(ctx context.Context, userID pgtype.UUID) (Bot, error)
+	GetBotMessageAction(ctx context.Context, arg GetBotMessageActionParams) (BotMessageAction, error)
 	GetBotToken(ctx context.Context, arg GetBotTokenParams) (BotToken, error)
 	GetCalendarFeed(ctx context.Context, userID pgtype.UUID) (time.Time, error)
 	// SPDX-License-Identifier: AGPL-3.0-only
@@ -556,6 +568,8 @@ type Querier interface {
 	GetInteractiveBot(ctx context.Context, userID pgtype.UUID) (GetInteractiveBotRow, error)
 	GetInviteByHash(ctx context.Context, tokenHash []byte) (GetInviteByHashRow, error)
 	GetLegalHold(ctx context.Context, id pgtype.UUID) (LegalHold, error)
+	// GetLinkMessage returns what the link job needs to offer a link to a bot.
+	GetLinkMessage(ctx context.Context, id pgtype.UUID) (GetLinkMessageRow, error)
 	GetLinkPreview(ctx context.Context, url string) (LinkPreview, error)
 	GetList(ctx context.Context, id pgtype.UUID) (List, error)
 	GetListItem(ctx context.Context, id pgtype.UUID) (ListItem, error)
@@ -643,6 +657,8 @@ type Querier interface {
 	InCall(ctx context.Context, arg InCallParams) (bool, error)
 	InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) error
 	InsertBackup(ctx context.Context, arg InsertBackupParams) (pgtype.UUID, error)
+	InsertBotLinkDomain(ctx context.Context, arg InsertBotLinkDomainParams) error
+	InsertBotMessageAction(ctx context.Context, arg InsertBotMessageActionParams) error
 	InsertDocUpdate(ctx context.Context, arg InsertDocUpdateParams) error
 	InsertDocVersion(ctx context.Context, arg InsertDocVersionParams) (InsertDocVersionRow, error)
 	InsertMLSCommit(ctx context.Context, arg InsertMLSCommitParams) error
@@ -658,6 +674,7 @@ type Querier interface {
 	// InstanceCounts summarizes the installation (support bundle, status).
 	InstanceCounts(ctx context.Context) (InstanceCountsRow, error)
 	IsChannelImported(ctx context.Context, channelID pgtype.UUID) (bool, error)
+	IsChannelMember(ctx context.Context, arg IsChannelMemberParams) (bool, error)
 	IsWorkspaceImported(ctx context.Context, workspaceID pgtype.UUID) (bool, error)
 	JoinChannelViaGroup(ctx context.Context, arg JoinChannelViaGroupParams) (int64, error)
 	// JoinDefaultChannels makes a user a member of every default channel of the
@@ -687,6 +704,9 @@ type Querier interface {
 	// LeaveWorkspacesViaGroup takes back group-given memberships no group gives
 	// any more (and the person's channels there); it returns those workspaces.
 	LeaveWorkspacesViaGroup(ctx context.Context, arg LeaveWorkspacesViaGroupParams) ([]pgtype.UUID, error)
+	// LinkDomainBot returns the bot with the most specific claim on one of the
+	// given domains (a host and its parents) in a workspace.
+	LinkDomainBot(ctx context.Context, arg LinkDomainBotParams) (LinkDomainBotRow, error)
 	// ListAcks returns who acknowledged messages, in the order they did.
 	ListAcks(ctx context.Context, messageIds []pgtype.UUID) ([]ListAcksRow, error)
 	// ListActiveCallsForUser lists the calls that have not ended in the channels
@@ -703,6 +723,9 @@ type Querier interface {
 	// ListAllChannels returns the public channels of a workspace and its private
 	// channels the user belongs to, with the user's role ('' when not a member).
 	ListAllChannels(ctx context.Context, arg ListAllChannelsParams) ([]ListAllChannelsRow, error)
+	// ListApps lists a workspace's enabled bots other than its own, for the
+	// directory.
+	ListApps(ctx context.Context, workspaceID pgtype.UUID) ([]ListAppsRow, error)
 	ListArchiveExports(ctx context.Context, workspaceID pgtype.UUID) ([]ArchiveExport, error)
 	// ListAssignedItems returns the open list rows assigned to a person in the
 	// channels of a workspace they belong to, the soonest due first.
@@ -716,6 +739,9 @@ type Querier interface {
 	// escrow command.
 	ListBackupsForEscrow(ctx context.Context, arg ListBackupsForEscrowParams) ([]ListBackupsForEscrowRow, error)
 	ListBotCommands(ctx context.Context, botID pgtype.UUID) ([]SlashCommand, error)
+	ListBotLinkDomains(ctx context.Context, botID pgtype.UUID) ([]string, error)
+	// App surfaces (ADR 0065): message actions, link cards, views, the directory.
+	ListBotMessageActions(ctx context.Context, botID pgtype.UUID) ([]BotMessageAction, error)
 	ListBotTokens(ctx context.Context, botID pgtype.UUID) ([]BotToken, error)
 	ListBots(ctx context.Context, workspaceID pgtype.UUID) ([]ListBotsRow, error)
 	ListBurnReveals(ctx context.Context, arg ListBurnRevealsParams) ([]ListBurnRevealsRow, error)
@@ -870,6 +896,8 @@ type Querier interface {
 	// ListTriggeredWorkflows returns the enabled workflows of a kind that watch a channel.
 	ListTriggeredWorkflows(ctx context.Context, arg ListTriggeredWorkflowsParams) ([]Workflow, error)
 	ListUITexts(ctx context.Context) ([]ListUITextsRow, error)
+	// ListUnfurls returns the link cards to show on messages.
+	ListUnfurls(ctx context.Context, messageIds []pgtype.UUID) ([]ListUnfurlsRow, error)
 	// ListUnreadMessages returns, for each channel of a workspace with unread
 	// messages, its 20 latest unread messages of others.
 	ListUnreadMessages(ctx context.Context, arg ListUnreadMessagesParams) ([]ListUnreadMessagesRow, error)
@@ -899,10 +927,12 @@ type Querier interface {
 	// ListWorkspaceCommands returns the custom commands of a workspace whose bot is enabled.
 	ListWorkspaceCommands(ctx context.Context, workspaceID pgtype.UUID) ([]SlashCommand, error)
 	ListWorkspaceGroupMappings(ctx context.Context, workspaceID pgtype.UUID) ([]WorkspaceGroupMapping, error)
+	ListWorkspaceLinkDomains(ctx context.Context, workspaceID pgtype.UUID) ([]ListWorkspaceLinkDomainsRow, error)
 	// ListWorkspaceMemberChannels returns the channels and conversations of a workspace
 	// the user belongs to.
 	ListWorkspaceMemberChannels(ctx context.Context, arg ListWorkspaceMemberChannelsParams) ([]pgtype.UUID, error)
 	ListWorkspaceMembers(ctx context.Context, workspaceID pgtype.UUID) ([]ListWorkspaceMembersRow, error)
+	ListWorkspaceMessageActions(ctx context.Context, workspaceID pgtype.UUID) ([]BotMessageAction, error)
 	ListWorkspaceNotificationPrefs(ctx context.Context, userID pgtype.UUID) ([]ListWorkspaceNotificationPrefsRow, error)
 	LocalMessageOf(ctx context.Context, arg LocalMessageOfParams) (pgtype.UUID, error)
 	LockCall(ctx context.Context, id pgtype.UUID) (Call, error)
@@ -1025,6 +1055,7 @@ type Querier interface {
 	PruneMeetingReminders(ctx context.Context) error
 	// PruneOAuth removes requests, codes and tokens that can no longer be used.
 	PruneOAuth(ctx context.Context) error
+	PurgeAppViews(ctx context.Context) (int64, error)
 	// PurgeBurned removes burn-on-read messages every other member has read and
 	// whose time is up, and any older than a week. Messages a legal hold keeps are
 	// deleted for people instead (and stay for eDiscovery).
@@ -1172,6 +1203,7 @@ type Querier interface {
 	SaveDocSnapshot(ctx context.Context, arg SaveDocSnapshotParams) error
 	SaveGroupRenameCursor(ctx context.Context, cursor int64) error
 	SaveSticker(ctx context.Context, arg SaveStickerParams) error
+	SaveUnfurl(ctx context.Context, arg SaveUnfurlParams) error
 	SaveWorkflowRun(ctx context.Context, arg SaveWorkflowRunParams) error
 	// SearchCanvases finds canvases of the user's channels by their text.
 	SearchCanvases(ctx context.Context, arg SearchCanvasesParams) ([]SearchCanvasesRow, error)
@@ -1222,6 +1254,7 @@ type Querier interface {
 	SetBotInteractions(ctx context.Context, arg SetBotInteractionsParams) error
 	// Socket mode (ADR 0061).
 	SetBotSocketMode(ctx context.Context, arg SetBotSocketModeParams) error
+	SetBotViews(ctx context.Context, arg SetBotViewsParams) error
 	SetCalendarFeed(ctx context.Context, arg SetCalendarFeedParams) error
 	SetCallCaptions(ctx context.Context, arg SetCallCaptionsParams) (Call, error)
 	// SetCallHand raises (keeping the first time) or lowers the hand of a user's
@@ -1346,6 +1379,7 @@ type Querier interface {
 	UnsaveSticker(ctx context.Context, arg UnsaveStickerParams) error
 	UnshareChannel(ctx context.Context, arg UnshareChannelParams) error
 	UpdateAdminRole(ctx context.Context, arg UpdateAdminRoleParams) (AdminRole, error)
+	UpdateAppView(ctx context.Context, arg UpdateAppViewParams) error
 	UpdateAutomodRule(ctx context.Context, arg UpdateAutomodRuleParams) (AutomodRule, error)
 	UpdateBot(ctx context.Context, arg UpdateBotParams) error
 	UpdateCallSettings(ctx context.Context, arg UpdateCallSettingsParams) error

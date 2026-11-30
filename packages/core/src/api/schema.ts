@@ -3147,6 +3147,67 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/workspaces/{workspace_id}/apps': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    /** The workspace's apps and what they offer (members, not guests) */
+    get: operations['listApps'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/apps/{bot_id}/conversation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** The person's conversation with an app (made when needed) */
+    post: operations['openAppConversation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/bots/{bot_id}/features': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    /** A bot's message actions, claimed link domains and views */
+    get: operations['getBotFeatures'];
+    /**
+     * Replace a bot's message actions, claimed link domains and views
+     * @description The bot needs an interactions address or socket mode for any of them.
+     */
+    put: operations['setBotFeatures'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/bots/{bot_id}/tokens/{token_id}/rotate': {
     parameters: {
       query?: never;
@@ -3583,6 +3644,73 @@ export interface paths {
      *     answer with a note for the person, or open a dialog.
      */
     post: operations['runMessageAction'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/channels/{channel_id}/messages/{message_id}/app-actions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        channel_id: string;
+        message_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send a message to an app with one of its message actions
+     * @description Cenacle sends the app a signed `message_action` request with the message (its text,
+     *     author, time, thread and file names). Not in end-to-end encrypted channels, nor on
+     *     burn-on-read or deleted messages.
+     */
+    post: operations['runAppMessageAction'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/channels/{channel_id}/app-view': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        channel_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open an app's page, its home or a channel tab
+     * @description With `tab_id`, the channel's app tab; without, the home of the app in the person's
+     *     conversation with it. The app draws the page for the person now (`view_open`).
+     */
+    post: operations['openAppView'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/app-views/{view_id}/actions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Press a button or choose in a menu of an app's page */
+    post: operations['runAppViewAction'];
     delete?: never;
     options?: never;
     head?: never;
@@ -5471,7 +5599,7 @@ export interface paths {
     /** The tabs of a channel, in order (members) */
     get: operations['listChannelTabs'];
     put?: never;
-    /** Add a canvas, a list or a link (people who can post) */
+    /** Add a canvas, a list, a link or an app (people who can post) */
     post: operations['createChannelTab'];
     delete?: never;
     options?: never;
@@ -6376,10 +6504,15 @@ export interface components {
     };
     TabInput: {
       /** @enum {string} */
-      kind: 'canvas' | 'list' | 'link';
+      kind: 'canvas' | 'list' | 'link' | 'app';
       title: string;
       /** @description A link tab: an http(s) address. */
       url?: string;
+      /**
+       * Format: uuid
+       * @description An app tab: the app (one with views).
+       */
+      bot_id?: string;
       /** @description A list tab: its columns (none: rows with a title only). */
       columns?: components['schemas']['ListColumn'][];
       /** @description A list tab: a status or select column to group the board by. */
@@ -6391,9 +6524,11 @@ export interface components {
       /** Format: uuid */
       channel_id: string;
       /** @enum {string} */
-      kind: 'canvas' | 'list' | 'link';
+      kind: 'canvas' | 'list' | 'link' | 'app';
       title: string;
       url?: string;
+      /** Format: uuid */
+      bot_id?: string;
       /** Format: uuid */
       canvas_id?: string;
       /** Format: uuid */
@@ -7126,6 +7261,50 @@ export interface components {
       /** @description Where the bot receives button presses, menu choices and dialog submissions. */
       interactions_url?: string | null;
     };
+    BotFeatures: {
+      /** @description Listed under Apps in every message's menu, in this order. */
+      message_actions: components['schemas']['MessageActionDef'][];
+      /** @description Links to these domains and their subdomains are offered to the bot to draw as cards. */
+      link_domains: string[];
+      /** @description The bot has a home in the conversation with it and can be a channel tab. */
+      views: boolean;
+    };
+    MessageActionDef: {
+      action_id: string;
+      label: string;
+      description: string;
+    };
+    App: {
+      /** Format: uuid */
+      bot_id: string;
+      /** Format: uuid */
+      user_id: string;
+      name: string;
+      description: string;
+      commands: components['schemas']['CommandInfo'][];
+      message_actions: components['schemas']['MessageActionDef'][];
+      link_domains: string[];
+      views: boolean;
+    };
+    /** @description A page an app drew for the person. */
+    AppView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      bot_id: string;
+      app_name: string;
+      /** @description Markdown. */
+      text: string;
+      attachments: components['schemas']['Attachment'][];
+    };
+    /** @description Cards an app drew for the message's first link (shown instead of its preview). */
+    Unfurl: {
+      url: string;
+      /** Format: uuid */
+      app_user_id: string;
+      app_name: string;
+      attachments: components['schemas']['Attachment'][];
+    };
     BotToken: {
       /** Format: uuid */
       id: string;
@@ -7168,6 +7347,7 @@ export interface components {
       /** @description A note for the person only. */
       text?: string;
       dialog?: components['schemas']['Dialog'];
+      view?: components['schemas']['AppView'];
       /** @description A dialog's fields the bot refused, with why (the dialog stays open). */
       errors?: {
         [key: string]: string;
@@ -8445,6 +8625,7 @@ export interface components {
       tags?: string[];
       poll?: components['schemas']['Poll'];
       link_preview?: components['schemas']['LinkPreview'];
+      unfurl?: components['schemas']['Unfurl'];
       forward?: components['schemas']['ForwardInfo'];
       sticker?: components['schemas']['Sticker'];
       burn?: components['schemas']['BurnInfo'];
@@ -14807,6 +14988,117 @@ export interface operations {
       404: components['responses']['Problem'];
     };
   };
+  listApps: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Apps. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            apps: components['schemas']['App'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  openAppConversation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The conversation. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            channel_id: string;
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  getBotFeatures: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The features. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BotFeatures'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  setBotFeatures: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BotFeatures'];
+      };
+    };
+    responses: {
+      /** @description The features. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BotFeatures'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
   rotateBotToken: {
     parameters: {
       query?: never;
@@ -15463,6 +15755,110 @@ export interface operations {
     };
     responses: {
       /** @description The bot's answer. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InteractionResult'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      502: components['responses']['Problem'];
+    };
+  };
+  runAppMessageAction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        channel_id: string;
+        message_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          bot_id: string;
+          action_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The app's answer. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InteractionResult'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      502: components['responses']['Problem'];
+    };
+  };
+  openAppView: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        channel_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          tab_id?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The page. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppView'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      502: components['responses']['Problem'];
+    };
+  };
+  runAppViewAction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          attachment: number;
+          action_id: string;
+          /** @description The menu option chosen. */
+          value?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The app's answer (`view` replaces the page). */
       200: {
         headers: {
           [name: string]: unknown;

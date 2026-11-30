@@ -25,7 +25,8 @@ import { stopPicking, usePicking } from '../chat/message-select';
 import { PickBar } from '../chat/pick-bar';
 import { AwayNotice } from '../profile/away';
 import { CanvasView } from '../collab/canvas-view';
-import { ChannelTabs } from '../collab/channel-tabs';
+import { ChannelTabs, HOME_TAB } from '../collab/channel-tabs';
+import { AppPage } from '../apps/app-page';
 import { tabsQuery } from '../collab/collab';
 import { ListView } from '../collab/list-view';
 import { GovernanceChip } from '../compliance/classification';
@@ -159,10 +160,16 @@ export function ChannelView({ mobile = false }: { mobile?: boolean }) {
           onOpenChange={(open) => !open && setSettingsOpen(false)}
         />
       )}
-      {id && channel && <ChannelTabs channel={channel} active={tab?.id} />}
+      {id && channel && (
+        <ChannelTabs channel={channel} active={tabId === HOME_TAB ? HOME_TAB : tab?.id} />
+      )}
       {channel && <ChannelCallBar channel={channel} />}
 
-      {tab?.canvas_id ? (
+      {id && channel && tabId === HOME_TAB ? (
+        <AppPage key={`home-${id}`} channelId={id} />
+      ) : id && tab?.kind === 'app' ? (
+        <AppPage key={tab.id} channelId={id} tabId={tab.id} />
+      ) : tab?.canvas_id ? (
         <CanvasView key={tab.canvas_id} canvasId={tab.canvas_id} />
       ) : tab?.list_id ? (
         <ListView key={tab.list_id} listId={tab.list_id} />

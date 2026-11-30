@@ -2,8 +2,8 @@
 
 Libraries for bots that talk to Cenacle from their own process: a client for the API (with
 a bot token, `cnb_…`) and handlers for what Cenacle sends to bots — slash commands,
-interactions (buttons, menus, dialogs) and event subscriptions — with the signature
-checked. They use only their language's standard library. The protocol they wrap is in
+interactions (buttons, menus, dialogs, message actions, link cards and pages) and event
+subscriptions — with the signature checked. They use only their language's standard library. The protocol they wrap is in
 [docs/integrations](../docs/integrations/README.md).
 
 Unlike the server (AGPL-3.0), the SDKs are under the **Apache License 2.0** ([LICENSE](LICENSE)),
@@ -43,6 +43,19 @@ _, err := client.PostMessage(ctx, channelID, cenacle.Post{
 `CommandHandler` and `EventHandler` work the same way; `Verify` and `Sign` check and
 make signatures.
 
+The same handler receives the app surfaces of [ADR 0065](../docs/adr/0065-app-surfaces.md):
+
+```go
+switch in.Type {
+case "message_action": // in.Message is the message someone sent to the bot
+	return cenacle.InteractionResponse{Text: "Ticket made from " + in.Message.Author.Name + "'s message."}, nil
+case "link_shared": // in.URL is on a domain the bot claims; answer within 5 seconds
+	return cenacle.InteractionResponse{Attachments: []cenacle.Attachment{{Title: "PROJ-7 · Open"}}}, nil
+case "view_open", "view_action": // the bot's home (in.Context "home") or a channel tab ("tab")
+	return cenacle.InteractionResponse{View: &cenacle.View{Text: "**3** open tickets"}}, nil
+}
+```
+
 ## Python
 
 ```sh
@@ -61,6 +74,10 @@ def on_interaction(req):
         return {"update": {"text": "Approved by " + req["user"]["name"]}}
     if req["type"] == "dialog_submission" and not req["values"].get("reason"):
         return {"errors": {"reason": "Say why."}}
+    if req["type"] == "link_shared":
+        return {"attachments": [{"title": "PROJ-7 · Open"}]}
+    if req["type"] in ("view_open", "view_action"):
+        return {"view": {"text": "**3** open tickets"}}
     return {}
 
 app = cenacle_bot.app(os.environ["CENACLE_SECRET"], on_interaction=on_interaction)

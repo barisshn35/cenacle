@@ -447,12 +447,12 @@ func (h *Handlers) RunMessageAction(w http.ResponseWriter, r *http.Request, chan
 		h.botFailed(w, r, err)
 		return
 	}
-	h.answerInteraction(w, r, answer, bot.ID, p.User, c, m.ID)
+	h.answerInteraction(w, r, answer, bot.ID, m.AuthorID, p.User, c, m.ID)
 }
 
-// answerInteraction applies a bot's answer: it changes the message, opens a
-// dialog, or tells the person something.
-func (h *Handlers) answerInteraction(w http.ResponseWriter, r *http.Request, answer botAnswer, botID pgtype.UUID, user store.User, c store.Channel, message pgtype.UUID) {
+// answerInteraction applies a bot's answer: it changes the message (only the
+// bot's own), opens a dialog, or tells the person something.
+func (h *Handlers) answerInteraction(w http.ResponseWriter, r *http.Request, answer botAnswer, botID, botUser pgtype.UUID, user store.User, c store.Channel, message pgtype.UUID) {
 	ctx := r.Context()
 	out := api.InteractionResult{}
 	if answer.Text != "" {
@@ -464,7 +464,7 @@ func (h *Handlers) answerInteraction(w http.ResponseWriter, r *http.Request, ans
 		out.Text = &text
 	}
 	if answer.Update != nil && message.Valid {
-		if err := h.updateByBot(ctx, c, message, answer.Update.Text, answer.Update.Attachments); err != nil {
+		if err := h.updateByBot(ctx, c, botUser, message, answer.Update.Text, answer.Update.Attachments); err != nil {
 			if errors.Is(err, errBot) {
 				h.botFailed(w, r, err)
 			} else {
@@ -485,11 +485,14 @@ func (h *Handlers) answerInteraction(w http.ResponseWriter, r *http.Request, ans
 }
 
 // updateByBot replaces a bot message's text and cards (those not given stay).
-func (h *Handlers) updateByBot(ctx context.Context, c store.Channel, id pgtype.UUID, text *string, cards *[]api.Attachment) error {
+func (h *Handlers) updateByBot(ctx context.Context, c store.Channel, botUser, id pgtype.UUID, text *string, cards *[]api.Attachment) error {
 	return h.inTx(ctx, func(q *store.Queries) error {
 		m, err := q.GetMessage(ctx, store.GetMessageParams{ID: id, ChannelID: c.ID})
 		if err != nil {
 			return err
+		}
+		if m.AuthorID != botUser {
+			return fmt.Errorf("%w: an app changes only its own messages", errBot)
 		}
 		body, raw := m.Body, m.Attachments
 		if text != nil {
@@ -610,5 +613,5 @@ func (h *Handlers) SubmitDialog(w http.ResponseWriter, r *http.Request, dialogID
 		h.unavailable(w, r, "close dialog", err)
 		return
 	}
-	h.answerInteraction(w, r, answer, d.BotID, p.User, c, d.MessageID)
+	h.answerInteraction(w, r, answer, d.BotID, d.BotUserID, p.User, c, d.MessageID)
 }

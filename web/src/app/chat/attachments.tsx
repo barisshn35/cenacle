@@ -2,6 +2,7 @@
 import { CardChart } from './card-chart';
 import { cn } from '@cenacle/ui/lib/utils';
 import { CardActions } from './interactions';
+import type { Result } from './interactions-state';
 import type { components } from '@cenacle/core/api';
 import { MessageBody } from './markdown/message-body';
 import { CallSummaryCard } from '../calls/summary';
@@ -25,12 +26,18 @@ export function Attachments({
   items,
   selfId,
   message,
+  view,
 }: {
   items: Attachment[];
   selfId: string;
   /** The message the cards are in: their buttons and menus work there only. */
   message?: { id: string; channel_id: string };
+  /** Or the app page they are on, and what to do with the app's answer. */
+  view?: { id: string; onResult: (r: Result) => void };
 }) {
+  const endpoint = message
+    ? `/api/channels/${message.channel_id}/messages/${message.id}/actions`
+    : view && `/api/app-views/${view.id}/actions`;
   // An automatic reply is marked on the message itself, not as a card.
   const cards = items.filter((a) => !a.auto_reply);
   if (cards.length === 0) return null;
@@ -75,8 +82,13 @@ export function Attachments({
             )}
             {a.chart && <CardChart chart={a.chart} />}
             {a.footer && <p className="mt-1 text-xs text-muted-foreground">{a.footer}</p>}
-            {message && a.actions && a.actions.length > 0 && (
-              <CardActions message={message} index={i} actions={a.actions} />
+            {endpoint && a.actions && a.actions.length > 0 && (
+              <CardActions
+                endpoint={endpoint}
+                index={i}
+                actions={a.actions}
+                onResult={view?.onResult}
+              />
             )}
           </article>
         ),

@@ -86,7 +86,8 @@ const channelRoute = createRoute({
   path: '/c/$channelId',
   validateSearch: (s: Record<string, unknown>): ChannelSearch => ({
     m: typeof s.m === 'string' && /^[0-9a-f-]{36}$/.test(s.m) ? s.m : undefined,
-    tab: typeof s.tab === 'string' && /^[0-9a-f-]{36}$/.test(s.tab) ? s.tab : undefined,
+    // A tab's id, or "home": an app's page in the conversation with it.
+    tab: typeof s.tab === 'string' && /^([0-9a-f-]{36}|home)$/.test(s.tab) ? s.tab : undefined,
   }),
   component: AppShell,
 });

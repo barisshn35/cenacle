@@ -10,6 +10,17 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- App surfaces (ADR 0065): apps can add actions to every message's menu (under Apps; the
+  person chooses to send a message to the app), draw links to the domains they claim as
+  their own cards, and have a page of their own (a Home tab in the conversation with them,
+  and a channel tab). Members find the workspace's apps in Browse apps. Workspace admins
+  turn these on per bot (Integrations → the bot → App features). New request types
+  `message_action`, `link_shared`, `view_open` and `view_action` at the interactions
+  address or socket, in the Go and Python SDKs too; an app now changes only its own
+  messages. `GET`/`PUT /api/bots/{id}/features`, `GET /api/workspaces/{id}/apps`,
+  `POST /api/apps/{id}/conversation`, `POST /api/channels/{id}/messages/{id}/app-actions`,
+  `POST /api/channels/{id}/app-view`, `POST /api/app-views/{id}/actions`, `Message.unfurl`.
+  Migration 00091.
 - Previews of files (ADR 0064): video and audio files play in the message, and PDFs open in
   the app's viewer (pdf.js), page after page, with zoom and selectable text. With the
   optional Office converter (`install.sh --office-previews`, the `office-previews.yml`

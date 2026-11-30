@@ -20,11 +20,17 @@ export const hideLinkPreview = (m: Message) =>
 /** message.preview: a message's link preview arrived or was removed. */
 export function applyLinkPreview(
   queryClient: QueryClient,
-  ev: { channel_id: string; message_id: string; link_preview: LinkPreview | null },
+  ev: {
+    channel_id: string;
+    message_id: string;
+    link_preview: LinkPreview | null;
+    unfurl?: components['schemas']['Unfurl'] | null;
+  },
 ) {
   patchMessage(queryClient, ev.channel_id, ev.message_id, (m) => ({
     ...m,
     link_preview: ev.link_preview ?? undefined,
+    unfurl: ev.unfurl ?? undefined,
   }));
 }
 
@@ -60,6 +66,7 @@ export function applyBurned(queryClient: QueryClient, m: Pick<Message, 'id' | 'c
     ...x,
     body: '',
     link_preview: undefined,
+    unfurl: undefined,
     burn: x.burn ? { ...x.burn, hidden: true } : x.burn,
   }));
 }

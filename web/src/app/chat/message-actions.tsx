@@ -3,6 +3,7 @@ import { plainOf } from '../compliance/e2e';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BlocksIcon,
   BookmarkIcon,
   BookmarkMinusIcon,
   FilmIcon,
@@ -72,6 +73,8 @@ import { useMentionPicker } from './mention-picker';
 import { useEditing, useMessagePermissions } from './message-state';
 import { useMarkUnread } from './mark-unread';
 import { startPicking } from './message-select';
+import { appsQuery, runAppMessageAction } from '../apps/apps';
+import { showResult } from './interactions-state';
 
 /**
  * Actions of a message. The button shows on hover and keyboard focus, and
@@ -166,6 +169,21 @@ export function MessageActions({
       void queryClient.invalidateQueries({ queryKey: myGifsQuery.queryKey });
       toast.error(gifError(err, t));
     },
+  });
+
+  // Apps' message actions: never in encrypted channels or on burn-on-read messages.
+  const apps = useQuery({
+    ...appsQuery(channel.workspace_id),
+    enabled: !burn && !channel.encrypted,
+  });
+  const appActions = (apps.data ?? []).flatMap((app) =>
+    app.message_actions.map((action) => ({ app, action })),
+  );
+  const runApp = useMutation({
+    mutationFn: (v: { botId: string; actionId: string }) =>
+      runAppMessageAction(message, v.botId, v.actionId),
+    onSuccess: showResult,
+    onError: () => toast.error(t('interactions.failed')),
   });
 
   const remove = useMutation({
@@ -282,6 +300,33 @@ export function MessageActions({
                   </DropdownMenuItem>
                 )}
               </DropdownMenuGroup>
+            </>
+          )}
+          {appActions.length > 0 && !channel.archived && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <BlocksIcon strokeWidth={1.75} />
+                  {t('apps.menu')}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {appActions.map(({ app, action }) => (
+                    <DropdownMenuItem
+                      key={`${app.bot_id}:${action.action_id}`}
+                      disabled={runApp.isPending}
+                      onClick={() =>
+                        runApp.mutate({ botId: app.bot_id, actionId: action.action_id })
+                      }
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{action.label}</span>
+                        <span className="truncate text-xs text-muted-foreground">{app.name}</span>
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
             </>
           )}
           {(canReport || canReportSpillage) && <DropdownMenuSeparator />}

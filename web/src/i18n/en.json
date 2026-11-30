@@ -793,7 +793,25 @@
     "interactionsUpdate": "Change and get a new secret",
     "interactionsRemove": "Turn off",
     "interactionsRemoveTitle": "Turn interactions off?",
-    "interactionsRemoveDescription": "The bot's buttons, menus and dialogs stop working until they are turned on again."
+    "interactionsRemoveDescription": "The bot's buttons, menus and dialogs stop working until they are turned on again.",
+    "features": {
+      "title": "App features",
+      "hint": "What the app adds around messages. People's messages go to the app only when they choose one of its actions.",
+      "needsInteractions": "Set an interactions address or turn on socket mode first: these go there.",
+      "actions": "Message actions",
+      "actionsHint": "Up to 5, listed under Apps in every message's menu (not in encrypted channels).",
+      "actionLabel": "Label",
+      "actionId": "Action id",
+      "actionDescription": "Description",
+      "addAction": "Add an action",
+      "removeAction": "Remove the action {{label}}",
+      "domains": "Link domains",
+      "domainsHint": "Up to 10, one per line. Links to these domains and their subdomains are offered to the app to show as its own cards.",
+      "views": "Page",
+      "viewsHint": "A Home tab in each person's conversation with the app, and the app as a channel tab.",
+      "save": "Save app features",
+      "saved": "App features saved."
+    }
   },
   "commands": {
     "label": "Commands",
@@ -2371,7 +2389,8 @@
         "canvas": "New canvas",
         "list": "New list",
         "tasks": "New task list",
-        "link": "New link"
+        "link": "New link",
+        "app": "Add an app tab"
       },
       "renameTitle": "Rename tab",
       "title": "Title",
@@ -2383,7 +2402,8 @@
       "deleteHint": {
         "canvas": "The canvas and its text are deleted for everyone in the channel.",
         "list": "The list and all its rows are deleted for everyone in the channel.",
-        "link": "The link is removed from the channel's tabs."
+        "link": "The link is removed from the channel's tabs.",
+        "app": "The app's page is removed from the channel's tabs."
       }
     },
     "canvas": {
@@ -3025,6 +3045,26 @@
     "dialogFrom": "An app asks for this. What you enter goes to it.",
     "optional": "(optional)",
     "choose": "Choose…"
+  },
+  "apps": {
+    "menu": "Apps",
+    "browse": "Browse apps",
+    "directoryTitle": "Apps",
+    "directoryHint": "The apps of this workspace and what they offer. Open one to use it in a conversation.",
+    "commands": "Commands",
+    "messageActions": "Message actions",
+    "linkDomains": "Shows links to",
+    "page": "Page",
+    "hasPage": "Its own page, in its conversation and as a channel tab",
+    "open": "Open {{app}}",
+    "openFailed": "Couldn't open the app's conversation.",
+    "home": "Home",
+    "pageOf": "Page of {{app}}",
+    "loading": "Loading the page…",
+    "noPage": "This app has no page here.",
+    "drawnBy": "From {{app}}",
+    "refresh": "Refresh",
+    "unfurlBy": "Card from {{app}}"
   },
   "console": {
     "oauthApps": {

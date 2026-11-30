@@ -793,7 +793,25 @@
     "interactionsUpdate": "Değiştir ve yeni sır al",
     "interactionsRemove": "Kapat",
     "interactionsRemoveTitle": "Etkileşimler kapatılsın mı?",
-    "interactionsRemoveDescription": "Botun düğmeleri, menüleri ve pencereleri yeniden açılana kadar çalışmaz."
+    "interactionsRemoveDescription": "Botun düğmeleri, menüleri ve pencereleri yeniden açılana kadar çalışmaz.",
+    "features": {
+      "title": "Uygulama özellikleri",
+      "hint": "Uygulamanın mesajların çevresine ekledikleri. Kişilerin mesajları uygulamaya yalnızca kişi onun eylemlerinden birini seçtiğinde gider.",
+      "needsInteractions": "Önce bir etkileşim adresi belirleyin ya da soket modunu açın: bunlar oraya gider.",
+      "actions": "Mesaj eylemleri",
+      "actionsHint": "En fazla 5; her mesajın menüsünde Uygulamalar altında listelenir (şifreli kanallarda değil).",
+      "actionLabel": "Etiket",
+      "actionId": "Eylem kimliği",
+      "actionDescription": "Açıklama",
+      "addAction": "Eylem ekleyin",
+      "removeAction": "{{label}} eylemini kaldırın",
+      "domains": "Bağlantı adresleri",
+      "domainsHint": "En fazla 10, her satıra bir tane. Bu adreslere ve alt adreslerine verilen bağlantılar, uygulamanın kendi kartlarıyla göstermesi için ona sunulur.",
+      "views": "Sayfa",
+      "viewsHint": "Her kişinin uygulamayla konuşmasında Ana sayfa sekmesi, ayrıca kanal sekmesi olarak uygulama.",
+      "save": "Uygulama özelliklerini kaydedin",
+      "saved": "Uygulama özellikleri kaydedildi."
+    }
   },
   "commands": {
     "label": "Komutlar",
@@ -2371,7 +2389,8 @@
         "canvas": "Yeni tuval",
         "list": "Yeni liste",
         "tasks": "Yeni görev listesi",
-        "link": "Yeni bağlantı"
+        "link": "Yeni bağlantı",
+        "app": "Uygulama sekmesi ekleyin"
       },
       "renameTitle": "Sekmeyi yeniden adlandır",
       "title": "Başlık",
@@ -2383,7 +2402,8 @@
       "deleteHint": {
         "canvas": "Tuval ve metni kanaldaki herkes için silinir.",
         "list": "Liste ve tüm satırları kanaldaki herkes için silinir.",
-        "link": "Bağlantı kanalın sekmelerinden kaldırılır."
+        "link": "Bağlantı kanalın sekmelerinden kaldırılır.",
+        "app": "Uygulamanın sayfası kanalın sekmelerinden kaldırılır."
       }
     },
     "canvas": {
@@ -3025,6 +3045,26 @@
     "dialogFrom": "Bunu bir uygulama istiyor. Girdikleriniz ona gider.",
     "optional": "(isteğe bağlı)",
     "choose": "Seçin…"
+  },
+  "apps": {
+    "menu": "Uygulamalar",
+    "browse": "Uygulamalara göz atın",
+    "directoryTitle": "Uygulamalar",
+    "directoryHint": "Bu çalışma alanının uygulamaları ve sundukları. Birini açarak bir konuşmada kullanabilirsiniz.",
+    "commands": "Komutlar",
+    "messageActions": "Mesaj eylemleri",
+    "linkDomains": "Bağlantılarını gösterdiği adresler",
+    "page": "Sayfa",
+    "hasPage": "Konuşmasında ve kanal sekmesi olarak kendi sayfası var",
+    "open": "{{app}} uygulamasını açın",
+    "openFailed": "Uygulamanın konuşması açılamadı.",
+    "home": "Ana sayfa",
+    "pageOf": "{{app}} sayfası",
+    "loading": "Sayfa yükleniyor…",
+    "noPage": "Bu uygulamanın burada sayfası yok.",
+    "drawnBy": "{{app}} uygulamasından",
+    "refresh": "Yenileyin",
+    "unfurlBy": "{{app}} kartı"
   },
   "console": {
     "oauthApps": {

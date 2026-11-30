@@ -30,22 +30,22 @@ const post = <T,>(url: string, body: unknown) =>
 
 /** The buttons and menus of a bot's card; using one asks the bot. */
 export function CardActions({
-  message,
+  endpoint,
   index,
   actions,
+  onResult = showResult,
 }: {
-  message: { id: string; channel_id: string };
+  /** Where pressing goes: a message's actions or an app page's. */
+  endpoint: string;
   index: number;
   actions: Action[];
+  onResult?: (r: Result) => void;
 }) {
   const { t } = useTranslation();
   const run = useMutation({
     mutationFn: (a: { action_id: string; value?: string }) =>
-      post<Result>(`/api/channels/${message.channel_id}/messages/${message.id}/actions`, {
-        attachment: index,
-        ...a,
-      }),
-    onSuccess: showResult,
+      post<Result>(endpoint, { attachment: index, ...a }),
+    onSuccess: onResult,
     onError: (err) =>
       toast.error(
         err instanceof ApiError && err.problem.code === 'no_interactions'

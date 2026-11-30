@@ -120,6 +120,10 @@ them migrations (00046 took 29) ([QA report](../qa/report-0.99.1.md)).
 
 ### Next release (after 0.99.5)
 
+- Migration 00091 adds app surfaces (ADR 0065): message actions, link cards drawn by apps,
+  app pages and the app directory. Nothing changes for existing bots until their managers
+  turn a feature on. Rolling it back drops the actions, the claimed domains, the stored link
+  cards and the app tabs.
 - Migration 00090 adds previews of Office files (ADR 0064), off until an installation adds
   the converter (`install.sh --office-previews`, or the `office-previews.yml` overlay).
   Rolling it back leaves the stored previews (keys `previews/…` in the object store); they

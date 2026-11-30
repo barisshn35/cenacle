@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
+  BlocksIcon,
   BotIcon,
   CopyIcon,
   KeyRoundIcon,
@@ -10,6 +11,7 @@ import {
   PlusIcon,
   RadioTowerIcon,
   SquareSlashIcon,
+  Trash2Icon,
   WebhookIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -57,6 +59,7 @@ import {
   type Webhook,
 } from './bots';
 import { directoryQuery, isConversation } from './data';
+import { botFeaturesQuery, setBotFeatures, type BotFeatures } from '../apps/apps';
 import type { Workspace } from './workspaces';
 import { dateLocale } from '../../i18n/time-format';
 
@@ -917,7 +920,172 @@ function SocketMode({ bot, workspace }: { bot: Bot; workspace: Workspace }) {
   );
 }
 
-const SECTIONS = ['tokens', 'webhooks', 'commands', 'events', 'interactions'] as const;
+type ActionRow = { action_id: string; label: string; description: string };
+
+/**
+ * What an app adds around messages (ADR 0065): actions in every message's
+ * menu, cards for links to its domains, and a page of its own.
+ */
+function AppFeatures({ bot }: { bot: Bot }) {
+  const features = useQuery(botFeaturesQuery(bot.id));
+  if (features.isPending) return <Skeleton className="h-40 w-full" />;
+  if (features.isError) return <InlineError problem={problemOf(features.error)} />;
+  return <AppFeaturesForm key={bot.id} bot={bot} initial={features.data} />;
+}
+
+function AppFeaturesForm({ bot, initial }: { bot: Bot; initial: BotFeatures }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const queryClient = useQueryClient();
+  const [actions, setActions] = useState<ActionRow[]>(initial.message_actions);
+  const [domains, setDomains] = useState(initial.link_domains.join('\n'));
+  const [views, setViews] = useState(initial.views);
+  const interactive = !!bot.interactions_url || bot.socket_mode;
+  const save = useMutation({
+    mutationFn: () =>
+      setBotFeatures(bot.id, {
+        message_actions: actions.map((a) => ({
+          action_id: a.action_id.trim(),
+          label: a.label.trim(),
+          description: a.description.trim(),
+        })),
+        link_domains: domains
+          .split(/[\s,]+/)
+          .map((d) => d.trim())
+          .filter(Boolean),
+        views,
+      }),
+    onSuccess: (f) => {
+      queryClient.setQueryData(botFeaturesQuery(bot.id).queryKey, f);
+      void queryClient.invalidateQueries({ queryKey: ['apps'] });
+      toast.success(t('bots.features.saved'));
+    },
+  });
+  const set = (i: number, change: Partial<ActionRow>) =>
+    setActions((rows) => rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
+
+  return (
+    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
+      <h3 id={`${id}-title`} className="flex items-center gap-2 text-sm font-semibold">
+        <BlocksIcon aria-hidden strokeWidth={1.75} className="size-4" />
+        {t('bots.features.title')}
+      </h3>
+      <p className="text-xs text-muted-foreground">{t('bots.features.hint')}</p>
+      {!interactive && <p className="text-sm">{t('bots.features.needsInteractions')}</p>}
+      <form
+        className="grid gap-4 rounded-lg border p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <fieldset className="grid gap-2">
+          <legend className="text-sm font-medium">{t('bots.features.actions')}</legend>
+          <p className="text-xs text-muted-foreground">{t('bots.features.actionsHint')}</p>
+          {actions.map((a, i) => (
+            <div key={i} className="grid gap-2 rounded-md bg-muted/50 p-2 sm:grid-cols-[1fr_1fr]">
+              <div className="grid gap-1">
+                <Label htmlFor={`${id}-a${i}-label`}>{t('bots.features.actionLabel')}</Label>
+                <Input
+                  id={`${id}-a${i}-label`}
+                  value={a.label}
+                  maxLength={40}
+                  required
+                  onChange={(e) => set(i, { label: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor={`${id}-a${i}-id`}>{t('bots.features.actionId')}</Label>
+                <Input
+                  id={`${id}-a${i}-id`}
+                  value={a.action_id}
+                  maxLength={64}
+                  required
+                  pattern="[a-z0-9_\-]{1,64}"
+                  className="font-mono"
+                  onChange={(e) => set(i, { action_id: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1 sm:col-span-2">
+                <Label htmlFor={`${id}-a${i}-desc`}>{t('bots.features.actionDescription')}</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id={`${id}-a${i}-desc`}
+                    value={a.description}
+                    maxLength={200}
+                    onChange={(e) => set(i, { description: e.target.value })}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={t('bots.features.removeAction', { label: a.label || i + 1 })}
+                    onClick={() => setActions((rows) => rows.filter((_, j) => j !== i))}
+                  >
+                    <Trash2Icon strokeWidth={1.75} />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+          {actions.length < 5 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="justify-self-start"
+              onClick={() =>
+                setActions((rows) => [...rows, { action_id: '', label: '', description: '' }])
+              }
+            >
+              <PlusIcon strokeWidth={1.75} />
+              {t('bots.features.addAction')}
+            </Button>
+          )}
+        </fieldset>
+        <div className="grid gap-1">
+          <Label htmlFor={`${id}-domains`}>{t('bots.features.domains')}</Label>
+          <textarea
+            id={`${id}-domains`}
+            rows={3}
+            value={domains}
+            aria-describedby={`${id}-domains-hint`}
+            placeholder="jira.example.com"
+            onChange={(e) => setDomains(e.target.value)}
+            className="w-full resize-y rounded-lg border border-input bg-background px-2.5 py-1.5 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+          <p id={`${id}-domains-hint`} className="text-xs text-muted-foreground">
+            {t('bots.features.domainsHint')}
+          </p>
+        </div>
+        <div className="flex min-h-target items-start gap-2.5 text-sm">
+          <input
+            id={`${id}-views`}
+            type="checkbox"
+            className="mt-1 size-4"
+            data-target-exempt
+            aria-describedby={`${id}-views-hint`}
+            checked={views}
+            onChange={(e) => setViews(e.target.checked)}
+          />
+          <div className="min-w-0">
+            <label htmlFor={`${id}-views`} className="font-medium">
+              {t('bots.features.views')}
+            </label>
+            <p id={`${id}-views-hint`} className="text-xs text-muted-foreground">
+              {t('bots.features.viewsHint')}
+            </p>
+          </div>
+        </div>
+        {save.isError && <InlineError problem={problemOf(save.error)} />}
+        <Button type="submit" className="justify-self-start" disabled={save.isPending}>
+          {t('bots.features.save')}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+const SECTIONS = ['tokens', 'webhooks', 'commands', 'events', 'interactions', 'features'] as const;
 type Section = (typeof SECTIONS)[number];
 
 function BotDetails({
@@ -980,7 +1148,7 @@ function BotDetails({
             className="flex-1"
             onClick={() => setSection(sec)}
           >
-            {t(`bots.${sec}`)}
+            {t(sec === 'features' ? 'bots.features.title' : `bots.${sec}`)}
           </Button>
         ))}
       </div>
@@ -989,6 +1157,7 @@ function BotDetails({
       {section === 'commands' && <Commands bot={bot} />}
       {section === 'events' && <Events bot={bot} />}
       {section === 'interactions' && <Interactions bot={bot} workspace={workspace} />}
+      {section === 'features' && <AppFeatures bot={bot} />}
       <ConfirmDialog
         open={confirmDisable}
         onOpenChange={setConfirmDisable}

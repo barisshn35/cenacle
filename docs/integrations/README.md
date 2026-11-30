@@ -413,7 +413,7 @@ It answers within 10 seconds with any of:
 
 - `text` is shown to the person only.
 - `update` replaces the message's text and/or cards (not marked edited); leave out what
-  stays.
+  stays. A bot changes only its own messages.
 - `dialog` opens a form: up to 10 fields of type `text`, `textarea`, `select`, `checkbox` or
   `date`, with `placeholder`, `help`, `value`, `optional` and `max_length`. A slash command
   answer can carry a `dialog` too.
@@ -438,6 +438,65 @@ Answer `{"errors": {"reason": "Say why."}}` to keep the dialog open with those m
 `{}` / `{"text": …, "update": …}` to close it. Dialogs expire after 15 minutes. A bot that
 does not answer, answers an error or invalid JSON shows the person "The app did not answer".
 
+## Message actions, link cards and pages
+
+Under Integrations → the bot → **App features** (or `PUT /api/bots/{id}/features`), a
+workspace admin gives a bot with an interactions address or socket mode any of:
+
+- **Message actions** (up to 5): an `action_id`, a label and a description. They appear
+  under **Apps** in every message's menu, except in end-to-end encrypted channels and on
+  burn-on-read messages. The bot receives the message the person chose:
+
+  ```json
+  {
+    "type": "message_action",
+    "action_id": "ticket",
+    "message": {
+      "id": "…",
+      "text": "The export fails on Mondays",
+      "author": { "id": "…", "name": "Mert Kaya" },
+      "created_at": "2026-11-30T09:12:00Z",
+      "root_id": "…",
+      "files": ["export.log"]
+    },
+    "user": { … },
+    "channel": { … },
+    "workspace_id": "…"
+  }
+  ```
+
+  It answers like a button (`text`, `dialog`; `update` only on its own messages).
+
+- **Link domains** (up to 10): the first link of a message to one of them or a subdomain is
+  offered to the bot, in public channels and in private channels and conversations the bot
+  is a member of. It has 5 seconds to answer with up to 3 cards without buttons, which
+  replace the link's preview; with nothing (or after a failure) the usual preview is
+  shown. A domain belongs to one bot per workspace.
+
+  ```json
+  { "type": "link_shared", "url": "https://jira.example.com/browse/PROJ-7", "message_id": "…",
+    "user": { … }, "channel": { … }, "workspace_id": "…" }
+  ```
+
+  Answer `{"attachments": [{"title": "PROJ-7 · Open", "fields": [ … ]}]}`.
+
+- **Pages**: a **Home** tab in each person's conversation with the bot, and the bot as a
+  channel **tab** (added by people who can post there). Opening one sends
+  `{"type": "view_open", "context": "home" | "tab", "tab_id": "…", "user": …, "channel": …}`;
+  answer with the page for this person:
+
+  ```json
+  { "view": { "text": "**3** open tickets", "attachments": [ { "title": "PROJ-7", "actions": [ … ] } ] } }
+  ```
+
+  Markdown text and up to 10 cards. Their buttons and menus send `view_action` (with
+  `view_id`, `action_id`, `value`, `attachment`, `context`); answer with a new `view`, a
+  `text` note and/or a `dialog`. A page is kept for an hour; after that its buttons ask the
+  person to open it again.
+
+Members of the workspace (not guests) find the apps in the app directory, with their
+commands, actions and domains; opening an app opens the conversation with it.
+
 ## Socket mode
 
 A bot that Cenacle cannot reach — behind a firewall or NAT, on a laptop, in a network
@@ -449,13 +508,13 @@ subscriptions made without an address stop working if socket mode is turned off 
 The bot opens a WebSocket to `wss://<cenacle>/api/socket` with
 `Authorization: Bearer cnb_…` (a token with `messages:read`). Frames are JSON text:
 
-| From    | Frame                                                                          | Meaning                                                                                                                           |
-| ------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Cenacle | `{"op":"hello","bot_id":"…","heartbeat_ms":25000}`                             | Connected. Cenacle pings at this interval.                                                                                        |
-| Cenacle | `{"op":"event","id":"…","type":"message.created","created_at":"…","data":{…}}` | An event of a subscription: the `data` an address would receive.                                                                  |
-| Bot     | `{"op":"ack","id":"<event id>"}`                                               | Received. An event not acknowledged within a minute is sent again, up to 8 times.                                                 |
-| Cenacle | `{"op":"request","id":"…","kind":"command","data":{…}}`                        | A slash command (`kind` `command`), button or menu (`action`) or dialog submission (`dialog`): the body an address would receive. |
-| Bot     | `{"op":"response","id":"<request id>","data":{…}}`                             | The answer an address would give, within 10 seconds.                                                                              |
+| From    | Frame                                                                          | Meaning                                                                                                                                                                                                   |
+| ------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cenacle | `{"op":"hello","bot_id":"…","heartbeat_ms":25000}`                             | Connected. Cenacle pings at this interval.                                                                                                                                                                |
+| Cenacle | `{"op":"event","id":"…","type":"message.created","created_at":"…","data":{…}}` | An event of a subscription: the `data` an address would receive.                                                                                                                                          |
+| Bot     | `{"op":"ack","id":"<event id>"}`                                               | Received. An event not acknowledged within a minute is sent again, up to 8 times.                                                                                                                         |
+| Cenacle | `{"op":"request","id":"…","kind":"command","data":{…}}`                        | A slash command (`kind` `command`), button or menu (`action`), dialog submission (`dialog`), message action (`message_action`), link (`link_shared`) or page (`view`): the body an address would receive. |
+| Bot     | `{"op":"response","id":"<request id>","data":{…}}`                             | The answer an address would give, within 10 seconds.                                                                                                                                                      |
 
 - Requests are not signed: the connection is authenticated by the token, and only the
   connection a request was sent on can answer it.

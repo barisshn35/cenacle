@@ -655,6 +655,10 @@ export async function mockApi(
   await page.route(/\/api\/workspaces\/[0-9a-f-]{36}\/classifications$/, (route) =>
     route.fulfill({ json: { classifications: [], default_id: null } }),
   );
+  // The workspace's apps (ADR 0065): none unless a test adds them.
+  await page.route(/\/api\/workspaces\/[0-9a-f-]{36}\/apps$/, (route) =>
+    route.fulfill({ json: { apps: [] } }),
+  );
   // Channel tabs and rows assigned to the user (v0.22): none unless a test adds them.
   await page.route(/\/api\/channels\/[0-9a-f-]{36}\/tabs$/, (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: { tabs: [] } }) : route.fallback(),

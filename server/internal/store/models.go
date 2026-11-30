@@ -47,6 +47,16 @@ type AiRequest struct {
 	CreatedAt   time.Time   `json:"created_at"`
 }
 
+type AppView struct {
+	ID        pgtype.UUID `json:"id"`
+	BotID     pgtype.UUID `json:"bot_id"`
+	UserID    pgtype.UUID `json:"user_id"`
+	ChannelID pgtype.UUID `json:"channel_id"`
+	TabID     pgtype.UUID `json:"tab_id"`
+	Spec      []byte      `json:"spec"`
+	ExpiresAt time.Time   `json:"expires_at"`
+}
+
 type ArchiveExport struct {
 	ID          pgtype.UUID        `json:"id"`
 	WorkspaceID pgtype.UUID        `json:"workspace_id"`
@@ -116,6 +126,22 @@ type Bot struct {
 	InteractionsUrl    pgtype.Text        `json:"interactions_url"`
 	InteractionsSecret pgtype.Text        `json:"interactions_secret"`
 	SocketMode         bool               `json:"socket_mode"`
+	Views              bool               `json:"views"`
+}
+
+type BotLinkDomain struct {
+	BotID       pgtype.UUID `json:"bot_id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Domain      string      `json:"domain"`
+}
+
+type BotMessageAction struct {
+	ID          pgtype.UUID `json:"id"`
+	BotID       pgtype.UUID `json:"bot_id"`
+	ActionID    string      `json:"action_id"`
+	Label       string      `json:"label"`
+	Description string      `json:"description"`
+	Position    int32       `json:"position"`
 }
 
 type BotToken struct {
@@ -292,6 +318,7 @@ type ChannelTab struct {
 	Position  int32       `json:"position"`
 	CreatedBy pgtype.UUID `json:"created_by"`
 	CreatedAt time.Time   `json:"created_at"`
+	BotID     pgtype.UUID `json:"bot_id"`
 }
 
 type Classification struct {
@@ -886,6 +913,14 @@ type MessageReport struct {
 	ResolvedBy  pgtype.UUID        `json:"resolved_by"`
 	ResolvedAt  pgtype.Timestamptz `json:"resolved_at"`
 	CreatedAt   time.Time          `json:"created_at"`
+}
+
+type MessageUnfurl struct {
+	MessageID   pgtype.UUID `json:"message_id"`
+	BotID       pgtype.UUID `json:"bot_id"`
+	Url         string      `json:"url"`
+	Attachments []byte      `json:"attachments"`
+	CreatedAt   time.Time   `json:"created_at"`
 }
 
 type MlsCommit struct {

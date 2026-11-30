@@ -41,6 +41,13 @@ type LinkFetcher struct {
 	// Egress must not carry the integrations' allow list: anyone can post a link.
 	Egress *egress.Client
 	Log    *slog.Logger
+	// Apps offers links to the apps that claim their domains (ADR 0065).
+	Apps Unfurler
+}
+
+// Unfurler asks an app to draw a message's link as cards.
+type Unfurler interface {
+	UnfurlLink(ctx context.Context, message, channel pgtype.UUID, link string) (bot pgtype.UUID, cards []byte, ok bool)
 }
 
 // Run implements jobs.Runner: it settles the pending links.
@@ -52,15 +59,34 @@ func (f *LinkFetcher) Run(ctx context.Context) (int, error) {
 	previews := map[string]*api.LinkPreview{}
 	for _, row := range rows {
 		link := row.LinkUrl.String
-		if _, done := previews[link]; !done {
-			previews[link] = f.preview(ctx, link)
+		ev := LinkPreviewEvent{ChannelID: uuid(row.ChannelID).String(), MessageID: uuid(row.ID).String()}
+		var bot pgtype.UUID
+		var cards []byte
+		drawn := false
+		if f.Apps != nil {
+			bot, cards, drawn = f.Apps.UnfurlLink(ctx, row.ID, row.ChannelID, link)
+		}
+		if !drawn {
+			if _, done := previews[link]; !done {
+				previews[link] = f.preview(ctx, link)
+			}
+			ev.Preview = previews[link]
 		}
 		err := inTx(ctx, f.DB, func(q *store.Queries) error {
+			if drawn {
+				if err := q.SaveUnfurl(ctx, store.SaveUnfurlParams{MessageID: row.ID, BotID: bot, Url: link, Attachments: cards}); err != nil {
+					return err
+				}
+				app, err := q.GetBot(ctx, bot)
+				if err != nil {
+					return err
+				}
+				ev.Unfurl = unfurlAPI(link, cards, app.Bot.UserID, app.DisplayName)
+			}
 			if err := q.SetLinkState(ctx, store.SetLinkStateParams{ID: row.ID, LinkState: pgtype.Text{String: "done", Valid: true}}); err != nil {
 				return err
 			}
-			return emit(ctx, q, events.MessagePreview, LinkPreviewEvent{
-				ChannelID: uuid(row.ChannelID).String(), MessageID: uuid(row.ID).String(), Preview: previews[link]})
+			return emit(ctx, q, events.MessagePreview, ev)
 		})
 		if err != nil {
 			return 0, err

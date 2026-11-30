@@ -78,6 +78,11 @@ Only what the operator sets up, and what channel managers and administrators con
 - **Channel feeds** (`/feed`): the server reads the RSS or Atom feeds channel managers
   subscribe to; those sites see the server's address.
 - **Bots, webhooks, workflows and federation**: messages go where administrators connect them.
+  An app gets a message it was not sent only when a person chooses one of its message
+  actions on it (the message's text, author, time and file names); for a link to a domain
+  an app claims, it gets the address, the channel's name and the poster's name, in public
+  channels and in those it is a member of; opening its page tells it who opened it and
+  where (ADR 0065).
 - **Audit log stream** (System console → Audit log): audit events, with the names and
   addresses (IP) of the people who acted, go to the operator's SIEM over HTTPS or syslog.
 - **Object store** (`CENACLE_FILES_BACKEND`): files go to the S3 service or Azure Blob

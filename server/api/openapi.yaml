@@ -4731,6 +4731,85 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/workspaces/{workspace_id}/apps:
+    parameters:
+      - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [chat]
+      operationId: listApps
+      summary: The workspace's apps and what they offer (members, not guests)
+      responses:
+        '200':
+          description: Apps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [apps]
+                properties:
+                  apps:
+                    type: array
+                    items: { $ref: '#/components/schemas/App' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/apps/{bot_id}/conversation:
+    parameters:
+      - { name: bot_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [chat]
+      operationId: openAppConversation
+      summary: The person's conversation with an app (made when needed)
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channel_id]
+                properties:
+                  channel_id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/bots/{bot_id}/features:
+    parameters:
+      - { name: bot_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [bots]
+      operationId: getBotFeatures
+      summary: A bot's message actions, claimed link domains and views
+      responses:
+        '200':
+          description: The features.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BotFeatures' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [bots]
+      operationId: setBotFeatures
+      summary: Replace a bot's message actions, claimed link domains and views
+      description: The bot needs an interactions address or socket mode for any of them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BotFeatures' }
+      responses:
+        '200':
+          description: The features.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BotFeatures' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/bots/{bot_id}/tokens/{token_id}/rotate:
     parameters:
       - name: bot_id
@@ -5346,6 +5425,95 @@ paths:
       responses:
         '200':
           description: The bot's answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InteractionResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/channels/{channel_id}/messages/{message_id}/app-actions:
+    parameters:
+      - { name: channel_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [chat]
+      operationId: runAppMessageAction
+      summary: Send a message to an app with one of its message actions
+      description: |
+        Cenacle sends the app a signed `message_action` request with the message (its text,
+        author, time, thread and file names). Not in end-to-end encrypted channels, nor on
+        burn-on-read or deleted messages.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bot_id, action_id]
+              properties:
+                bot_id: { type: string, format: uuid }
+                action_id: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: The app's answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InteractionResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/channels/{channel_id}/app-view:
+    parameters:
+      - { name: channel_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [chat]
+      operationId: openAppView
+      summary: Open an app's page, its home or a channel tab
+      description: |
+        With `tab_id`, the channel's app tab; without, the home of the app in the person's
+        conversation with it. The app draws the page for the person now (`view_open`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tab_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/app-views/{view_id}/actions:
+    parameters:
+      - { name: view_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [chat]
+      operationId: runAppViewAction
+      summary: Press a button or choose in a menu of an app's page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attachment, action_id]
+              properties:
+                attachment: { type: integer, minimum: 0, maximum: 9 }
+                action_id: { type: string, maxLength: 64 }
+                value: { type: string, maxLength: 200, description: "The menu option chosen." }
+      responses:
+        '200':
+          description: The app's answer (`view` replaces the page).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/InteractionResult' }
@@ -8248,7 +8416,7 @@ paths:
     post:
       tags: [collaboration]
       operationId: createChannelTab
-      summary: Add a canvas, a list or a link (people who can post)
+      summary: Add a canvas, a list, a link or an app (people who can post)
       requestBody:
         required: true
         content:
@@ -9416,9 +9584,10 @@ components:
       type: object
       required: [kind, title]
       properties:
-        kind: { type: string, enum: [canvas, list, link] }
+        kind: { type: string, enum: [canvas, list, link, app] }
         title: { type: string, minLength: 1, maxLength: 80 }
         url: { type: string, maxLength: 2000, description: 'A link tab: an http(s) address.' }
+        bot_id: { type: string, format: uuid, description: "An app tab: the app (one with views)." }
         columns:
           type: array
           maxItems: 20
@@ -9431,9 +9600,10 @@ components:
       properties:
         id: { type: string, format: uuid }
         channel_id: { type: string, format: uuid }
-        kind: { type: string, enum: [canvas, list, link] }
+        kind: { type: string, enum: [canvas, list, link, app] }
         title: { type: string }
         url: { type: string }
+        bot_id: { type: string, format: uuid }
         canvas_id: { type: string, format: uuid }
         list_id: { type: string, format: uuid }
         position: { type: integer }
@@ -10230,6 +10400,73 @@ components:
           type: string
           nullable: true
           description: Where the bot receives button presses, menu choices and dialog submissions.
+    BotFeatures:
+      type: object
+      required: [message_actions, link_domains, views]
+      properties:
+        message_actions:
+          type: array
+          maxItems: 5
+          description: Listed under Apps in every message's menu, in this order.
+          items: { $ref: '#/components/schemas/MessageActionDef' }
+        link_domains:
+          type: array
+          maxItems: 10
+          description: Links to these domains and their subdomains are offered to the bot to draw as cards.
+          items: { type: string, maxLength: 253 }
+        views:
+          type: boolean
+          description: The bot has a home in the conversation with it and can be a channel tab.
+    MessageActionDef:
+      type: object
+      required: [action_id, label, description]
+      properties:
+        action_id: { type: string, pattern: '^[a-z0-9_-]{1,64}$' }
+        label: { type: string, minLength: 1, maxLength: 40 }
+        description: { type: string, maxLength: 200 }
+    App:
+      type: object
+      required: [bot_id, user_id, name, description, commands, message_actions, link_domains, views]
+      properties:
+        bot_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        commands:
+          type: array
+          items: { $ref: '#/components/schemas/CommandInfo' }
+        message_actions:
+          type: array
+          items: { $ref: '#/components/schemas/MessageActionDef' }
+        link_domains:
+          type: array
+          items: { type: string }
+        views: { type: boolean }
+    AppView:
+      type: object
+      description: A page an app drew for the person.
+      required: [id, bot_id, app_name, text, attachments]
+      properties:
+        id: { type: string, format: uuid }
+        bot_id: { type: string, format: uuid }
+        app_name: { type: string }
+        text: { type: string, description: Markdown. }
+        attachments:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Attachment' }
+    Unfurl:
+      type: object
+      description: Cards an app drew for the message's first link (shown instead of its preview).
+      required: [url, app_user_id, app_name, attachments]
+      properties:
+        url: { type: string }
+        app_user_id: { type: string, format: uuid }
+        app_name: { type: string }
+        attachments:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/Attachment' }
     BotToken:
       type: object
       required: [id, name, scopes, created_at, last_used_at, expires_at]
@@ -10273,6 +10510,7 @@ components:
       properties:
         text: { type: string, description: A note for the person only. }
         dialog: { $ref: '#/components/schemas/Dialog' }
+        view: { $ref: '#/components/schemas/AppView' }
         errors:
           type: object
           description: A dialog's fields the bot refused, with why (the dialog stays open).
@@ -11613,6 +11851,7 @@ components:
           items: { type: string }
         poll: { $ref: '#/components/schemas/Poll' }
         link_preview: { $ref: '#/components/schemas/LinkPreview' }
+        unfurl: { $ref: '#/components/schemas/Unfurl' }
         forward: { $ref: '#/components/schemas/ForwardInfo' }
         sticker: { $ref: '#/components/schemas/Sticker' }
         burn: { $ref: '#/components/schemas/BurnInfo' }

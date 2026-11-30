@@ -307,6 +307,8 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 		deps.Links = &chat.LinkFetcher{
 			DB: pool, Queries: queries, Log: log,
 			Egress: egress.New(egress.Policy{Timeout: 5 * time.Second, MaxResponse: 2 << 20}),
+			// Apps that draw their own links are reached like for interactions.
+			Apps: &chat.Handlers{Queries: queries, Egress: egressClient, Sockets: &chat.BotSockets{Valkey: valkey}, Log: log},
 		}
 	}
 	// Notifications outside the app: web push and e-mail, both optional.

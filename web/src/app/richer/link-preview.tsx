@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@cenacle/ui/components/button';
 import { useSession } from '../auth/session';
+import { Attachments } from '../chat/attachments';
 import type { Message } from '../chat/data';
 import { hideLinkPreview } from './richer';
 
@@ -16,6 +17,31 @@ export function LinkPreviewCard({ message }: { message: Message }) {
   const { t } = useTranslation();
   const self = useSession().user.id;
   const p = message.link_preview;
+  const remove = message.author.id === self && (
+    <Button
+      size="icon-xs"
+      variant="ghost"
+      className="absolute top-1 end-1"
+      aria-label={t('richer.preview.remove')}
+      onClick={() => {
+        hideLinkPreview(message).catch(() => toast.error(t('richer.preview.failed')));
+      }}
+    >
+      <XIcon strokeWidth={1.75} />
+    </Button>
+  );
+  // An app that claims the link's domain drew it as its own cards.
+  if (message.unfurl) {
+    return (
+      <div data-testid="unfurl" className="relative max-w-xl pe-7">
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t('apps.unfurlBy', { app: message.unfurl.app_name })}
+        </p>
+        <Attachments items={message.unfurl.attachments} selfId={self} />
+        {remove}
+      </div>
+    );
+  }
   if (!p) return null;
   const host = (() => {
     try {
@@ -53,19 +79,7 @@ export function LinkPreviewCard({ message }: { message: Message }) {
           className="size-20 shrink-0 self-center rounded-md border object-cover"
         />
       )}
-      {message.author.id === self && (
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          className="absolute top-1 end-1"
-          aria-label={t('richer.preview.remove')}
-          onClick={() => {
-            hideLinkPreview(message).catch(() => toast.error(t('richer.preview.failed')));
-          }}
-        >
-          <XIcon strokeWidth={1.75} />
-        </Button>
-      )}
+      {remove}
     </div>
   );
 }

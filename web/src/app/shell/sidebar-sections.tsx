@@ -5,6 +5,7 @@ import {
   ArrowUpIcon,
   BellOffIcon,
   ChevronDownIcon,
+  BlocksIcon,
   CompassIcon,
   FolderIcon,
   FolderInputIcon,
@@ -68,6 +69,8 @@ import { useActiveWorkspace } from '../chat/active-workspace';
 import { may } from '../chat/workspaces';
 import { CategoriesDialog } from '../chat/categories-dialog';
 import { ChannelDirectory } from '../chat/channel-directory';
+import { AppDirectory } from '../apps/app-directory';
+import { appsQuery } from '../apps/apps';
 import { ChannelIcon } from '../chat/channel-icon';
 import { CreateChannelDialog } from '../chat/create-channel-dialog';
 import {
@@ -157,9 +160,9 @@ export function SidebarSections() {
   const categories = useQuery(categoriesQuery(workspaceId));
   const muted = useMutedChannels();
   const { layout, update } = useSidebarLayout(workspaceId);
-  const [dialog, setDialog] = useState<'create' | 'browse' | 'categories' | 'conversation' | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<
+    'create' | 'browse' | 'categories' | 'conversation' | 'apps' | null
+  >(null);
   // Naming a new section (optionally moving a channel into it) or renaming one.
   const [naming, setNaming] = useState<{ id?: string; name: string; channelId?: string } | null>(
     null,
@@ -167,6 +170,8 @@ export function SidebarSections() {
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const queryClient = useQueryClient();
   useWorkspacePresence(workspaceId);
+  // Guests are not shown the apps (the request is refused).
+  const apps = useQuery(appsQuery(workspaceId)).data ?? [];
   if (!workspaceId) return null;
 
   const list = (channels.data ?? []).filter((c) => c.workspace_id === workspaceId);
@@ -348,6 +353,14 @@ export function SidebarSections() {
                       <span>{t('channels.browse')}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  {apps.length > 0 && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton onClick={() => setDialog('apps')}>
+                        <BlocksIcon aria-hidden strokeWidth={1.75} />
+                        <span>{t('apps.browse')}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                   {organize && (
                     <SidebarMenuItem>
                       <SidebarMenuButton onClick={() => setDialog('categories')}>
@@ -364,6 +377,9 @@ export function SidebarSections() {
       })}
       <CreateChannelDialog open={dialog === 'create'} onOpenChange={(o) => !o && setDialog(null)} />
       <ChannelDirectory open={dialog === 'browse'} onOpenChange={(o) => !o && setDialog(null)} />
+      {dialog === 'apps' && (
+        <AppDirectory workspaceId={workspaceId} open onOpenChange={(o) => !o && setDialog(null)} />
+      )}
       {dialog === 'categories' && (
         <CategoriesDialog open onOpenChange={(o) => !o && setDialog(null)} />
       )}

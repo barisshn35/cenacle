@@ -2,8 +2,8 @@
 """The Python SDK for Cenacle bots.
 
 A client for the API (with a bot token) and a WSGI app for what Cenacle sends to
-bots: slash commands, interactions (buttons, menus, dialogs) and event
-subscriptions, with the signature checked. Only the standard library is used.
+bots: slash commands, interactions (buttons, menus, dialogs, message actions,
+link cards and pages) and event subscriptions, with the signature checked. Only the standard library is used.
 """
 
 from __future__ import annotations
