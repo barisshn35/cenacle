@@ -120,6 +120,9 @@ them migrations (00046 took 29) ([QA report](../qa/report-0.99.1.md)).
 
 ### Next release (after 0.99.5)
 
+- Migration 00093 adds the `canvas`, `file` and `workflow` kinds of AI request records (ADR
+  0067: AI in canvases, files and workflow steps). Rolling it back removes those records;
+  remove workflows' AI steps first, as the older version does not know them.
 - Migration 00092 adds AI agents (ADR 0066) and the `agent` kind of AI request records. Rolling
   it back removes the agents' settings and turns (their bot accounts and answers stay) and
   the records of their requests.

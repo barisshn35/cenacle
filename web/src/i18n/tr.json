@@ -2258,7 +2258,8 @@
       "form": "Form doldurt",
       "approval": "Onay iste",
       "delay": "Bekle",
-      "http": "Bir web adresine gönder"
+      "http": "Bir web adresine gönder",
+      "ai": "Yapay zekâya sor"
     },
     "every": {
       "day": "Her gün",
@@ -2366,7 +2367,9 @@
         "actions": "İşlemler",
         "form": "Form",
         "fields": "Alanlar"
-      }
+      },
+      "instruction": "Yapay zekâ ne yapsın",
+      "aiHint": "Sonraki adımlar yanıtı {{variable}} olarak kullanır. Birinin başlattığı çalıştırmalar onun adına sorar ve onun yapay zekâ onayını gerektirir; zamanlanmış ve web adresinden gelen çalıştırmalar çalışma alanı adına sorar."
     }
   },
   "collab": {
@@ -2667,13 +2670,13 @@
       "description": "Buradaki yapay zekâ, metni bir dil modeline göndererek çalışır. Bunun ne demek olduğunu okuyun, sonra seçin.",
       "intro": "Özetlemek, yeniden yazmak ya da yanıtlamak için Cenacle metni bir dil modeline gönderir ve modelin yazdığını size gösterir.",
       "sentTitle": "Ne gönderilir",
-      "sent": "İsteğiniz ve yapay zekânın yanıt için okuduğu mesajlar: yalnızca sizin okuyabildiğiniz mesajlar; şifreli, silinmiş ya da okununca yok olan mesajlar asla. Bahsetmeler “@birisi” ile değiştirilir.",
+      "sent": "İsteğiniz ve yapay zekânın yanıt için okuduğu içerik: yalnızca sizin okuyabildiğiniz mesajlar, canvas'lar ve dosyalar; şifreli, silinmiş ya da okununca yok olan içerik asla. Bahsetmeler “@birisi” ile değiştirilir.",
       "whereTitle": "Nereye gider",
       "where": "Bu sunucunun yöneticisinin seçtiği ve çalıştırdığı {{host}} üzerindeki {{model}} modeline. Bu sunucunun kurumunuzun dışında olup olmadığını yöneticinize sorabilirsiniz.",
       "keptTitle": "Ne saklanır",
       "kept": "Cenacle bir istek yaptığınızı, isteğin türünü ve boyutunu kaydeder; metnini kaydetmez. Model sunucusunun ne sakladığı, yöneticinin onu nasıl kurduğuna bağlıdır.",
       "answersTitle": "Yanıtlar",
-      "answers": "Yalnızca siz görürsünüz ve “Yapay zekâ yazdı” işaretiyle gösterilir. Siz kullanmayı seçmedikçe hiçbir şey gönderilmez ya da değişmez.",
+      "answers": "Yalnızca siz görürsünüz ve “Yapay zekâ yazdı” işaretiyle gösterilir. Siz kullanmayı seçmedikçe hiçbir şey gönderilmez ya da değişmez. Başlattığınız bir iş akışında yapay zekâ adımı varsa, verdiğiniz bilgiler kullanılır ve yanıt iş akışının belirttiği yere yazılır.",
       "policy": "Yöneticinin model sunucusu istekleri nasıl saklıyor",
       "accept": "Kabul et ve devam et",
       "decline": "Reddet",
@@ -2686,6 +2689,27 @@
         "declined": "{{when}} tarihinde reddettiniz. Yapay zekâ özellikleri sizden gizlendi.",
         "undecided": "Henüz yanıt vermediniz. İlk yapay zekâ isteğinizden önce size sorulacak."
       }
+    },
+    "document": {
+      "open": "{{name}} hakkında yapay zekâya sorun",
+      "title": "Yapay zekâ: {{name}}",
+      "hint": "Yanıtlar {{name}} metninden gelir. Yalnızca siz görürsünüz; hiçbir şey gönderilmez.",
+      "summarize": "Özetle",
+      "question": "Bununla ilgili bir soru sorun",
+      "ask": "Sor",
+      "partial": "Bu metin uzun: yapay zekâ yalnızca bir kısmını okudu."
+    },
+    "write": {
+      "open": "Yapay zekâyla yaz",
+      "title": "Yapay zekâyla yaz",
+      "hint": "Ne yazılacağını söyleyin. Yapay zekâ bu canvas'ı düzenlediğiniz hâliyle okur; metni ekleyip kaydedene kadar hiçbir şey değişmez.",
+      "instruction": "Yapay zekâ ne yazsın?",
+      "placeholder": "Örneğin kısa bir “Riskler” bölümü",
+      "write": "Yaz",
+      "again": "Yeniden yaz",
+      "insert": "İmlecin olduğu yere ekle",
+      "discard": "Vazgeç",
+      "inserted": "Eklendi. Kontrol edin, sonra canvas'ı kaydedin."
     }
   },
   "federation": {

@@ -25,6 +25,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/Cenacle-TR/cenacle/server/internal/ai"
 	"github.com/Cenacle-TR/cenacle/server/internal/api"
 	"github.com/Cenacle-TR/cenacle/server/internal/audit"
 	"github.com/Cenacle-TR/cenacle/server/internal/auth"
@@ -44,6 +45,7 @@ const (
 	CodeWorkflowLimit   = "workflow_limit"
 	CodeTaskClosed      = "task_closed"
 	CodeWorkflowBusy    = "workflow_busy"
+	maxAISteps          = 3
 	workflowHookPrefix  = "/api/workflow-hooks/"
 	workflowTokenPrefix = "cnw_"
 )
@@ -145,6 +147,7 @@ func (h *Handlers) cleanSteps(ctx context.Context, workspace pgtype.UUID, trigge
 		return err == nil
 	}
 	out := make([]api.WorkflowStep, len(in))
+	aiSteps := 0
 	for i, s := range in {
 		if !stepIDRE.MatchString(s.Id) || seen[s.Id] {
 			return nil, "Each step has a different id of 1 to 32 lowercase letters, digits or _."
@@ -223,6 +226,21 @@ func (h *Handlers) cleanSteps(ctx context.Context, workspace pgtype.UUID, trigge
 				return nil, "Step " + n + ": wait 1 minute to 7 days."
 			}
 			clean.Minutes = s.Minutes
+		case api.WorkflowStepKindAi:
+			t, ok := text(s)
+			if !ok {
+				return nil, "Step " + n + ": an instruction has 1 to 4000 characters."
+			}
+			if aiSteps++; aiSteps > maxAISteps {
+				return nil, "A workflow has up to 3 AI steps."
+			}
+			if h.AI == nil {
+				return nil, "Step " + n + ": AI is not set up on this server."
+			}
+			if on, err := h.Queries.GetWorkspaceAI(ctx, workspace); err != nil || !on {
+				return nil, "Step " + n + ": the workspace has not turned on AI."
+			}
+			clean.Text = &t
 		case api.WorkflowStepKindHttp:
 			if s.Url == nil {
 				return nil, "Step " + n + ": enter the address."
@@ -657,7 +675,7 @@ func (h *Handlers) StartWorkflow(w http.ResponseWriter, r *http.Request, workflo
 			return err
 		}
 		// Steps that need no outside request run at once, so a form shows now.
-		run, err = advance(r.Context(), q, nil, run, true)
+		run, err = advance(r.Context(), q, workflowOutside{}, run, true)
 		if err != nil {
 			return err
 		}
@@ -801,8 +819,19 @@ type WorkflowRunner struct {
 	DB      TxBeginner
 	Queries *store.Queries
 	Egress  *egress.Client
+	AI      *ai.Client // AI steps (ADR 0067); nil fails them
 	Log     *slog.Logger
 }
+
+// workflowOutside is what steps that leave the server use; empty in the
+// request that starts a run (those steps run in the background).
+type workflowOutside struct {
+	egress *egress.Client
+	ai     *ai.Client
+}
+
+// workflowRunBudget bounds a job's run: AI steps can take a while each.
+const workflowRunBudget = 3 * time.Minute
 
 // Run implements jobs.Runner.
 func (wr *WorkflowRunner) Run(ctx context.Context) (int, error) {
@@ -833,7 +862,11 @@ func (wr *WorkflowRunner) Run(ctx context.Context) (int, error) {
 		return n, err
 	}
 	// One run per transaction: a failing run does not hold back the others.
+	start := time.Now()
 	for range workflowBatch {
+		if time.Since(start) > workflowRunBudget {
+			break
+		}
 		found := false
 		err := inTx(ctx, wr.DB, func(q *store.Queries) error {
 			runs, err := q.ClaimDueWorkflowRuns(ctx, 1)
@@ -841,7 +874,7 @@ func (wr *WorkflowRunner) Run(ctx context.Context) (int, error) {
 				return err
 			}
 			found = true
-			_, err = advance(ctx, q, wr.Egress, runs[0], false)
+			_, err = advance(ctx, q, workflowOutside{egress: wr.Egress, ai: wr.AI}, runs[0], false)
 			return err
 		})
 		if err != nil {
@@ -858,7 +891,7 @@ func (wr *WorkflowRunner) Run(ctx context.Context) (int, error) {
 // advance runs a run's steps until it waits, sleeps, ends or fails, and saves
 // it. With quick, it stops before steps that call other servers (they run in
 // the background).
-func advance(ctx context.Context, q *store.Queries, out *egress.Client, run store.WorkflowRun, quick bool) (store.WorkflowRun, error) {
+func advance(ctx context.Context, q *store.Queries, out workflowOutside, run store.WorkflowRun, quick bool) (store.WorkflowRun, error) {
 	var steps []api.WorkflowStep
 	_ = json.Unmarshal(run.Steps, &steps)
 	vars := runVars{}
@@ -1018,13 +1051,30 @@ loop:
 			wake = time.Now().Add(time.Duration(deref0(s.Minutes)) * time.Minute)
 			break loop
 		case api.WorkflowStepKindHttp:
-			if quick || out == nil {
+			if quick || out.egress == nil {
 				break loop
 			}
-			if p := callOut(ctx, out, run, vars, deref1(s.Url), q); p != "" {
+			if p := callOut(ctx, out.egress, run, vars, deref1(s.Url), q); p != "" {
 				status, problem = "failed", p
 				break loop
 			}
+		case api.WorkflowStepKindAi:
+			if quick {
+				break loop
+			}
+			answer, p, later, err := askForWorkflow(ctx, q, out.ai, run, bot, vars.render(deref1(s.Text)))
+			if err != nil {
+				return run, err
+			}
+			if later { // the person's requests are used up: again in a minute
+				wake = time.Now().Add(time.Minute)
+				break loop
+			}
+			if p != "" {
+				status, problem = "failed", p
+				break loop
+			}
+			vars["ai."+s.Id] = answer
 		}
 		run.Step++
 	}

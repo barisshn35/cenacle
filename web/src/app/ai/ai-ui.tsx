@@ -34,6 +34,7 @@ import { reloadWorkspaces, type Workspace } from '../chat/workspaces';
 import {
   aiConsentQuery,
   ask,
+  canvasAI,
   compose,
   consentLost,
   setAIConsent,
@@ -48,6 +49,7 @@ import {
   type AIAnswer,
   type AIConsent,
   type ComposeAction,
+  type DocumentRequest,
 } from './ai';
 
 /** The AI's answer, marked as written by AI. */
@@ -473,5 +475,211 @@ export function AISettingsPanel() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The AI button of a document (a canvas, a file): a summary of it, or an
+ * answer to a question about it, shown only to the asker (ADR 0067).
+ */
+export function DocumentAIButton({
+  name,
+  request,
+  size = 'icon',
+}: {
+  name: string;
+  request: (r: DocumentRequest) => Promise<AIAnswer>;
+  size?: 'icon' | 'icon-sm';
+}) {
+  const { t, i18n } = useTranslation();
+  const id = useId();
+  const on = useAI();
+  const gate = useAIGate();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [state, setState] = useState<
+    | { kind: 'idle' }
+    | { kind: 'writing' }
+    | { kind: 'done'; answer: AIAnswer }
+    | { kind: 'failed'; error: unknown }
+  >({ kind: 'idle' });
+  if (!on) return null;
+  const run = (r: Omit<DocumentRequest, 'language'>) =>
+    gate(() => {
+      setOpen(true);
+      setState({ kind: 'writing' });
+      request({ ...r, language: i18n.language })
+        .then((answer) => setState({ kind: 'done', answer }))
+        .catch((error: unknown) => {
+          if (consentLost(error, queryClient)) setOpen(false);
+          else setState({ kind: 'failed', error });
+        });
+    });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (question.trim()) run({ action: 'ask', question: question.trim() });
+  };
+  const writing = state.kind === 'writing';
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size={size}
+        aria-label={t('ai.document.open', { name })}
+        onClick={() => {
+          setState({ kind: 'idle' });
+          setOpen(true);
+        }}
+      >
+        <SparklesIcon strokeWidth={1.75} />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="truncate">{t('ai.document.title', { name })}</DialogTitle>
+            <DialogDescription>{t('ai.document.hint', { name })}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <Button
+              variant="outline"
+              className="self-start"
+              disabled={writing}
+              onClick={() => run({ action: 'summarize' })}
+            >
+              <SparklesIcon strokeWidth={1.75} />
+              {t('ai.document.summarize')}
+            </Button>
+            <form onSubmit={submit} className="grid gap-1.5">
+              <Label htmlFor={`${id}-question`}>{t('ai.document.question')}</Label>
+              <div className="flex gap-2">
+                <Input
+                  id={`${id}-question`}
+                  value={question}
+                  maxLength={1000}
+                  onChange={(e) => setQuestion(e.target.value)}
+                />
+                <Button type="submit" disabled={writing || !question.trim()}>
+                  {t('ai.document.ask')}
+                </Button>
+              </div>
+            </form>
+            {state.kind === 'writing' && <Writing lines={3} />}
+            {state.kind === 'failed' && (
+              <InlineError title={t('ai.failed')} problem={failure(state.error)} />
+            )}
+            {state.kind === 'done' && (
+              <>
+                {state.answer.partial && (
+                  <p className="text-sm text-muted-foreground" role="note">
+                    {t('ai.document.partial')}
+                  </p>
+                )}
+                <Answer answer={state.answer} />
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/**
+ * A canvas editor's "Write with AI": text drafted from an instruction, with the
+ * canvas being edited as context; it goes in only when inserted.
+ */
+export function CanvasWriteButton({
+  canvasId,
+  draft,
+  onInsert,
+}: {
+  canvasId: string;
+  draft: string;
+  onInsert: (text: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const id = useId();
+  const on = useAI();
+  const gate = useAIGate();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [instruction, setInstruction] = useState('');
+  const [writing, setWriting] = useState(false);
+  const [answer, setAnswer] = useState<AIAnswer | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  if (!on) return null;
+  const write = (e?: FormEvent) => {
+    e?.preventDefault();
+    const question = instruction.trim();
+    if (!question) return;
+    gate(() => {
+      setWriting(true);
+      setAnswer(null);
+      setError(null);
+      canvasAI(canvasId, { action: 'write', question, text: draft, language: i18n.language })
+        .then(setAnswer)
+        .catch((err: unknown) => {
+          if (consentLost(err, queryClient)) setOpen(false);
+          else setError(err);
+        })
+        .finally(() => setWriting(false));
+    });
+  };
+  return (
+    <>
+      <Button variant="ghost" onClick={() => setOpen(true)}>
+        <WandSparklesIcon strokeWidth={1.75} />
+        {t('ai.write.open')}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{t('ai.write.title')}</DialogTitle>
+            <DialogDescription>{t('ai.write.hint')}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={write} className="grid gap-1.5">
+            <Label htmlFor={`${id}-instruction`}>{t('ai.write.instruction')}</Label>
+            <textarea
+              id={`${id}-instruction`}
+              rows={3}
+              maxLength={1000}
+              value={instruction}
+              placeholder={t('ai.write.placeholder')}
+              onChange={(e) => setInstruction(e.target.value)}
+              className="w-full resize-y rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            />
+            <Button
+              type="submit"
+              className="justify-self-start"
+              disabled={writing || !instruction.trim()}
+              aria-busy={writing || undefined}
+            >
+              {answer ? t('ai.write.again') : t('ai.write.write')}
+            </Button>
+          </form>
+          {writing && <Writing lines={3} />}
+          {!!error && <InlineError title={t('ai.failed')} problem={failure(error)} />}
+          {answer && !writing && <Answer answer={answer} />}
+          {answer && !writing && (
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                {t('ai.write.discard')}
+              </Button>
+              <Button
+                onClick={() => {
+                  onInsert(answer.text);
+                  setOpen(false);
+                  setAnswer(null);
+                  toast.success(t('ai.write.inserted'));
+                }}
+              >
+                {t('ai.write.insert')}
+              </Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

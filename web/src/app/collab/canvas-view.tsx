@@ -10,6 +10,8 @@ import { InlineError } from '@cenacle/ui/components/error-state';
 import { Skeleton } from '@cenacle/ui/components/skeleton';
 import type { ProblemLike } from '@cenacle/ui/lib/errors';
 import { useSession } from '../auth/session';
+import { CanvasWriteButton, DocumentAIButton } from '../ai/ai-ui';
+import { canvasAI } from '../ai/ai';
 import { MessageBody } from '../chat/markdown/message-body';
 import { sinceText } from '../profile/format';
 import { canvasQuery, saveCanvas, startEditing, stopEditing, type Canvas } from './collab';
@@ -97,6 +99,20 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
     setError(null);
     void stopEditing(canvasId).catch(() => undefined);
   };
+  // AI's text goes in at the cursor (or at the end), as a paragraph of its own.
+  const insert = (text: string) => {
+    const el = bodyRef.current;
+    setDraft((d) => {
+      const cur = d ?? '';
+      const at = el && !preview ? el.selectionEnd : cur.length;
+      const before = cur.slice(0, at);
+      const after = cur.slice(at);
+      const lead = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      const trail = !after || after.startsWith('\n') ? '' : '\n\n';
+      return (before + lead + text.trim() + trail + after).slice(0, 50000);
+    });
+    setPreview(false);
+  };
   const save = () => {
     if (draft === null) return;
     setBusy(true);
@@ -132,7 +148,8 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
                 : null}
           </p>
           {editing ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <CanvasWriteButton canvasId={canvasId} draft={draft} onInsert={insert} />
               <Button variant="ghost" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>
                 <EyeIcon strokeWidth={1.75} />
                 {t('collab.canvas.preview')}
@@ -145,12 +162,17 @@ export function CanvasView({ canvasId }: { canvasId: string }) {
               </Button>
             </div>
           ) : (
-            canvas.can_edit && (
-              <Button variant="outline" onClick={edit} disabled={!!other}>
-                <PencilIcon strokeWidth={1.75} />
-                {t('collab.canvas.edit')}
-              </Button>
-            )
+            <div className="flex gap-2">
+              {canvas.body.trim() && (
+                <DocumentAIButton name={canvas.title} request={(r) => canvasAI(canvasId, r)} />
+              )}
+              {canvas.can_edit && (
+                <Button variant="outline" onClick={edit} disabled={!!other}>
+                  <PencilIcon strokeWidth={1.75} />
+                  {t('collab.canvas.edit')}
+                </Button>
+              )}
+            </div>
           )}
         </header>
         {error && (

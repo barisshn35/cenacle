@@ -10,6 +10,13 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- AI in canvases, files and workflows (ADR 0067): summarize a canvas or a shared document
+  (PDF, Office, OpenDocument, text), or ask about it, from its AI button; long ones are read
+  in parts. Canvas editors can have the AI draft text they insert at the cursor. Workflows
+  get an **Ask AI** step whose answer later steps use as `{{ai.<step id>}}`, asking as the
+  person who started the run (scheduled and webhook runs as the workspace). The AI notice
+  now names canvases and files. `POST /api/canvases/{id}/ai`, `POST /api/files/{id}/ai`,
+  `AIAnswer.partial`, workflow step kind `ai`. Migration 00093.
 - AI agents in channels (ADR 0066): workspace admins make agents (Integrations → AI agents):
   bot accounts with instructions, a model and read-only tools. Mentioned in a channel or
   written to in a conversation, an agent answers in the thread with the server's model,

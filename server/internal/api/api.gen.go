@@ -2246,6 +2246,7 @@ func (e WorkflowScheduleEvery) Valid() bool {
 
 // Defines values for WorkflowStepKind.
 const (
+	WorkflowStepKindAi       WorkflowStepKind = "ai"
 	WorkflowStepKindApproval WorkflowStepKind = "approval"
 	WorkflowStepKindDelay    WorkflowStepKind = "delay"
 	WorkflowStepKindDm       WorkflowStepKind = "dm"
@@ -2257,6 +2258,8 @@ const (
 // Valid indicates whether the value is a known member of the WorkflowStepKind enum.
 func (e WorkflowStepKind) Valid() bool {
 	switch e {
+	case WorkflowStepKindAi:
+		return true
 	case WorkflowStepKindApproval:
 		return true
 	case WorkflowStepKindDelay:
@@ -2556,6 +2559,27 @@ func (e CreateCallToken200JSONResponseBodySignalingPath) Valid() bool {
 	}
 }
 
+// Defines values for CanvasAIJSONBodyAction.
+const (
+	CanvasAIJSONBodyActionAsk       CanvasAIJSONBodyAction = "ask"
+	CanvasAIJSONBodyActionSummarize CanvasAIJSONBodyAction = "summarize"
+	CanvasAIJSONBodyActionWrite     CanvasAIJSONBodyAction = "write"
+)
+
+// Valid indicates whether the value is a known member of the CanvasAIJSONBodyAction enum.
+func (e CanvasAIJSONBodyAction) Valid() bool {
+	switch e {
+	case CanvasAIJSONBodyActionAsk:
+		return true
+	case CanvasAIJSONBodyActionSummarize:
+		return true
+	case CanvasAIJSONBodyActionWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateUploadJSONBodyMediaKind.
 const (
 	CreateUploadJSONBodyMediaKindClip  CreateUploadJSONBodyMediaKind = "clip"
@@ -2607,6 +2631,24 @@ func (e RsvpEventJSONBodyStatus) Valid() bool {
 	case RsvpEventJSONBodyStatusGoing:
 		return true
 	case RsvpEventJSONBodyStatusMaybe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileAIJSONBodyAction.
+const (
+	FileAIJSONBodyActionAsk       FileAIJSONBodyAction = "ask"
+	FileAIJSONBodyActionSummarize FileAIJSONBodyAction = "summarize"
+)
+
+// Valid indicates whether the value is a known member of the FileAIJSONBodyAction enum.
+func (e FileAIJSONBodyAction) Valid() bool {
+	switch e {
+	case FileAIJSONBodyActionAsk:
+		return true
+	case FileAIJSONBodyActionSummarize:
 		return true
 	default:
 		return false
@@ -2999,6 +3041,9 @@ func (e ListSpillageReportsParamsStatus) Valid() bool {
 
 // AIAnswer defines model for AIAnswer.
 type AIAnswer struct {
+	// Partial Canvases and files: the model saw only part of a long document.
+	Partial *bool `json:"partial,omitempty"`
+
 	// Sources Messages the answer was made from.
 	Sources []AISource `json:"sources"`
 
@@ -6059,16 +6104,20 @@ type WorkflowStep struct {
 	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
 	FormId    *openapi_types.UUID `json:"form_id,omitempty"`
 	Id        string              `json:"id"`
-	Kind      WorkflowStepKind    `json:"kind"`
-	Minutes   *int                `json:"minutes,omitempty"`
-	Text      *string             `json:"text,omitempty"`
+
+	// Kind ai: asks the server's model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).
+	Kind    WorkflowStepKind `json:"kind"`
+	Minutes *int             `json:"minutes,omitempty"`
+
+	// Text message, dm: the message; approval: the request; ai: the instruction.
+	Text *string `json:"text,omitempty"`
 
 	// To dm: a user id; empty: the person who started the run.
 	To  *string `json:"to,omitempty"`
 	Url *string `json:"url,omitempty"`
 }
 
-// WorkflowStepKind defines model for WorkflowStep.Kind.
+// WorkflowStepKind ai: asks the server's model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).
 type WorkflowStepKind string
 
 // WorkflowTrigger defines model for WorkflowTrigger.
@@ -6405,6 +6454,23 @@ type SaveCanvasJSONBody struct {
 	Version int    `json:"version"`
 }
 
+// CanvasAIJSONBody defines parameters for CanvasAI.
+type CanvasAIJSONBody struct {
+	Action CanvasAIJSONBodyAction `json:"action"`
+
+	// Language The language to answer in (e.g. en, tr).
+	Language *string `json:"language,omitempty"`
+
+	// Question ask: the question; write: what to write.
+	Question *string `json:"question,omitempty"`
+
+	// Text write: the canvas as it is being edited.
+	Text *string `json:"text,omitempty"`
+}
+
+// CanvasAIJSONBodyAction defines parameters for CanvasAI.
+type CanvasAIJSONBodyAction string
+
 // ListCategoriesParams defines parameters for ListCategories.
 type ListCategoriesParams struct {
 	WorkspaceId openapi_types.UUID `form:"workspace_id" json:"workspace_id"`
@@ -6694,6 +6760,20 @@ type FederationConnectJSONBody map[string]interface{}
 
 // FederationEventsJSONBody defines parameters for FederationEvents.
 type FederationEventsJSONBody map[string]interface{}
+
+// FileAIJSONBody defines parameters for FileAI.
+type FileAIJSONBody struct {
+	Action FileAIJSONBodyAction `json:"action"`
+
+	// Language The language to answer in (e.g. en, tr).
+	Language *string `json:"language,omitempty"`
+
+	// Question ask: the question.
+	Question *string `json:"question,omitempty"`
+}
+
+// FileAIJSONBodyAction defines parameters for FileAI.
+type FileAIJSONBodyAction string
 
 // GetFileContentParams defines parameters for GetFileContent.
 type GetFileContentParams struct {
@@ -7368,6 +7448,9 @@ type SetCallRecordingJSONRequestBody SetCallRecordingJSONBody
 // SaveCanvasJSONRequestBody defines body for SaveCanvas for application/json ContentType.
 type SaveCanvasJSONRequestBody SaveCanvasJSONBody
 
+// CanvasAIJSONRequestBody defines body for CanvasAI for application/json ContentType.
+type CanvasAIJSONRequestBody CanvasAIJSONBody
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody CreateCategoryJSONBody
 
@@ -7505,6 +7588,9 @@ type FederationConnectJSONRequestBody FederationConnectJSONBody
 
 // FederationEventsJSONRequestBody defines body for FederationEvents for application/json ContentType.
 type FederationEventsJSONRequestBody FederationEventsJSONBody
+
+// FileAIJSONRequestBody defines body for FileAI for application/json ContentType.
+type FileAIJSONRequestBody FileAIJSONBody
 
 // UpdateFormJSONRequestBody defines body for UpdateForm for application/json ContentType.
 type UpdateFormJSONRequestBody = FormInput
@@ -8113,6 +8199,9 @@ type ServerInterface interface {
 	// SaveCanvas Save a canvas over the version it was edited from
 	// (PUT /api/canvases/{canvas_id})
 	SaveCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
+	// CanvasAI Summarize a canvas, answer a question about it, or write text for it (ADR 0067; shown only to the asker)
+	// (POST /api/canvases/{canvas_id}/ai)
+	CanvasAI(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
 	// StopEditingCanvas Give back the turn to edit
 	// (DELETE /api/canvases/{canvas_id}/editing)
 	StopEditingCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
@@ -8428,6 +8517,9 @@ type ServerInterface interface {
 	// DeleteUpload Remove an uploaded file that no message carries yet
 	// (DELETE /api/files/{file_id})
 	DeleteUpload(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID)
+	// FileAI Summarize a document, or answer a question about it, from the text read for search (ADR 0067; shown only to the asker)
+	// (POST /api/files/{file_id}/ai)
+	FileAI(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID)
 	// CompleteUpload Check an upload and make the file ready to send
 	// (POST /api/files/{file_id}/complete)
 	CompleteUpload(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID)
@@ -9673,6 +9765,12 @@ func (_ Unimplemented) SaveCanvas(w http.ResponseWriter, r *http.Request, canvas
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CanvasAI Summarize a canvas, answer a question about it, or write text for it (ADR 0067; shown only to the asker)
+// (POST /api/canvases/{canvas_id}/ai)
+func (_ Unimplemented) CanvasAI(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // StopEditingCanvas Give back the turn to edit
 // (DELETE /api/canvases/{canvas_id}/editing)
 func (_ Unimplemented) StopEditingCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
@@ -10300,6 +10398,12 @@ func (_ Unimplemented) FederationEvents(w http.ResponseWriter, r *http.Request) 
 // DeleteUpload Remove an uploaded file that no message carries yet
 // (DELETE /api/files/{file_id})
 func (_ Unimplemented) DeleteUpload(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FileAI Summarize a document, or answer a question about it, from the text read for search (ADR 0067; shown only to the asker)
+// (POST /api/files/{file_id}/ai)
+func (_ Unimplemented) FileAI(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14095,6 +14199,32 @@ func (siw *ServerInterfaceWrapper) SaveCanvas(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CanvasAI operation middleware
+func (siw *ServerInterfaceWrapper) CanvasAI(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "canvas_id" -------------
+	var canvasId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "canvas_id", chi.URLParam(r, "canvas_id"), &canvasId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "canvas_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CanvasAI(w, r, canvasId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StopEditingCanvas operation middleware
 func (siw *ServerInterfaceWrapper) StopEditingCanvas(w http.ResponseWriter, r *http.Request) {
 
@@ -17093,6 +17223,32 @@ func (siw *ServerInterfaceWrapper) DeleteUpload(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteUpload(w, r, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FileAI operation middleware
+func (siw *ServerInterfaceWrapper) FileAI(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "file_id" -------------
+	var fileId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "file_id", chi.URLParam(r, "file_id"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FileAI(w, r, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24228,6 +24384,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/channels/{channel_id}/ai/summary", wrapper.SummarizeChannel)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/canvases/{canvas_id}/ai", wrapper.CanvasAI)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/files/{file_id}/ai", wrapper.FileAI)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/workspaces/{workspace_id}/ai/compose", wrapper.ComposeWithAI)

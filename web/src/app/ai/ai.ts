@@ -104,3 +104,13 @@ export const ask = (workspaceId: string, question: string, language: string) =>
 export function failure(err: unknown) {
   return err instanceof ApiError ? err.problem : { status: 500 };
 }
+
+/** A request about a document: its summary, or an answer to a question. */
+export type DocumentRequest = { action: 'summarize' | 'ask'; question?: string; language: string };
+
+export const canvasAI = (
+  canvasId: string,
+  body: DocumentRequest | { action: 'write'; question: string; text: string; language: string },
+) => apiFetch<AIAnswer>(`/api/canvases/${canvasId}/ai`, json(body));
+export const fileAI = (fileId: string, body: DocumentRequest) =>
+  apiFetch<AIAnswer>(`/api/files/${fileId}/ai`, json(body));

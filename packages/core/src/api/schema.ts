@@ -6057,6 +6057,50 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/canvases/{canvas_id}/ai': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        canvas_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Summarize a canvas, answer a question about it, or write text for it (ADR 0067; shown only to the asker)
+     * @description summarize and ask read the canvas as saved (members of its channel). write is for people who can edit it: it drafts text from an instruction, with the text being edited as context, and nothing is saved until they save the canvas.
+     */
+    post: operations['canvasAI'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/files/{file_id}/ai': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        file_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Summarize a document, or answer a question about it, from the text read for search (ADR 0067; shown only to the asker)
+     * @description Works for files whose text was read (PDF, Office, OpenDocument, plain text). 409 file_text_pending while it is still being read; 422 file_no_text when there is no text to read.
+     */
+    post: operations['fileAI'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/workspaces/{workspace_id}/ai/compose': {
     parameters: {
       query?: never;
@@ -6475,6 +6519,8 @@ export interface components {
       text: string;
       /** @description Messages the answer was made from. */
       sources: components['schemas']['AISource'][];
+      /** @description Canvases and files: the model saw only part of a long document. */
+      partial?: boolean;
     };
     AISource: {
       /** Format: uuid */
@@ -6746,8 +6792,11 @@ export interface components {
     };
     WorkflowStep: {
       id: string;
-      /** @enum {string} */
-      kind: 'message' | 'dm' | 'form' | 'approval' | 'delay' | 'http';
+      /**
+       * @description ai: asks the server's model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).
+       * @enum {string}
+       */
+      kind: 'message' | 'dm' | 'form' | 'approval' | 'delay' | 'http' | 'ai';
       /**
        * Format: uuid
        * @description message: where; empty: the trigger's channel.
@@ -6755,6 +6804,7 @@ export interface components {
       channel_id?: string | null;
       /** @description dm: a user id; empty: the person who started the run. */
       to?: string | null;
+      /** @description message, dm: the message; approval: the request; ai: the instruction. */
       text?: string;
       /** Format: uuid */
       form_id?: string | null;
@@ -20595,6 +20645,88 @@ export interface operations {
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
+      429: components['responses']['Problem'];
+      502: components['responses']['Problem'];
+    };
+  };
+  canvasAI: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        canvas_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @enum {string} */
+          action: 'summarize' | 'ask' | 'write';
+          /** @description ask: the question; write: what to write. */
+          question?: string;
+          /** @description write: the canvas as it is being edited. */
+          text?: string;
+          /** @description The language to answer in (e.g. en, tr). */
+          language?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The answer. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AIAnswer'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      429: components['responses']['Problem'];
+      502: components['responses']['Problem'];
+    };
+  };
+  fileAI: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        file_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @enum {string} */
+          action: 'summarize' | 'ask';
+          /** @description ask: the question. */
+          question?: string;
+          /** @description The language to answer in (e.g. en, tr). */
+          language?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The answer. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AIAnswer'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      422: components['responses']['Problem'];
       429: components['responses']['Problem'];
       502: components['responses']['Problem'];
     };

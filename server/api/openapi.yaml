@@ -9073,6 +9073,78 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/canvases/{canvas_id}/ai:
+    parameters:
+      - { name: canvas_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [ai]
+      operationId: canvasAI
+      summary: Summarize a canvas, answer a question about it, or write text for it (ADR 0067; shown only to the asker)
+      description: >-
+        summarize and ask read the canvas as saved (members of its channel).
+        write is for people who can edit it: it drafts text from an
+        instruction, with the text being edited as context, and nothing is
+        saved until they save the canvas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [summarize, ask, write] }
+                question: { type: string, maxLength: 1000, description: 'ask: the question; write: what to write.' }
+                text: { type: string, maxLength: 50000, description: 'write: the canvas as it is being edited.' }
+                language: { type: string, maxLength: 10, description: 'The language to answer in (e.g. en, tr).' }
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AIAnswer' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
+  /api/files/{file_id}/ai:
+    parameters:
+      - { name: file_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [ai]
+      operationId: fileAI
+      summary: Summarize a document, or answer a question about it, from the text read for search (ADR 0067; shown only to the asker)
+      description: >-
+        Works for files whose text was read (PDF, Office, OpenDocument, plain
+        text). 409 file_text_pending while it is still being read; 422
+        file_no_text when there is no text to read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [summarize, ask] }
+                question: { type: string, maxLength: 1000, description: 'ask: the question.' }
+                language: { type: string, maxLength: 10, description: 'The language to answer in (e.g. en, tr).' }
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AIAnswer' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/Problem' }
   /api/workspaces/{workspace_id}/ai/compose:
     parameters:
       - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9570,6 +9642,7 @@ components:
           type: array
           description: Messages the answer was made from.
           items: { $ref: '#/components/schemas/AISource' }
+        partial: { type: boolean, description: 'Canvases and files: the model saw only part of a long document.' }
     AISource:
       type: object
       required: [message_id, channel_id, channel_name, author_name, created_at]
@@ -9870,10 +9943,11 @@ components:
         id: { type: string, pattern: '^[a-z0-9_]{1,32}$' }
         kind:
           type: string
-          enum: [message, dm, form, approval, delay, http]
+          enum: [message, dm, form, approval, delay, http, ai]
+          description: 'ai: asks the server''s model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).'
         channel_id: { type: string, format: uuid, nullable: true, description: 'message: where; empty: the trigger''s channel.' }
         to: { type: string, nullable: true, description: 'dm: a user id; empty: the person who started the run.' }
-        text: { type: string, maxLength: 4000 }
+        text: { type: string, maxLength: 4000, description: 'message, dm: the message; approval: the request; ai: the instruction.' }
         form_id: { type: string, format: uuid, nullable: true }
         approvers:
           type: array

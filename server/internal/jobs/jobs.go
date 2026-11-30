@@ -322,6 +322,7 @@ const (
 	FileTextTimeout  = 15 * time.Minute // a batch of files (each read is bounded)
 	PreviewTimeout   = 15 * time.Minute // a batch of conversions (each is bounded)
 	AgentsTimeout    = 6 * time.Minute  // a few turns at once (each is bounded)
+	WorkflowsTimeout = 5 * time.Minute  // runs until 3 minutes are spent (AI steps wait up to 90 s)
 	ArchiveTimeout   = time.Hour        // whole days of a workspace
 	AuditTimeout     = 10 * time.Minute // a backlog for a SIEM that was away
 	DirectoryTimeout = 15 * time.Minute // a full directory sync
@@ -539,7 +540,7 @@ func NewClient(pool *pgxpool.Pool, d Deps) (*river.Client[pgx.Tx], error) {
 		jobs = append(jobs, periodic(time.Minute, EmailNotificationsArgs{}))
 	}
 	if d.Workflows != nil {
-		river.AddWorker(workers, &runnerWorker[RunWorkflowsArgs]{r: d.Workflows, what: "workflow steps run", log: d.Log})
+		river.AddWorker(workers, &runnerWorker[RunWorkflowsArgs]{r: d.Workflows, what: "workflow steps run", log: d.Log, timeout: WorkflowsTimeout})
 		jobs = append(jobs, periodic(WorkflowsInterval, RunWorkflowsArgs{}))
 	}
 	if d.Federation != nil {

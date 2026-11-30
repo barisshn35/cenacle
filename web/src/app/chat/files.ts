@@ -18,6 +18,17 @@ export const canPreview = (f: Pick<FileInfo, 'content_type' | 'has_preview' | 'e
 export const previewUrl = (f: Pick<FileInfo, 'id' | 'content_type'>) =>
   f.content_type === 'application/pdf' ? fileUrl(f.id) : `/api/files/${f.id}/preview`;
 
+/**
+ * Files whose text the server reads (for search and AI, ADR 0067): PDF,
+ * Office, OpenDocument and plain text.
+ */
+export const hasText = (f: Pick<FileInfo, 'content_type' | 'name' | 'encrypted'>) =>
+  !f.encrypted &&
+  (/^(text\/|application\/(pdf|json|xml)$|application\/vnd\.(oasis\.opendocument\.|openxmlformats-officedocument\.))/.test(
+    f.content_type,
+  ) ||
+    /\.(pdf|docx|xlsx|pptx|odt|ods|odp|txt|md|csv|log|json)$/i.test(f.name));
+
 export const isImage = (f: Pick<FileInfo, 'content_type'>) =>
   /^image\/(jpeg|png|gif|webp)$/.test(f.content_type);
 

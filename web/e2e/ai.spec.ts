@@ -45,7 +45,7 @@ test('with AI on: a summary only for me, a rewrite I choose to use, and answers 
   // The first request waits for the notice: what is sent, where, what is kept.
   const notice = page.getByRole('dialog', { name: 'Before you use AI' });
   await expect(notice).toContainText('qwen2.5:7b-instruct on ollama:11434');
-  await expect(notice).toContainText('only messages you can read');
+  await expect(notice).toContainText('messages, canvases and files you can read');
   await expectNoAxeViolations(page, '[role="dialog"]');
   await notice.getByRole('button', { name: 'Accept and continue' }).click();
   await expect(notice).toHaveCount(0);

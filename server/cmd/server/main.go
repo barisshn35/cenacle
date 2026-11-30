@@ -278,7 +278,8 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 		Profiles:     background,
 		Directory:    directory,
 	}
-	deps.Workflows = &chat.WorkflowRunner{DB: pool, Queries: queries, Egress: egressClient, Log: log}
+	workflows := &chat.WorkflowRunner{DB: pool, Queries: queries, Egress: egressClient, Log: log}
+	deps.Workflows = workflows
 	deps.Retention = chat.RetentionPurger{Queries: queries}
 	if cfg.AuditRetention > 0 || cfg.AIRequestRetention > 0 || cfg.LinkPreviewRetention > 0 {
 		deps.Records = chat.RecordPruner{
@@ -350,6 +351,7 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 	deps.DLPIncidents = &chat.DLPIncidentPruner{Queries: queries}
 	// Semantic search keeps its index when an embedding model is set (ADR 0055).
 	aiClient := ai.New(cfg.AIURL, cfg.AIModel, cfg.AIAPIKey, cfg.AITimeout)
+	workflows.AI = aiClient
 	var semantic *chat.SemanticIndex
 	if aiClient != nil {
 		semantic = &chat.SemanticIndex{DB: pool, AI: aiClient, Model: cfg.AIEmbeddingModel, Log: log}

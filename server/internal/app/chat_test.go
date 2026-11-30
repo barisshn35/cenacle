@@ -216,7 +216,7 @@ func newStack(t *testing.T, sh shared, o options) *stack {
 		bg: &chat.Background{DB: sh.pool, Queries: queries, Egress: egressClient, Files: files, Log: log},
 		links: &chat.LinkFetcher{DB: sh.pool, Queries: queries, Egress: egressClient, Log: log,
 			Apps: &chat.Handlers{Queries: queries, Egress: egressClient, Sockets: &chat.BotSockets{Valkey: sh.valkey}, Log: log}},
-		workflows:  &chat.WorkflowRunner{DB: sh.pool, Queries: queries, Egress: egressClient, Log: log},
+		workflows:  &chat.WorkflowRunner{DB: sh.pool, Queries: queries, Egress: egressClient, AI: o.ai, Log: log},
 		federation: &chat.FederationSender{DB: sh.pool, Queries: queries, Egress: egressClient, Log: log},
 		agents: &chat.AgentRunner{Log: log, Chat: &chat.Handlers{Queries: queries, DB: sh.pool, AI: o.ai,
 			AgentModels: o.agentModels, Presence: presence, Log: log}}}

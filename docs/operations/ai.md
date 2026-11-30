@@ -42,7 +42,7 @@ names the service's host.
 ## The notice people accept
 
 Before a person's first AI request, Cenacle shows them what will happen: their request and
-the messages the AI reads (only ones they can read) go to the model you configured, named
+the messages, canvases and files the AI reads (only ones they can read) go to the model you configured, named
 with the server it runs on, and Cenacle keeps only the kind and size of each request. They
 accept or decline. Nothing is sent until they accept; declining hides AI for them, and they
 can change their answer in Settings → AI at any time. Each answer is kept with its time and
@@ -55,11 +55,22 @@ from the notice.
 
 ## What is sent
 
-Only messages the person asking can read, at most 24,000 characters per request, never
-deleted, burn-on-read or encrypted ones. Requests are logged without their content
+Only messages, canvases and files the person asking can read, at most 24,000 characters per
+request, never deleted, burn-on-read or encrypted ones. Requests are logged without their content
 (`ai_requests`: kind and sizes) and limited to 30 per person every 10 minutes. The model's
 address is your configuration: Cenacle does not apply its outgoing-address rules to it, so
 keep it on your own network.
+
+## Canvases, files and workflows
+
+People who accepted the notice can summarize a canvas or a shared document, or ask about it,
+from its AI button; editors of a canvas can have the AI draft text they insert and save
+themselves. Documents are read from the text the server reads for search (PDF, Office,
+OpenDocument, plain text); a document longer than one request is summarized in up to four
+parts at once, each counted as one of the person's requests. Workflow admins can add up to
+three **Ask AI** steps: the answer is the variable `{{ai.<step id>}}` of the later steps. A
+run someone starts asks as them (their notice and requests); a scheduled or webhook run asks
+as the workspace. See [ADR 0067](../adr/0067-ai-in-documents.md).
 
 ## Search by meaning (optional)
 

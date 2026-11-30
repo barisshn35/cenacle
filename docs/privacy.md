@@ -74,6 +74,9 @@ Only what the operator sets up, and what channel managers and administrators con
   person accepted the AI notice (see [AI](operations/ai.md)). An AI agent asked in a channel
   sends the model the question and that channel's messages it reads; its answer is posted
   there for the channel's members. Its turns are kept 30 days without text (ADR 0066).
+  Summaries of and questions about a canvas or a shared file send the model its text, and a
+  workflow's AI step what the step's text holds, the run's variables included (ADR 0067). A run
+  someone started asks only with their consent; scheduled and webhook runs ask as the workspace.
 - **Link previews** (`CENACLE_LINK_PREVIEWS`): the server, not the person's browser, fetches
   public pages linked in messages and the picture they name (`og:image`), and keeps a copy;
   those sites see the server's address.

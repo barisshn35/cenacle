@@ -83,21 +83,35 @@ func (h *Handlers) aiFor(w http.ResponseWriter, r *http.Request, workspace pgtyp
 func (h *Handlers) complete(w http.ResponseWriter, r *http.Request, workspace pgtype.UUID, user store.User, kind, system, input string) (string, bool) {
 	text, err := h.AI.Complete(r.Context(), system, input)
 	if err != nil {
-		h.Log.WarnContext(r.Context(), "ai request", "error", err, "kind", kind)
-		status := http.StatusBadGateway
-		if !errors.Is(err, ai.ErrModel) {
-			status = http.StatusServiceUnavailable
-		}
-		httpx.WriteProblem(w, r, httpx.Problem{Status: status, Code: CodeAIFailed, Detail: "The AI model did not answer. Try again later."})
+		h.aiFailed(w, r, kind, err)
 		return "", false
 	}
-	if err := h.Queries.RecordAIRequest(r.Context(), store.RecordAIRequestParams{
-		WorkspaceID: workspace, UserID: user.ID, Kind: kind,
-		InputChars: int32(min(utf8.RuneCountInString(input), 1<<30)), OutputChars: int32(min(utf8.RuneCountInString(text), 1<<30)), //nolint:gosec // bounded
-	}); err != nil {
-		h.Log.ErrorContext(r.Context(), "record ai request", "error", err)
-	}
+	h.recordAI(r.Context(), workspace, user, kind, input, text)
 	return text, true
+}
+
+// aiFailed answers that the model did not answer.
+func (h *Handlers) aiFailed(w http.ResponseWriter, r *http.Request, kind string, err error) {
+	h.Log.WarnContext(r.Context(), "ai request", "error", err, "kind", kind)
+	status := http.StatusBadGateway
+	if !errors.Is(err, ai.ErrModel) {
+		status = http.StatusServiceUnavailable
+	}
+	httpx.WriteProblem(w, r, httpx.Problem{Status: status, Code: CodeAIFailed, Detail: "The AI model did not answer. Try again later."})
+}
+
+// recordAI counts a request to the model (its size, never its text).
+func (h *Handlers) recordAI(ctx context.Context, workspace pgtype.UUID, user store.User, kind, input, output string) {
+	if err := recordAIRequest(ctx, h.Queries, workspace, user.ID, kind, input, output); err != nil {
+		h.Log.ErrorContext(ctx, "record ai request", "error", err)
+	}
+}
+
+func recordAIRequest(ctx context.Context, q store.Querier, workspace, user pgtype.UUID, kind, input, output string) error {
+	return q.RecordAIRequest(ctx, store.RecordAIRequestParams{
+		WorkspaceID: workspace, UserID: user, Kind: kind,
+		InputChars: int32(min(utf8.RuneCountInString(input), 1<<30)), OutputChars: int32(min(utf8.RuneCountInString(output), 1<<30)), //nolint:gosec // bounded
+	})
 }
 
 func answerLanguage(lang *string) string {

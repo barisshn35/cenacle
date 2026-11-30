@@ -342,11 +342,12 @@ const VARIABLES = [
   'approval.by',
   'approval.comment',
   'webhook.<field>',
+  'ai.<step>',
   'workflow.name',
 ];
 
 const TRIGGERS = ['manual', 'member_joined', 'reaction', 'keyword', 'schedule', 'webhook'] as const;
-const STEP_KINDS = ['message', 'dm', 'form', 'approval', 'delay', 'http'] as const;
+const STEP_KINDS = ['message', 'dm', 'form', 'approval', 'delay', 'http', 'ai'] as const;
 
 function newStep(kind: WorkflowStep['kind'], taken: string[]): WorkflowStep {
   let n = taken.length + 1;
@@ -706,6 +707,15 @@ function StepFields({
             />
           )}
         </Row>
+      );
+    case 'ai':
+      return (
+        <>
+          {textRow(t('automation.admin.instruction'))}
+          <p className="text-xs text-muted-foreground">
+            {t('automation.admin.aiHint', { variable: `{{ai.${step.id}}}` })}
+          </p>
+        </>
       );
     case 'http':
       return (

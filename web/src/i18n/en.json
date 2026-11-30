@@ -2258,7 +2258,8 @@
       "form": "Ask for a form",
       "approval": "Ask for approval",
       "delay": "Wait",
-      "http": "Send to a web address"
+      "http": "Send to a web address",
+      "ai": "Ask AI"
     },
     "every": {
       "day": "Every day",
@@ -2366,7 +2367,9 @@
         "actions": "Actions",
         "form": "Form",
         "fields": "Fields"
-      }
+      },
+      "instruction": "What the AI should do",
+      "aiHint": "Later steps use the answer as {{variable}}. Runs someone starts ask as them and need their consent to AI; scheduled and web address runs ask as the workspace."
     }
   },
   "collab": {
@@ -2667,13 +2670,13 @@
       "description": "AI here works by sending text to a language model. Read what that means, then choose.",
       "intro": "To summarize, rewrite or answer, Cenacle sends text to a language model and shows you what it writes back.",
       "sentTitle": "What is sent",
-      "sent": "Your request and the messages the AI reads to answer it: only messages you can read, never encrypted, deleted or burn-on-read ones. Mentions are replaced by “@someone”.",
+      "sent": "Your request and what the AI reads to answer it: messages, canvases and files you can read, never encrypted, deleted or burn-on-read ones. Mentions are replaced by “@someone”.",
       "whereTitle": "Where it goes",
       "where": "To the model {{model}} on {{host}}, which this server's operator runs and chose. Ask them if that server is outside your organization.",
       "keptTitle": "What is kept",
       "kept": "Cenacle records that you made a request, its kind and its size, not its text. What the model's server keeps depends on how the operator set it up.",
       "answersTitle": "The answers",
-      "answers": "Only you see them, marked “Written by AI”. Nothing is posted or changed unless you choose to use it.",
+      "answers": "Only you see them, marked “Written by AI”. Nothing is posted or changed unless you choose to use it. A workflow you start that has an AI step uses what you gave it and posts the answer where the workflow says.",
       "policy": "How the operator's model server keeps requests",
       "accept": "Accept and continue",
       "decline": "Decline",
@@ -2686,6 +2689,27 @@
         "declined": "You declined on {{when}}. AI features are hidden for you.",
         "undecided": "You have not answered yet. You will be asked before your first AI request."
       }
+    },
+    "document": {
+      "open": "Ask AI about {{name}}",
+      "title": "AI: {{name}}",
+      "hint": "Answers come from the text of {{name}}. Only you see them; nothing is posted.",
+      "summarize": "Summarize",
+      "question": "Ask a question about it",
+      "ask": "Ask",
+      "partial": "This is long: the AI read only part of it."
+    },
+    "write": {
+      "open": "Write with AI",
+      "title": "Write with AI",
+      "hint": "Say what to write. The AI reads this canvas as you are editing it; nothing changes until you insert the text and save.",
+      "instruction": "What should the AI write?",
+      "placeholder": "e.g. a short “Risks” section",
+      "write": "Write",
+      "again": "Write again",
+      "insert": "Insert at the cursor",
+      "discard": "Discard",
+      "inserted": "Inserted. Check it, then save the canvas."
     }
   },
   "federation": {

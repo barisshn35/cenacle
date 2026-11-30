@@ -562,7 +562,7 @@ func (h *Handlers) readableFile(w http.ResponseWriter, r *http.Request, id opena
 	f := store.File{ID: row.ID, WorkspaceID: row.WorkspaceID, ChannelID: row.ChannelID, UploaderID: row.UploaderID,
 		MessageID: row.MessageID, Name: row.Name, ContentType: row.ContentType, Size: row.Size, Status: row.Status,
 		Width: row.Width, Height: row.Height, HasThumbnail: row.HasThumbnail, PreviewState: row.PreviewState,
-		CreatedAt: row.CreatedAt}
+		ContentText: row.ContentText, ContentState: row.ContentState, CreatedAt: row.CreatedAt}
 	if f.Status != "ready" || row.MessageDeleted || (!f.MessageID.Valid && f.UploaderID != user.ID) {
 		notFound()
 		return f, false

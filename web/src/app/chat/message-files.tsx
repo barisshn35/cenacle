@@ -10,7 +10,17 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { buttonVariants } from '@cenacle/ui/components/button';
-import { canPreview, fileUrl, formatSize, isImage, thumbnailUrl, type FileInfo } from './files';
+import {
+  canPreview,
+  fileUrl,
+  formatSize,
+  hasText,
+  isImage,
+  thumbnailUrl,
+  type FileInfo,
+} from './files';
+import { DocumentAIButton } from '../ai/ai-ui';
+import { fileAI } from '../ai/ai';
 import { Lightbox } from './lightbox';
 import { PdfViewer } from './pdf-viewer';
 import { ClipPlayer, VoicePlayer } from '../richer/voice';
@@ -78,6 +88,9 @@ export function FileCard({
           )}
           <p className="text-xs text-muted-foreground">{formatSize(file.size, i18n.language)}</p>
         </div>
+        {hasText(file) && (
+          <DocumentAIButton name={file.name} size="icon-sm" request={(r) => fileAI(file.id, r)} />
+        )}
         <a
           href={fileUrl(file.id, true)}
           download={file.name}
