@@ -1365,8 +1365,15 @@ func (h *Handlers) SubmitTask(w http.ResponseWriter, r *http.Request, taskID ope
 		return
 	}
 	raw, _ := json.Marshal(shown)
-	s, err := h.Queries.CreateSubmission(r.Context(), store.CreateSubmissionParams{
-		FormID: f.ID, WorkspaceID: f.WorkspaceID, UserID: p.User.ID, FormName: f.Name, Answers: raw,
+	var s store.FormSubmission
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
+		var err error
+		if s, err = q.CreateSubmission(r.Context(), store.CreateSubmissionParams{
+			FormID: f.ID, WorkspaceID: f.WorkspaceID, UserID: p.User.ID, FormName: f.Name, Answers: raw,
+		}); err != nil {
+			return err
+		}
+		return formRow(r.Context(), q, f, values, p.User.ID)
 	})
 	if err != nil {
 		h.unavailable(w, r, "save answers", err)

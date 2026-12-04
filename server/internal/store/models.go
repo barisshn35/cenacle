@@ -659,6 +659,7 @@ type Form struct {
 	CreatedAt   time.Time          `json:"created_at"`
 	UpdatedAt   time.Time          `json:"updated_at"`
 	ArchivedAt  pgtype.Timestamptz `json:"archived_at"`
+	ListTarget  []byte             `json:"list_target"`
 }
 
 type FormSubmission struct {
@@ -817,6 +818,27 @@ type ListItem struct {
 	CreatedAt time.Time     `json:"created_at"`
 	UpdatedAt time.Time     `json:"updated_at"`
 	UpdatedBy pgtype.UUID   `json:"updated_by"`
+}
+
+type ListItemComment struct {
+	ID        pgtype.UUID        `json:"id"`
+	ItemID    pgtype.UUID        `json:"item_id"`
+	AuthorID  pgtype.UUID        `json:"author_id"`
+	Body      string             `json:"body"`
+	CreatedAt time.Time          `json:"created_at"`
+	EditedAt  pgtype.Timestamptz `json:"edited_at"`
+}
+
+type ListView struct {
+	ID        pgtype.UUID `json:"id"`
+	ListID    pgtype.UUID `json:"list_id"`
+	Name      string      `json:"name"`
+	Layout    string      `json:"layout"`
+	Config    []byte      `json:"config"`
+	Position  float64     `json:"position"`
+	CreatedBy pgtype.UUID `json:"created_by"`
+	CreatedAt time.Time   `json:"created_at"`
+	UpdatedAt time.Time   `json:"updated_at"`
 }
 
 type Meeting struct {

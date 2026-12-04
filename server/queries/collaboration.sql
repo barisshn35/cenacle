@@ -192,6 +192,59 @@ DELETE FROM lists WHERE id = @id;
 -- name: ListListItems :many
 SELECT * FROM list_items WHERE list_id = @list_id ORDER BY position, id;
 
+-- name: ListItemCommentCounts :many
+SELECT c.item_id, count(*)::int AS comments
+FROM list_item_comments c JOIN list_items i ON i.id = c.item_id
+WHERE i.list_id = @list_id
+GROUP BY c.item_id;
+
+-- name: ListListViews :many
+SELECT * FROM list_views WHERE list_id = @list_id ORDER BY position, id;
+
+-- name: CountListViews :one
+SELECT count(*)::int FROM list_views WHERE list_id = @list_id;
+
+-- name: GetListView :one
+SELECT * FROM list_views WHERE id = @id;
+
+-- name: CreateListView :one
+INSERT INTO list_views (list_id, name, layout, config, created_by, position)
+VALUES (@list_id, @name, @layout, @config, @created_by,
+    (SELECT coalesce(max(v.position), 0) + 1 FROM list_views v WHERE v.list_id = @list_id))
+RETURNING *;
+
+-- name: UpdateListView :one
+UPDATE list_views SET name = @name, layout = @layout, config = @config, updated_at = now()
+WHERE id = @id
+RETURNING *;
+
+-- name: DeleteListView :exec
+DELETE FROM list_views WHERE id = @id;
+
+-- name: ListItemComments :many
+SELECT k.*, coalesce(u.display_name, '')::text AS author_name
+FROM list_item_comments k LEFT JOIN users u ON u.id = k.author_id
+WHERE k.item_id = @item_id
+ORDER BY k.id
+LIMIT 500;
+
+-- name: CountItemComments :one
+SELECT count(*)::int FROM list_item_comments WHERE item_id = @item_id;
+
+-- name: GetItemComment :one
+SELECT * FROM list_item_comments WHERE id = @id;
+
+-- name: CreateItemComment :one
+INSERT INTO list_item_comments (item_id, author_id, body) VALUES (@item_id, @author_id, @body)
+RETURNING *;
+
+-- name: EditItemComment :one
+UPDATE list_item_comments SET body = @body, edited_at = now() WHERE id = @id
+RETURNING *;
+
+-- name: DeleteItemComment :exec
+DELETE FROM list_item_comments WHERE id = @id;
+
 -- name: CountListItems :one
 SELECT count(*)::int FROM list_items WHERE list_id = @list_id;
 
@@ -229,3 +282,15 @@ LIMIT 200;
 
 -- name: SetListItemPosition :exec
 UPDATE list_items SET position = @position WHERE id = @id;
+
+-- name: ListWorkspaceLists :many
+-- ListWorkspaceLists lists the lists of a workspace's channels a form may
+-- add rows to: not conversations, not encrypted, not archived.
+SELECT l.id, t.title, c.id AS channel_id, c.name AS channel_name, l.columns
+FROM lists l
+JOIN channel_tabs t ON t.list_id = l.id
+JOIN channels c ON c.id = l.channel_id
+WHERE c.workspace_id = @workspace_id AND NOT c.encrypted AND c.archived_at IS NULL
+  AND c.kind NOT IN ('direct', 'group')
+ORDER BY lower(c.name), t.position
+LIMIT 500;

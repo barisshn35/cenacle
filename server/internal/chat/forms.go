@@ -86,6 +86,12 @@ func cleanFields(in []api.FormField) ([]api.FormField, string) {
 func formAPI(f store.Form) api.Form {
 	out := api.Form{Id: uuid(f.ID), Name: f.Name, Description: f.Description, UpdatedAt: f.UpdatedAt, Fields: []api.FormField{}}
 	_ = json.Unmarshal(f.Fields, &out.Fields)
+	if len(f.ListTarget) > 0 {
+		var target api.FormListTarget
+		if json.Unmarshal(f.ListTarget, &target) == nil {
+			out.ListTarget = &target
+		}
+	}
 	return out
 }
 
@@ -241,6 +247,22 @@ func formInput(in api.FormInput) (name, description string, fields []byte, probl
 	return name, description, fields, ""
 }
 
+// formTarget checks where a form adds rows (ADR 0070); nil: nowhere.
+func (h *Handlers) formTarget(w http.ResponseWriter, r *http.Request, ws pgtype.UUID, fields []byte, in *api.FormListTarget) ([]byte, bool) {
+	var list []api.FormField
+	_ = json.Unmarshal(fields, &list)
+	target, problem, err := cleanListTarget(r.Context(), h.Queries, ws, list, in)
+	if err != nil {
+		h.unavailable(w, r, "check form list", err)
+		return nil, false
+	}
+	if problem != "" {
+		badRequest(w, r, problem)
+		return nil, false
+	}
+	return target, true
+}
+
 // CreateForm implements api.ServerInterface.
 func (h *Handlers) CreateForm(w http.ResponseWriter, r *http.Request, workspaceID openapi_types.UUID) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
@@ -256,6 +278,10 @@ func (h *Handlers) CreateForm(w http.ResponseWriter, r *http.Request, workspaceI
 		badRequest(w, r, problem)
 		return
 	}
+	target, ok := h.formTarget(w, r, pgUUID(workspaceID), fields, in.ListTarget)
+	if !ok {
+		return
+	}
 	n, err := h.Queries.CountForms(r.Context(), pgUUID(workspaceID))
 	if err != nil {
 		h.unavailable(w, r, "count forms", err)
@@ -267,6 +293,7 @@ func (h *Handlers) CreateForm(w http.ResponseWriter, r *http.Request, workspaceI
 	}
 	f, err := h.Queries.CreateForm(r.Context(), store.CreateFormParams{
 		WorkspaceID: pgUUID(workspaceID), Name: name, Description: description, Fields: fields, CreatedBy: p.User.ID,
+		ListTarget: target,
 	})
 	if err != nil {
 		h.unavailable(w, r, "create form", err)
@@ -309,7 +336,11 @@ func (h *Handlers) UpdateForm(w http.ResponseWriter, r *http.Request, formID ope
 		badRequest(w, r, problem)
 		return
 	}
-	f, err := h.Queries.UpdateForm(r.Context(), store.UpdateFormParams{ID: f.ID, Name: name, Description: description, Fields: fields})
+	target, ok := h.formTarget(w, r, f.WorkspaceID, fields, in.ListTarget)
+	if !ok {
+		return
+	}
+	f, err := h.Queries.UpdateForm(r.Context(), store.UpdateFormParams{ID: f.ID, Name: name, Description: description, Fields: fields, ListTarget: target})
 	if err != nil {
 		h.unavailable(w, r, "update form", err)
 		return
@@ -410,7 +441,7 @@ func (h *Handlers) SubmitForm(w http.ResponseWriter, r *http.Request, formID ope
 	}
 	var fields []api.FormField
 	_ = json.Unmarshal(f.Fields, &fields)
-	shown, _, problem := answers(r.Context(), h.Queries, f.WorkspaceID, fields, in.Values)
+	shown, vars, problem := answers(r.Context(), h.Queries, f.WorkspaceID, fields, in.Values)
 	if problem != "" {
 		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusBadRequest, Code: CodeInvalidForm, Detail: problem})
 		return
@@ -426,7 +457,10 @@ func (h *Handlers) SubmitForm(w http.ResponseWriter, r *http.Request, formID ope
 		}
 		out, err = postMessageTo(r.Context(), q, c, p.User, "", "form-"+uuid(s.ID).String(), []byte("[]"), replyTo{},
 			postExtras{submission: s.ID})
-		return err
+		if err != nil {
+			return err
+		}
+		return formRow(r.Context(), q, f, vars, p.User.ID)
 	})
 	if err != nil {
 		h.unavailable(w, r, "submit form", err)

@@ -189,8 +189,10 @@ type Querier interface {
 	CountForms(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountHeldMessages(ctx context.Context, arg CountHeldMessagesParams) (int64, error)
 	CountInfoBarriers(ctx context.Context) (int64, error)
+	CountItemComments(ctx context.Context, itemID pgtype.UUID) (int32, error)
 	CountJoinedCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
 	CountListItems(ctx context.Context, listID pgtype.UUID) (int32, error)
+	CountListViews(ctx context.Context, listID pgtype.UUID) (int32, error)
 	CountMeetingInvitees(ctx context.Context, meetingID pgtype.UUID) (int64, error)
 	CountMentionGroupManagers(ctx context.Context, groupID pgtype.UUID) (int32, error)
 	CountOAuthApps(ctx context.Context) (int64, error)
@@ -262,10 +264,12 @@ type Querier interface {
 	CreateImportedUser(ctx context.Context, arg CreateImportedUserParams) (User, error)
 	CreateInfoBarrier(ctx context.Context, arg CreateInfoBarrierParams) (InfoBarrier, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (WorkspaceInvite, error)
+	CreateItemComment(ctx context.Context, arg CreateItemCommentParams) (ListItemComment, error)
 	CreateLegalHold(ctx context.Context, arg CreateLegalHoldParams) (LegalHold, error)
 	CreateLinkGuest(ctx context.Context, arg CreateLinkGuestParams) (User, error)
 	CreateList(ctx context.Context, arg CreateListParams) (List, error)
 	CreateListItem(ctx context.Context, arg CreateListItemParams) (ListItem, error)
+	CreateListView(ctx context.Context, arg CreateListViewParams) (ListView, error)
 	CreateMLSGroup(ctx context.Context, arg CreateMLSGroupParams) error
 	// Meetings and calendar (ADR 0054).
 	CreateMeeting(ctx context.Context, arg CreateMeetingParams) (Meeting, error)
@@ -341,9 +345,11 @@ type Querier interface {
 	DeleteFeed(ctx context.Context, arg DeleteFeedParams) (int64, error)
 	DeleteFiles(ctx context.Context, ids []pgtype.UUID) error
 	DeleteInfoBarrier(ctx context.Context, id pgtype.UUID) (InfoBarrier, error)
+	DeleteItemComment(ctx context.Context, id pgtype.UUID) error
 	DeleteLinkGuestSessions(ctx context.Context) error
 	DeleteList(ctx context.Context, id pgtype.UUID) error
 	DeleteListItem(ctx context.Context, id pgtype.UUID) error
+	DeleteListView(ctx context.Context, id pgtype.UUID) error
 	DeleteMentions(ctx context.Context, messageID pgtype.UUID) error
 	DeleteMessage(ctx context.Context, arg DeleteMessageParams) (Message, error)
 	DeleteOAuthApp(ctx context.Context, id pgtype.UUID) (string, error)
@@ -421,6 +427,7 @@ type Querier interface {
 	// and are due another reminder under their workspace's rules.
 	DueReminders(ctx context.Context) ([]DueRemindersRow, error)
 	EditCanvasComment(ctx context.Context, arg EditCanvasCommentParams) error
+	EditItemComment(ctx context.Context, arg EditItemCommentParams) (ListItemComment, error)
 	EditMessage(ctx context.Context, arg EditMessageParams) (Message, error)
 	// EmailRecipients are people who want e-mail about what they missed and have
 	// a verified address.
@@ -590,12 +597,14 @@ type Querier interface {
 	// (at an address or over its socket) and is enabled.
 	GetInteractiveBot(ctx context.Context, userID pgtype.UUID) (GetInteractiveBotRow, error)
 	GetInviteByHash(ctx context.Context, tokenHash []byte) (GetInviteByHashRow, error)
+	GetItemComment(ctx context.Context, id pgtype.UUID) (ListItemComment, error)
 	GetLegalHold(ctx context.Context, id pgtype.UUID) (LegalHold, error)
 	// GetLinkMessage returns what the link job needs to offer a link to a bot.
 	GetLinkMessage(ctx context.Context, id pgtype.UUID) (GetLinkMessageRow, error)
 	GetLinkPreview(ctx context.Context, url string) (LinkPreview, error)
 	GetList(ctx context.Context, id pgtype.UUID) (List, error)
 	GetListItem(ctx context.Context, id pgtype.UUID) (ListItem, error)
+	GetListView(ctx context.Context, id pgtype.UUID) (ListView, error)
 	GetMLSGroup(ctx context.Context, channelID pgtype.UUID) (MlsGroup, error)
 	GetMailServer(ctx context.Context) (GetMailServerRow, error)
 	GetMeeting(ctx context.Context, id pgtype.UUID) (Meeting, error)
@@ -833,12 +842,15 @@ type Querier interface {
 	ListInstanceAudit(ctx context.Context, arg ListInstanceAuditParams) ([]ListInstanceAuditRow, error)
 	// ListInvites returns the invitations of a workspace that can still be used.
 	ListInvites(ctx context.Context, workspaceID pgtype.UUID) ([]WorkspaceInvite, error)
+	ListItemCommentCounts(ctx context.Context, listID pgtype.UUID) ([]ListItemCommentCountsRow, error)
+	ListItemComments(ctx context.Context, itemID pgtype.UUID) ([]ListItemCommentsRow, error)
 	// ListKnownGroups is every group name people of the instance are in.
 	ListKnownGroups(ctx context.Context) ([]string, error)
 	ListLegalHolds(ctx context.Context, workspaceID pgtype.UUID) ([]LegalHold, error)
 	// ListLinkPreviews returns the previews to show on messages.
 	ListLinkPreviews(ctx context.Context, messageIds []pgtype.UUID) ([]ListLinkPreviewsRow, error)
 	ListListItems(ctx context.Context, listID pgtype.UUID) ([]ListItem, error)
+	ListListViews(ctx context.Context, listID pgtype.UUID) ([]ListView, error)
 	ListMLSCommits(ctx context.Context, arg ListMLSCommitsParams) ([]MlsCommit, error)
 	// ListMLSMembers lists a group's devices; stale ones (revoked, or of people
 	// no longer in the channel) are to be removed by the next commit.
@@ -960,6 +972,9 @@ type Querier interface {
 	ListWorkspaceCommands(ctx context.Context, workspaceID pgtype.UUID) ([]SlashCommand, error)
 	ListWorkspaceGroupMappings(ctx context.Context, workspaceID pgtype.UUID) ([]WorkspaceGroupMapping, error)
 	ListWorkspaceLinkDomains(ctx context.Context, workspaceID pgtype.UUID) ([]ListWorkspaceLinkDomainsRow, error)
+	// ListWorkspaceLists lists the lists of a workspace's channels a form may
+	// add rows to: not conversations, not encrypted, not archived.
+	ListWorkspaceLists(ctx context.Context, workspaceID pgtype.UUID) ([]ListWorkspaceListsRow, error)
 	// ListWorkspaceMemberChannels returns the channels and conversations of a workspace
 	// the user belongs to.
 	ListWorkspaceMemberChannels(ctx context.Context, arg ListWorkspaceMemberChannelsParams) ([]pgtype.UUID, error)
@@ -1436,6 +1451,7 @@ type Querier interface {
 	UpdateLegalHold(ctx context.Context, arg UpdateLegalHoldParams) (LegalHold, error)
 	UpdateList(ctx context.Context, arg UpdateListParams) (List, error)
 	UpdateListItem(ctx context.Context, arg UpdateListItemParams) (ListItem, error)
+	UpdateListView(ctx context.Context, arg UpdateListViewParams) (ListView, error)
 	// A change of time or repeat clears the cancelled occurrences (they no longer
 	// match); the sequence grows so calendars take the new version.
 	UpdateMeeting(ctx context.Context, arg UpdateMeetingParams) (Meeting, error)

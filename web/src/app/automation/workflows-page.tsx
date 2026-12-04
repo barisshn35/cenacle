@@ -45,6 +45,7 @@ import {
   type WorkflowTrigger,
 } from './automation';
 import { dateLocale } from '../../i18n/time-format';
+import { workspaceListsQuery } from '../collab/collab';
 
 const control =
   'min-h-target w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -153,6 +154,25 @@ function FormEditor({
   );
   const patch = (i: number, p: Partial<FormField>) =>
     setFields((cur) => cur.map((f, j) => (j === i ? { ...f, ...p } : f)));
+  // Where a submission adds a row (ADR 0070), by field position until saved.
+  const fieldAt = (fid: string) => form?.fields.findIndex((f) => f.id === fid) ?? -1;
+  const [target, setTarget] = useState<{
+    list: string;
+    title: number;
+    columns: Record<string, number>;
+  } | null>(
+    form?.list_target
+      ? {
+          list: form.list_target.list_id,
+          title: fieldAt(form.list_target.title),
+          columns: Object.fromEntries(
+            Object.entries(form.list_target.columns ?? {}).map(([c, f]) => [c, fieldAt(f)]),
+          ),
+        }
+      : null,
+  );
+  const lists = useQuery({ ...workspaceListsQuery(workspaceId), enabled: target !== null });
+  const targetList = lists.data?.find((l) => l.id === target?.list);
   const save = useMutation({
     mutationFn: () => {
       const taken: string[] = [];
@@ -168,7 +188,26 @@ function FormEditor({
               : undefined,
         };
       });
-      const input = { name: name.trim(), description: description.trim(), fields: clean };
+      const fieldID = (i: number) => clean[i]?.id;
+      const list_target =
+        target && target.list && fieldID(target.title)
+          ? {
+              list_id: target.list,
+              title: fieldID(target.title)!,
+              columns: Object.fromEntries(
+                Object.entries(target.columns).flatMap(([c, i]) => {
+                  const f = fieldID(i);
+                  return f ? [[c, f]] : [];
+                }),
+              ),
+            }
+          : undefined;
+      const input = {
+        name: name.trim(),
+        description: description.trim(),
+        fields: clean,
+        ...(list_target ? { list_target } : {}),
+      };
       return form ? updateForm(form.id, input) : createForm(workspaceId, input);
     },
     onSuccess: () => {
@@ -318,8 +357,110 @@ function FormEditor({
               {t('automation.admin.addField')}
             </Button>
           </fieldset>
+          <fieldset className="flex flex-col gap-3" data-testid="form-list-target">
+            <legend className="mb-2 text-sm font-semibold">{t('automation.admin.toList')}</legend>
+            <label data-target className="flex min-h-target items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                data-target-exempt
+                className="size-4 accent-primary"
+                checked={target !== null}
+                onChange={(e) =>
+                  setTarget(e.target.checked ? { list: '', title: 0, columns: {} } : null)
+                }
+              />
+              {t('automation.admin.toListToggle')}
+            </label>
+            {target && (
+              <>
+                <Row label={t('automation.admin.toListList')}>
+                  {(id) =>
+                    lists.isPending ? (
+                      <Skeleton className="h-8" />
+                    ) : (lists.data ?? []).length === 0 ? (
+                      <p id={id} className="text-sm text-muted-foreground">
+                        {t('automation.admin.toListNone')}
+                      </p>
+                    ) : (
+                      <select
+                        id={id}
+                        className={control}
+                        value={target.list}
+                        required
+                        onChange={(e) =>
+                          setTarget({ ...target, list: e.target.value, columns: {} })
+                        }
+                      >
+                        <option value="">—</option>
+                        {(lists.data ?? []).map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {`${l.channel_name} › ${l.title}`}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  }
+                </Row>
+                {targetList && (
+                  <>
+                    <Row label={t('automation.admin.toListTitle')}>
+                      {(id) => (
+                        <select
+                          id={id}
+                          className={control}
+                          value={target.title}
+                          onChange={(e) => setTarget({ ...target, title: Number(e.target.value) })}
+                        >
+                          {fields.map((f, i) => (
+                            <option key={i} value={i}>
+                              {f.label || String(i + 1)}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </Row>
+                    {targetList.columns.map((c) => (
+                      <Row
+                        key={c.id}
+                        label={t('automation.admin.toListColumn', { column: c.name })}
+                      >
+                        {(id) => (
+                          <select
+                            id={id}
+                            className={control}
+                            value={target.columns[c.id] ?? -1}
+                            onChange={(e) =>
+                              setTarget({
+                                ...target,
+                                columns: { ...target.columns, [c.id]: Number(e.target.value) },
+                              })
+                            }
+                          >
+                            <option value={-1}>{t('automation.admin.toListNothing')}</option>
+                            {fields.map((f, i) => (
+                              <option key={i} value={i}>
+                                {f.label || String(i + 1)}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </Row>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+          </fieldset>
           <DialogFooter>
-            <Button type="submit" disabled={save.isPending || !name.trim() || fields.length === 0}>
+            <Button
+              type="submit"
+              disabled={
+                save.isPending ||
+                !name.trim() ||
+                fields.length === 0 ||
+                (target !== null && !target.list)
+              }
+            >
               {t('automation.admin.save')}
             </Button>
           </DialogFooter>

@@ -1539,6 +1539,90 @@ func (e ListColumnKind) Valid() bool {
 	}
 }
 
+// Defines values for ListViewLayout.
+const (
+	ListViewLayoutBoard    ListViewLayout = "board"
+	ListViewLayoutCalendar ListViewLayout = "calendar"
+	ListViewLayoutGallery  ListViewLayout = "gallery"
+	ListViewLayoutTable    ListViewLayout = "table"
+)
+
+// Valid indicates whether the value is a known member of the ListViewLayout enum.
+func (e ListViewLayout) Valid() bool {
+	switch e {
+	case ListViewLayoutBoard:
+		return true
+	case ListViewLayoutCalendar:
+		return true
+	case ListViewLayoutGallery:
+		return true
+	case ListViewLayoutTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListViewFilterOp.
+const (
+	ListViewFilterOpAfter    ListViewFilterOp = "after"
+	ListViewFilterOpBefore   ListViewFilterOp = "before"
+	ListViewFilterOpContains ListViewFilterOp = "contains"
+	ListViewFilterOpEmpty    ListViewFilterOp = "empty"
+	ListViewFilterOpIs       ListViewFilterOp = "is"
+	ListViewFilterOpIsNot    ListViewFilterOp = "is_not"
+	ListViewFilterOpMe       ListViewFilterOp = "me"
+	ListViewFilterOpNotEmpty ListViewFilterOp = "not_empty"
+)
+
+// Valid indicates whether the value is a known member of the ListViewFilterOp enum.
+func (e ListViewFilterOp) Valid() bool {
+	switch e {
+	case ListViewFilterOpAfter:
+		return true
+	case ListViewFilterOpBefore:
+		return true
+	case ListViewFilterOpContains:
+		return true
+	case ListViewFilterOpEmpty:
+		return true
+	case ListViewFilterOpIs:
+		return true
+	case ListViewFilterOpIsNot:
+		return true
+	case ListViewFilterOpMe:
+		return true
+	case ListViewFilterOpNotEmpty:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListViewInputLayout.
+const (
+	ListViewInputLayoutBoard    ListViewInputLayout = "board"
+	ListViewInputLayoutCalendar ListViewInputLayout = "calendar"
+	ListViewInputLayoutGallery  ListViewInputLayout = "gallery"
+	ListViewInputLayoutTable    ListViewInputLayout = "table"
+)
+
+// Valid indicates whether the value is a known member of the ListViewInputLayout enum.
+func (e ListViewInputLayout) Valid() bool {
+	switch e {
+	case ListViewInputLayoutBoard:
+		return true
+	case ListViewInputLayoutCalendar:
+		return true
+	case ListViewInputLayoutGallery:
+		return true
+	case ListViewInputLayoutTable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MailServerSecurity.
 const (
 	MailServerSecurityNone     MailServerSecurity = "none"
@@ -4593,8 +4677,11 @@ type Form struct {
 	Description string             `json:"description"`
 	Fields      []FormField        `json:"fields"`
 	Id          openapi_types.UUID `json:"id"`
-	Name        string             `json:"name"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+
+	// ListTarget Where a submitted form adds a row (ADR 0070).
+	ListTarget *FormListTarget `json:"list_target,omitempty"`
+	Name       string          `json:"name"`
+	UpdatedAt  time.Time       `json:"updated_at"`
 }
 
 // FormAnswer defines model for FormAnswer.
@@ -4626,7 +4713,20 @@ type FormFieldKind string
 type FormInput struct {
 	Description *string     `json:"description,omitempty"`
 	Fields      []FormField `json:"fields"`
-	Name        string      `json:"name"`
+
+	// ListTarget Where a submitted form adds a row (ADR 0070).
+	ListTarget *FormListTarget `json:"list_target,omitempty"`
+	Name       string          `json:"name"`
+}
+
+// FormListTarget Where a submitted form adds a row (ADR 0070).
+type FormListTarget struct {
+	// Columns Which field fills which column: {"<column id>": "<field id>"}.
+	Columns *map[string]string `json:"columns,omitempty"`
+	ListId  openapi_types.UUID `json:"list_id"`
+
+	// Title The field whose answer is the row's title.
+	Title string `json:"title"`
 }
 
 // FormValues Answers by field id: text, a number as text, YYYY-MM-DD, "true"/"false", a user id, or a list for multiselect.
@@ -4782,6 +4882,9 @@ type ItemList struct {
 	Id          openapi_types.UUID `json:"id"`
 	Items       []ListItem         `json:"items"`
 	Title       string             `json:"title"`
+
+	// Views The list's saved views (ADR 0070).
+	Views *[]ListView `json:"views,omitempty"`
 }
 
 // LegalHold defines model for LegalHold.
@@ -4841,7 +4944,9 @@ type ListInput struct {
 
 // ListItem defines model for ListItem.
 type ListItem struct {
-	CreatedAt time.Time `json:"created_at"`
+	// CommentCount How many comments the row has (ADR 0070).
+	CommentCount *int      `json:"comment_count,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
 
 	// CreatedBy Who added the row (absent once that account is gone).
 	CreatedBy *openapi_types.UUID `json:"created_by,omitempty"`
@@ -4857,6 +4962,18 @@ type ListItem struct {
 	Values ListValues `json:"values"`
 }
 
+// ListItemComment defines model for ListItemComment.
+type ListItemComment struct {
+	Author    *Author            `json:"author,omitempty"`
+	Body      string             `json:"body"`
+	CanDelete bool               `json:"can_delete"`
+	CanEdit   bool               `json:"can_edit"`
+	CreatedAt time.Time          `json:"created_at"`
+	EditedAt  *time.Time         `json:"edited_at,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+	ItemId    openapi_types.UUID `json:"item_id"`
+}
+
 // ListItemInput defines model for ListItemInput.
 type ListItemInput struct {
 	Title string `json:"title"`
@@ -4867,6 +4984,62 @@ type ListItemInput struct {
 
 // ListValues Values by column id: text, a number as text, an option, todo/doing/done, a user id, YYYY-MM-DD or "true"/"false". An empty string clears a value.
 type ListValues map[string]string
+
+// ListView defines model for ListView.
+type ListView struct {
+	// CanEdit Who made it and the channel's managers change and delete it.
+	CanEdit   bool                `json:"can_edit"`
+	Config    ListViewConfig      `json:"config"`
+	CreatedBy *openapi_types.UUID `json:"created_by,omitempty"`
+	Id        openapi_types.UUID  `json:"id"`
+	Layout    ListViewLayout      `json:"layout"`
+	ListId    openapi_types.UUID  `json:"list_id"`
+	Name      string              `json:"name"`
+}
+
+// ListViewLayout defines model for ListView.Layout.
+type ListViewLayout string
+
+// ListViewConfig defines model for ListViewConfig.
+type ListViewConfig struct {
+	// Date calendar: the date column rows are placed by.
+	Date *string `json:"date,omitempty"`
+
+	// Fields gallery: the columns shown on the cards.
+	Fields  *[]string         `json:"fields,omitempty"`
+	Filters *[]ListViewFilter `json:"filters,omitempty"`
+
+	// Group board: a status or choice column to group by.
+	Group *string `json:"group,omitempty"`
+	Sort  *struct {
+		// Column A column id, or "title".
+		Column string `json:"column"`
+		Desc   *bool  `json:"desc,omitempty"`
+	} `json:"sort,omitempty"`
+}
+
+// ListViewFilter defines model for ListViewFilter.
+type ListViewFilter struct {
+	// Column A column id, or "title".
+	Column string           `json:"column"`
+	Op     ListViewFilterOp `json:"op"`
+
+	// Value is, is_not and contains: the value; before and after: YYYY-MM-DD or "today".
+	Value *string `json:"value,omitempty"`
+}
+
+// ListViewFilterOp defines model for ListViewFilter.Op.
+type ListViewFilterOp string
+
+// ListViewInput defines model for ListViewInput.
+type ListViewInput struct {
+	Config *ListViewConfig     `json:"config,omitempty"`
+	Layout ListViewInputLayout `json:"layout"`
+	Name   string              `json:"name"`
+}
+
+// ListViewInputLayout defines model for ListViewInput.Layout.
+type ListViewInputLayout string
 
 // Logout defines model for Logout.
 type Logout struct {
@@ -6265,6 +6438,15 @@ type WorkspaceAppearance struct {
 	Preset ThemePreset `json:"preset"`
 }
 
+// WorkspaceList defines model for WorkspaceList.
+type WorkspaceList struct {
+	ChannelId   openapi_types.UUID `json:"channel_id"`
+	ChannelName string             `json:"channel_name"`
+	Columns     []ListColumn       `json:"columns"`
+	Id          openapi_types.UUID `json:"id"`
+	Title       string             `json:"title"`
+}
+
 // WorkspaceMember defines model for WorkspaceMember.
 type WorkspaceMember struct {
 	Role WorkspaceMemberRole `json:"role"`
@@ -6920,6 +7102,11 @@ type JoinGuestLinkJSONBody struct {
 // PostWebhookJSONBody defines parameters for PostWebhook.
 type PostWebhookJSONBody map[string]interface{}
 
+// UpdateItemCommentJSONBody defines parameters for UpdateItemComment.
+type UpdateItemCommentJSONBody struct {
+	Body string `json:"body"`
+}
+
 // UpdateListItemJSONBody defines parameters for UpdateListItem.
 type UpdateListItemJSONBody struct {
 	// Before Move before this row.
@@ -6931,6 +7118,11 @@ type UpdateListItemJSONBody struct {
 
 	// Values Values by column id: text, a number as text, an option, todo/doing/done, a user id, YYYY-MM-DD or "true"/"false". An empty string clears a value.
 	Values *ListValues `json:"values,omitempty"`
+}
+
+// CreateItemCommentJSONBody defines parameters for CreateItemComment.
+type CreateItemCommentJSONBody struct {
+	Body string `json:"body"`
 }
 
 // ListActivityParams defines parameters for ListActivity.
@@ -7745,14 +7937,26 @@ type PostWebhookJSONRequestBody PostWebhookJSONBody
 // UpdateLegalHoldJSONRequestBody defines body for UpdateLegalHold for application/json ContentType.
 type UpdateLegalHoldJSONRequestBody = LegalHoldInput
 
+// UpdateItemCommentJSONRequestBody defines body for UpdateItemComment for application/json ContentType.
+type UpdateItemCommentJSONRequestBody UpdateItemCommentJSONBody
+
 // UpdateListItemJSONRequestBody defines body for UpdateListItem for application/json ContentType.
 type UpdateListItemJSONRequestBody UpdateListItemJSONBody
+
+// CreateItemCommentJSONRequestBody defines body for CreateItemComment for application/json ContentType.
+type CreateItemCommentJSONRequestBody CreateItemCommentJSONBody
+
+// UpdateListViewJSONRequestBody defines body for UpdateListView for application/json ContentType.
+type UpdateListViewJSONRequestBody = ListViewInput
 
 // UpdateListJSONRequestBody defines body for UpdateList for application/json ContentType.
 type UpdateListJSONRequestBody = ListInput
 
 // CreateListItemJSONRequestBody defines body for CreateListItem for application/json ContentType.
 type CreateListItemJSONRequestBody = ListItemInput
+
+// CreateListViewJSONRequestBody defines body for CreateListView for application/json ContentType.
+type CreateListViewJSONRequestBody = ListViewInput
 
 // SetMyAIConsentJSONRequestBody defines body for SetMyAIConsent for application/json ContentType.
 type SetMyAIConsentJSONRequestBody SetMyAIConsentJSONBody
@@ -8736,12 +8940,30 @@ type ServerInterface interface {
 	// ReleaseLegalHold Release a hold; retention applies again to its messages (owners)
 	// (POST /api/legal-holds/{hold_id}/release)
 	ReleaseLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID)
+	// DeleteItemComment Delete a comment on a row (its author or channel managers)
+	// (DELETE /api/list-item-comments/{comment_id})
+	DeleteItemComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID)
+	// UpdateItemComment Edit one's comment on a row
+	// (PATCH /api/list-item-comments/{comment_id})
+	UpdateItemComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID)
 	// DeleteListItem Delete a row
 	// (DELETE /api/list-items/{item_id})
 	DeleteListItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
 	// UpdateListItem Change a row, or move it before another row
 	// (PATCH /api/list-items/{item_id})
 	UpdateListItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+	// ListItemComments The comments of a list's row, oldest first (members of its channel)
+	// (GET /api/list-items/{item_id}/comments)
+	ListItemComments(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+	// CreateItemComment Comment on a list's row (people who can post; 500 per row)
+	// (POST /api/list-items/{item_id}/comments)
+	CreateItemComment(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+	// DeleteListView Delete a view (who made it and channel managers)
+	// (DELETE /api/list-views/{view_id})
+	DeleteListView(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID)
+	// UpdateListView Change a view (who made it and channel managers)
+	// (PUT /api/list-views/{view_id})
+	UpdateListView(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID)
 	// GetList A list with its rows (members of its channel)
 	// (GET /api/lists/{list_id})
 	GetList(w http.ResponseWriter, r *http.Request, listId openapi_types.UUID)
@@ -8751,6 +8973,9 @@ type ServerInterface interface {
 	// CreateListItem Add a row at the end of a list
 	// (POST /api/lists/{list_id}/items)
 	CreateListItem(w http.ResponseWriter, r *http.Request, listId openapi_types.UUID)
+	// CreateListView Save a view of a list (people who can post; up to 20 per list)
+	// (POST /api/lists/{list_id}/views)
+	CreateListView(w http.ResponseWriter, r *http.Request, listId openapi_types.UUID)
 	// ListActivity Mentions, replies in your threads and reactions to your messages (30 days)
 	// (GET /api/me/activity)
 	ListActivity(w http.ResponseWriter, r *http.Request, params ListActivityParams)
@@ -9249,6 +9474,9 @@ type ServerInterface interface {
 	// CreateLegalHold Keep the messages of people or channels from deletion (owners)
 	// (POST /api/workspaces/{workspace_id}/legal-holds)
 	CreateLegalHold(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListWorkspaceLists The lists of a workspace's channels that are not encrypted (owners and admins; for forms)
+	// (GET /api/workspaces/{workspace_id}/lists)
+	ListWorkspaceLists(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// ListMemberAttributes Every member's attributes (owners and admins)
 	// (GET /api/workspaces/{workspace_id}/member-attributes)
 	ListMemberAttributes(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
@@ -10731,6 +10959,18 @@ func (_ Unimplemented) ReleaseLegalHold(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DeleteItemComment Delete a comment on a row (its author or channel managers)
+// (DELETE /api/list-item-comments/{comment_id})
+func (_ Unimplemented) DeleteItemComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateItemComment Edit one's comment on a row
+// (PATCH /api/list-item-comments/{comment_id})
+func (_ Unimplemented) UpdateItemComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteListItem Delete a row
 // (DELETE /api/list-items/{item_id})
 func (_ Unimplemented) DeleteListItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
@@ -10740,6 +10980,30 @@ func (_ Unimplemented) DeleteListItem(w http.ResponseWriter, r *http.Request, it
 // UpdateListItem Change a row, or move it before another row
 // (PATCH /api/list-items/{item_id})
 func (_ Unimplemented) UpdateListItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListItemComments The comments of a list's row, oldest first (members of its channel)
+// (GET /api/list-items/{item_id}/comments)
+func (_ Unimplemented) ListItemComments(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateItemComment Comment on a list's row (people who can post; 500 per row)
+// (POST /api/list-items/{item_id}/comments)
+func (_ Unimplemented) CreateItemComment(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteListView Delete a view (who made it and channel managers)
+// (DELETE /api/list-views/{view_id})
+func (_ Unimplemented) DeleteListView(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateListView Change a view (who made it and channel managers)
+// (PUT /api/list-views/{view_id})
+func (_ Unimplemented) UpdateListView(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10758,6 +11022,12 @@ func (_ Unimplemented) UpdateList(w http.ResponseWriter, r *http.Request, listId
 // CreateListItem Add a row at the end of a list
 // (POST /api/lists/{list_id}/items)
 func (_ Unimplemented) CreateListItem(w http.ResponseWriter, r *http.Request, listId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateListView Save a view of a list (people who can post; up to 20 per list)
+// (POST /api/lists/{list_id}/views)
+func (_ Unimplemented) CreateListView(w http.ResponseWriter, r *http.Request, listId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11754,6 +12024,12 @@ func (_ Unimplemented) ListLegalHolds(w http.ResponseWriter, r *http.Request, wo
 // CreateLegalHold Keep the messages of people or channels from deletion (owners)
 // (POST /api/workspaces/{workspace_id}/legal-holds)
 func (_ Unimplemented) CreateLegalHold(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkspaceLists The lists of a workspace's channels that are not encrypted (owners and admins; for forms)
+// (GET /api/workspaces/{workspace_id}/lists)
+func (_ Unimplemented) ListWorkspaceLists(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -18180,6 +18456,58 @@ func (siw *ServerInterfaceWrapper) ReleaseLegalHold(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteItemComment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteItemComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "comment_id" -------------
+	var commentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "comment_id", chi.URLParam(r, "comment_id"), &commentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "comment_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteItemComment(w, r, commentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateItemComment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateItemComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "comment_id" -------------
+	var commentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "comment_id", chi.URLParam(r, "comment_id"), &commentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "comment_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateItemComment(w, r, commentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteListItem operation middleware
 func (siw *ServerInterfaceWrapper) DeleteListItem(w http.ResponseWriter, r *http.Request) {
 
@@ -18223,6 +18551,110 @@ func (siw *ServerInterfaceWrapper) UpdateListItem(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateListItem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListItemComments operation middleware
+func (siw *ServerInterfaceWrapper) ListItemComments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "item_id" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item_id", chi.URLParam(r, "item_id"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListItemComments(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateItemComment operation middleware
+func (siw *ServerInterfaceWrapper) CreateItemComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "item_id" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "item_id", chi.URLParam(r, "item_id"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "item_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateItemComment(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteListView operation middleware
+func (siw *ServerInterfaceWrapper) DeleteListView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "view_id" -------------
+	var viewId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "view_id", chi.URLParam(r, "view_id"), &viewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteListView(w, r, viewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateListView operation middleware
+func (siw *ServerInterfaceWrapper) UpdateListView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "view_id" -------------
+	var viewId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "view_id", chi.URLParam(r, "view_id"), &viewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateListView(w, r, viewId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18301,6 +18733,32 @@ func (siw *ServerInterfaceWrapper) CreateListItem(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateListItem(w, r, listId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateListView operation middleware
+func (siw *ServerInterfaceWrapper) CreateListView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "list_id" -------------
+	var listId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "list_id", chi.URLParam(r, "list_id"), &listId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "list_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateListView(w, r, listId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22666,6 +23124,32 @@ func (siw *ServerInterfaceWrapper) CreateLegalHold(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListWorkspaceLists operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspaceLists(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspaceLists(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMemberAttributes operation middleware
 func (siw *ServerInterfaceWrapper) ListMemberAttributes(w http.ResponseWriter, r *http.Request) {
 
@@ -24896,6 +25380,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/list-items/{item_id}", wrapper.UpdateListItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/lists/{list_id}/views", wrapper.CreateListView)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/list-views/{view_id}", wrapper.DeleteListView)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/list-views/{view_id}", wrapper.UpdateListView)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/list-items/{item_id}/comments", wrapper.ListItemComments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/list-items/{item_id}/comments", wrapper.CreateItemComment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/list-item-comments/{comment_id}", wrapper.DeleteItemComment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/list-item-comments/{comment_id}", wrapper.UpdateItemComment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/lists", wrapper.ListWorkspaceLists)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/assigned-items", wrapper.ListAssignedItems)

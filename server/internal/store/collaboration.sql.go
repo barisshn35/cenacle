@@ -45,12 +45,34 @@ func (q *Queries) CountChannelTabs(ctx context.Context, channelID pgtype.UUID) (
 	return column_1, err
 }
 
+const countItemComments = `-- name: CountItemComments :one
+SELECT count(*)::int FROM list_item_comments WHERE item_id = $1
+`
+
+func (q *Queries) CountItemComments(ctx context.Context, itemID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countItemComments, itemID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countListItems = `-- name: CountListItems :one
 SELECT count(*)::int FROM list_items WHERE list_id = $1
 `
 
 func (q *Queries) CountListItems(ctx context.Context, listID pgtype.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countListItems, listID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countListViews = `-- name: CountListViews :one
+SELECT count(*)::int FROM list_views WHERE list_id = $1
+`
+
+func (q *Queries) CountListViews(ctx context.Context, listID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countListViews, listID)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -228,6 +250,31 @@ func (q *Queries) CreateChannelTab(ctx context.Context, arg CreateChannelTabPara
 	return i, err
 }
 
+const createItemComment = `-- name: CreateItemComment :one
+INSERT INTO list_item_comments (item_id, author_id, body) VALUES ($1, $2, $3)
+RETURNING id, item_id, author_id, body, created_at, edited_at
+`
+
+type CreateItemCommentParams struct {
+	ItemID   pgtype.UUID `json:"item_id"`
+	AuthorID pgtype.UUID `json:"author_id"`
+	Body     string      `json:"body"`
+}
+
+func (q *Queries) CreateItemComment(ctx context.Context, arg CreateItemCommentParams) (ListItemComment, error) {
+	row := q.db.QueryRow(ctx, createItemComment, arg.ItemID, arg.AuthorID, arg.Body)
+	var i ListItemComment
+	err := row.Scan(
+		&i.ID,
+		&i.ItemID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
 const createList = `-- name: CreateList :one
 INSERT INTO lists (channel_id, columns, board_column) VALUES ($1, $2, $3)
 RETURNING id, channel_id, columns, board_column, updated_at
@@ -293,6 +340,44 @@ func (q *Queries) CreateListItem(ctx context.Context, arg CreateListItemParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const createListView = `-- name: CreateListView :one
+INSERT INTO list_views (list_id, name, layout, config, created_by, position)
+VALUES ($1, $2, $3, $4, $5,
+    (SELECT coalesce(max(v.position), 0) + 1 FROM list_views v WHERE v.list_id = $1))
+RETURNING id, list_id, name, layout, config, position, created_by, created_at, updated_at
+`
+
+type CreateListViewParams struct {
+	ListID    pgtype.UUID `json:"list_id"`
+	Name      string      `json:"name"`
+	Layout    string      `json:"layout"`
+	Config    []byte      `json:"config"`
+	CreatedBy pgtype.UUID `json:"created_by"`
+}
+
+func (q *Queries) CreateListView(ctx context.Context, arg CreateListViewParams) (ListView, error) {
+	row := q.db.QueryRow(ctx, createListView,
+		arg.ListID,
+		arg.Name,
+		arg.Layout,
+		arg.Config,
+		arg.CreatedBy,
+	)
+	var i ListView
+	err := row.Scan(
+		&i.ID,
+		&i.ListID,
+		&i.Name,
+		&i.Layout,
+		&i.Config,
+		&i.Position,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -390,6 +475,15 @@ func (q *Queries) DeleteDoc(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
+const deleteItemComment = `-- name: DeleteItemComment :exec
+DELETE FROM list_item_comments WHERE id = $1
+`
+
+func (q *Queries) DeleteItemComment(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteItemComment, id)
+	return err
+}
+
 const deleteList = `-- name: DeleteList :exec
 DELETE FROM lists WHERE id = $1
 `
@@ -405,6 +499,15 @@ DELETE FROM list_items WHERE id = $1
 
 func (q *Queries) DeleteListItem(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteListItem, id)
+	return err
+}
+
+const deleteListView = `-- name: DeleteListView :exec
+DELETE FROM list_views WHERE id = $1
+`
+
+func (q *Queries) DeleteListView(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteListView, id)
 	return err
 }
 
@@ -437,6 +540,30 @@ type EditCanvasCommentParams struct {
 func (q *Queries) EditCanvasComment(ctx context.Context, arg EditCanvasCommentParams) error {
 	_, err := q.db.Exec(ctx, editCanvasComment, arg.Body, arg.ID)
 	return err
+}
+
+const editItemComment = `-- name: EditItemComment :one
+UPDATE list_item_comments SET body = $1, edited_at = now() WHERE id = $2
+RETURNING id, item_id, author_id, body, created_at, edited_at
+`
+
+type EditItemCommentParams struct {
+	Body string      `json:"body"`
+	ID   pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) EditItemComment(ctx context.Context, arg EditItemCommentParams) (ListItemComment, error) {
+	row := q.db.QueryRow(ctx, editItemComment, arg.Body, arg.ID)
+	var i ListItemComment
+	err := row.Scan(
+		&i.ID,
+		&i.ItemID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.EditedAt,
+	)
+	return i, err
 }
 
 const getCanvas = `-- name: GetCanvas :one
@@ -573,6 +700,24 @@ func (q *Queries) GetChannelTab(ctx context.Context, id pgtype.UUID) (ChannelTab
 	return i, err
 }
 
+const getItemComment = `-- name: GetItemComment :one
+SELECT id, item_id, author_id, body, created_at, edited_at FROM list_item_comments WHERE id = $1
+`
+
+func (q *Queries) GetItemComment(ctx context.Context, id pgtype.UUID) (ListItemComment, error) {
+	row := q.db.QueryRow(ctx, getItemComment, id)
+	var i ListItemComment
+	err := row.Scan(
+		&i.ID,
+		&i.ItemID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
 const getList = `-- name: GetList :one
 SELECT id, channel_id, columns, board_column, updated_at FROM lists WHERE id = $1
 `
@@ -610,6 +755,27 @@ func (q *Queries) GetListItem(ctx context.Context, id pgtype.UUID) (ListItem, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const getListView = `-- name: GetListView :one
+SELECT id, list_id, name, layout, config, position, created_by, created_at, updated_at FROM list_views WHERE id = $1
+`
+
+func (q *Queries) GetListView(ctx context.Context, id pgtype.UUID) (ListView, error) {
+	row := q.db.QueryRow(ctx, getListView, id)
+	var i ListView
+	err := row.Scan(
+		&i.ID,
+		&i.ListID,
+		&i.Name,
+		&i.Layout,
+		&i.Config,
+		&i.Position,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -880,6 +1046,84 @@ func (q *Queries) ListChannelTabs(ctx context.Context, channelID pgtype.UUID) ([
 	return items, nil
 }
 
+const listItemCommentCounts = `-- name: ListItemCommentCounts :many
+SELECT c.item_id, count(*)::int AS comments
+FROM list_item_comments c JOIN list_items i ON i.id = c.item_id
+WHERE i.list_id = $1
+GROUP BY c.item_id
+`
+
+type ListItemCommentCountsRow struct {
+	ItemID   pgtype.UUID `json:"item_id"`
+	Comments int32       `json:"comments"`
+}
+
+func (q *Queries) ListItemCommentCounts(ctx context.Context, listID pgtype.UUID) ([]ListItemCommentCountsRow, error) {
+	rows, err := q.db.Query(ctx, listItemCommentCounts, listID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemCommentCountsRow
+	for rows.Next() {
+		var i ListItemCommentCountsRow
+		if err := rows.Scan(&i.ItemID, &i.Comments); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listItemComments = `-- name: ListItemComments :many
+SELECT k.id, k.item_id, k.author_id, k.body, k.created_at, k.edited_at, coalesce(u.display_name, '')::text AS author_name
+FROM list_item_comments k LEFT JOIN users u ON u.id = k.author_id
+WHERE k.item_id = $1
+ORDER BY k.id
+LIMIT 500
+`
+
+type ListItemCommentsRow struct {
+	ID         pgtype.UUID        `json:"id"`
+	ItemID     pgtype.UUID        `json:"item_id"`
+	AuthorID   pgtype.UUID        `json:"author_id"`
+	Body       string             `json:"body"`
+	CreatedAt  time.Time          `json:"created_at"`
+	EditedAt   pgtype.Timestamptz `json:"edited_at"`
+	AuthorName string             `json:"author_name"`
+}
+
+func (q *Queries) ListItemComments(ctx context.Context, itemID pgtype.UUID) ([]ListItemCommentsRow, error) {
+	rows, err := q.db.Query(ctx, listItemComments, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemCommentsRow
+	for rows.Next() {
+		var i ListItemCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ItemID,
+			&i.AuthorID,
+			&i.Body,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.AuthorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listListItems = `-- name: ListListItems :many
 SELECT id, list_id, title, values, position, assignees, done, due, created_by, created_at, updated_at, updated_by FROM list_items WHERE list_id = $1 ORDER BY position, id
 `
@@ -906,6 +1150,40 @@ func (q *Queries) ListListItems(ctx context.Context, listID pgtype.UUID) ([]List
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.UpdatedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listListViews = `-- name: ListListViews :many
+SELECT id, list_id, name, layout, config, position, created_by, created_at, updated_at FROM list_views WHERE list_id = $1 ORDER BY position, id
+`
+
+func (q *Queries) ListListViews(ctx context.Context, listID pgtype.UUID) ([]ListView, error) {
+	rows, err := q.db.Query(ctx, listListViews, listID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListView
+	for rows.Next() {
+		var i ListView
+		if err := rows.Scan(
+			&i.ID,
+			&i.ListID,
+			&i.Name,
+			&i.Layout,
+			&i.Config,
+			&i.Position,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -949,6 +1227,53 @@ func (q *Queries) ListPages(ctx context.Context, rootID pgtype.UUID) ([]ListPage
 			&i.Position,
 			&i.CreatedBy,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspaceLists = `-- name: ListWorkspaceLists :many
+SELECT l.id, t.title, c.id AS channel_id, c.name AS channel_name, l.columns
+FROM lists l
+JOIN channel_tabs t ON t.list_id = l.id
+JOIN channels c ON c.id = l.channel_id
+WHERE c.workspace_id = $1 AND NOT c.encrypted AND c.archived_at IS NULL
+  AND c.kind NOT IN ('direct', 'group')
+ORDER BY lower(c.name), t.position
+LIMIT 500
+`
+
+type ListWorkspaceListsRow struct {
+	ID          pgtype.UUID `json:"id"`
+	Title       string      `json:"title"`
+	ChannelID   pgtype.UUID `json:"channel_id"`
+	ChannelName string      `json:"channel_name"`
+	Columns     []byte      `json:"columns"`
+}
+
+// ListWorkspaceLists lists the lists of a workspace's channels a form may
+// add rows to: not conversations, not encrypted, not archived.
+func (q *Queries) ListWorkspaceLists(ctx context.Context, workspaceID pgtype.UUID) ([]ListWorkspaceListsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceLists, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspaceListsRow
+	for rows.Next() {
+		var i ListWorkspaceListsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.ChannelID,
+			&i.ChannelName,
+			&i.Columns,
 		); err != nil {
 			return nil, err
 		}
@@ -1276,6 +1601,41 @@ func (q *Queries) UpdateListItem(ctx context.Context, arg UpdateListItemParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+	)
+	return i, err
+}
+
+const updateListView = `-- name: UpdateListView :one
+UPDATE list_views SET name = $1, layout = $2, config = $3, updated_at = now()
+WHERE id = $4
+RETURNING id, list_id, name, layout, config, position, created_by, created_at, updated_at
+`
+
+type UpdateListViewParams struct {
+	Name   string      `json:"name"`
+	Layout string      `json:"layout"`
+	Config []byte      `json:"config"`
+	ID     pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) UpdateListView(ctx context.Context, arg UpdateListViewParams) (ListView, error) {
+	row := q.db.QueryRow(ctx, updateListView,
+		arg.Name,
+		arg.Layout,
+		arg.Config,
+		arg.ID,
+	)
+	var i ListView
+	err := row.Scan(
+		&i.ID,
+		&i.ListID,
+		&i.Name,
+		&i.Layout,
+		&i.Config,
+		&i.Position,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

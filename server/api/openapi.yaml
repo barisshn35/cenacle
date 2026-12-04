@@ -8869,6 +8869,163 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/lists/{list_id}/views:
+    parameters:
+      - { name: list_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [collaboration]
+      operationId: createListView
+      summary: Save a view of a list (people who can post; up to 20 per list)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListViewInput' }
+      responses:
+        '201':
+          description: The view.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/list-views/{view_id}:
+    parameters:
+      - { name: view_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [collaboration]
+      operationId: updateListView
+      summary: Change a view (who made it and channel managers)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ListViewInput' }
+      responses:
+        '200':
+          description: The view.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListView' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [collaboration]
+      operationId: deleteListView
+      summary: Delete a view (who made it and channel managers)
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/list-items/{item_id}/comments:
+    parameters:
+      - { name: item_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listItemComments
+      summary: The comments of a list's row, oldest first (members of its channel)
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments]
+                properties:
+                  comments:
+                    type: array
+                    items: { $ref: '#/components/schemas/ListItemComment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [collaboration]
+      operationId: createItemComment
+      summary: Comment on a list's row (people who can post; 500 per row)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListItemComment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/list-item-comments/{comment_id}:
+    parameters:
+      - { name: comment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [collaboration]
+      operationId: updateItemComment
+      summary: Edit one's comment on a row
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '200':
+          description: The comment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListItemComment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [collaboration]
+      operationId: deleteItemComment
+      summary: Delete a comment on a row (its author or channel managers)
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/workspaces/{workspace_id}/lists:
+    parameters:
+      - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listWorkspaceLists
+      summary: The lists of a workspace's channels that are not encrypted (owners and admins; for forms)
+      responses:
+        '200':
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lists]
+                properties:
+                  lists:
+                    type: array
+                    items: { $ref: '#/components/schemas/WorkspaceList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/workspaces/{workspace_id}/assigned-items:
     parameters:
       - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -10133,6 +10290,7 @@ components:
         updated_at: { type: string, format: date-time }
         created_by: { type: string, format: uuid, description: Who added the row (absent once that account is gone). }
         updated_by: { type: string, format: uuid, description: Who last changed its title or values. }
+        comment_count: { type: integer, description: How many comments the row has (ADR 0070). }
     ItemList:
       type: object
       required: [id, channel_id, title, columns, items, can_edit]
@@ -10148,6 +10306,89 @@ components:
           type: array
           items: { $ref: '#/components/schemas/ListItem' }
         can_edit: { type: boolean }
+        views:
+          type: array
+          description: The list's saved views (ADR 0070).
+          items: { $ref: '#/components/schemas/ListView' }
+    ListViewFilter:
+      type: object
+      required: [column, op]
+      properties:
+        column: { type: string, description: 'A column id, or "title".' }
+        op: { type: string, enum: [is, is_not, contains, empty, not_empty, before, after, me] }
+        value: { type: string, maxLength: 200, description: 'is, is_not and contains: the value; before and after: YYYY-MM-DD or "today".' }
+    ListViewConfig:
+      type: object
+      properties:
+        filters:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/ListViewFilter' }
+        sort:
+          type: object
+          required: [column]
+          properties:
+            column: { type: string, description: 'A column id, or "title".' }
+            desc: { type: boolean }
+        group: { type: string, description: 'board: a status or choice column to group by.' }
+        date: { type: string, description: 'calendar: the date column rows are placed by.' }
+        fields:
+          type: array
+          maxItems: 6
+          description: 'gallery: the columns shown on the cards.'
+          items: { type: string }
+    ListViewInput:
+      type: object
+      required: [name, layout]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        layout: { type: string, enum: [table, board, calendar, gallery] }
+        config: { $ref: '#/components/schemas/ListViewConfig' }
+    ListView:
+      type: object
+      required: [id, list_id, name, layout, config, can_edit]
+      properties:
+        id: { type: string, format: uuid }
+        list_id: { type: string, format: uuid }
+        name: { type: string }
+        layout: { type: string, enum: [table, board, calendar, gallery] }
+        config: { $ref: '#/components/schemas/ListViewConfig' }
+        created_by: { type: string, format: uuid }
+        can_edit: { type: boolean, description: Who made it and the channel's managers change and delete it. }
+    ListItemComment:
+      type: object
+      required: [id, item_id, body, created_at, can_edit, can_delete]
+      properties:
+        id: { type: string, format: uuid }
+        item_id: { type: string, format: uuid }
+        author: { $ref: '#/components/schemas/Author' }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+        edited_at: { type: string, format: date-time }
+        can_edit: { type: boolean }
+        can_delete: { type: boolean }
+    WorkspaceList:
+      type: object
+      required: [id, title, channel_id, channel_name, columns]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        channel_id: { type: string, format: uuid }
+        channel_name: { type: string }
+        columns:
+          type: array
+          items: { $ref: '#/components/schemas/ListColumn' }
+    FormListTarget:
+      type: object
+      required: [list_id, title]
+      description: Where a submitted form adds a row (ADR 0070).
+      properties:
+        list_id: { type: string, format: uuid }
+        title: { type: string, description: The field whose answer is the row's title. }
+        columns:
+          type: object
+          description: 'Which field fills which column: {"<column id>": "<field id>"}.'
+          additionalProperties: { type: string }
     AssignedItem:
       type: object
       required: [item, list_title, tab_id, channel_id, channel_name]
@@ -10184,6 +10425,7 @@ components:
           minItems: 1
           maxItems: 30
           items: { $ref: '#/components/schemas/FormField' }
+        list_target: { $ref: '#/components/schemas/FormListTarget' }
     Form:
       type: object
       required: [id, name, description, fields, updated_at]
@@ -10195,6 +10437,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/FormField' }
         updated_at: { type: string, format: date-time }
+        list_target: { $ref: '#/components/schemas/FormListTarget' }
     FormValues:
       type: object
       description: 'Answers by field id: text, a number as text, YYYY-MM-DD, "true"/"false", a user id, or a list for multiselect.'

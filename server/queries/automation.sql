@@ -5,12 +5,12 @@ SELECT * FROM forms WHERE workspace_id = @workspace_id AND archived_at IS NULL O
 SELECT * FROM forms WHERE id = @id;
 
 -- name: CreateForm :one
-INSERT INTO forms (workspace_id, name, description, fields, created_by)
-VALUES (@workspace_id, @name, @description, @fields, @created_by)
+INSERT INTO forms (workspace_id, name, description, fields, created_by, list_target)
+VALUES (@workspace_id, @name, @description, @fields, @created_by, sqlc.narg(list_target))
 RETURNING *;
 
 -- name: UpdateForm :one
-UPDATE forms SET name = @name, description = @description, fields = @fields, updated_at = now()
+UPDATE forms SET name = @name, description = @description, fields = @fields, list_target = sqlc.narg(list_target), updated_at = now()
 WHERE id = @id AND archived_at IS NULL
 RETURNING *;
 

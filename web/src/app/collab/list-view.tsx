@@ -4,8 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  CalendarDaysIcon,
   ColumnsIcon,
   KanbanSquareIcon,
+  LayoutGridIcon,
+  MessageSquareTextIcon,
+  SlidersHorizontalIcon,
   MoreHorizontalIcon,
   MoveRightIcon,
   PlusIcon,
@@ -14,7 +18,6 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { ApiError } from '@cenacle/core/api';
 import { Button } from '@cenacle/ui/components/button';
 import {
@@ -38,44 +41,34 @@ import { InlineError } from '@cenacle/ui/components/error-state';
 import { Input } from '@cenacle/ui/components/input';
 import { Label } from '@cenacle/ui/components/label';
 import { Skeleton } from '@cenacle/ui/components/skeleton';
-import { showUndoToast } from '@cenacle/ui/components/undo-toast';
-import { useActiveWorkspace } from '../chat/active-workspace';
-import { workspaceMembersQuery } from '../chat/workspaces';
 import { fieldId } from '../automation/automation';
 import {
-  applyItem,
-  createItem,
-  deleteItem,
   listQuery,
   STATUSES,
-  updateItem,
   updateList,
   type ItemList,
   type ListColumn,
   type ListItem,
+  type ListViewDef,
 } from './collab';
 import { RowOrigin } from './origin';
+import { useSession } from '../auth/session';
+import { viewItems } from './list-filters';
+import { CalendarLayout, GalleryLayout, RowDetail, ViewEditor } from './list-layouts';
+import { Cell, CommitInput } from './list-cells';
+import { control, useNames, useRowActions } from './list-hooks';
 
-const control =
-  'min-h-target w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-sm outline-none hover:border-input focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:hover:border-transparent';
-
-function useNames() {
-  const ws = useActiveWorkspace().id;
-  const members = useQuery({ ...workspaceMembersQuery(ws ?? ''), enabled: !!ws }).data ?? [];
-  const people = members.filter((m) => !m.user.is_bot).map((m) => m.user);
-  return { people, name: (id: string) => people.find((p) => p.id === id)?.display_name ?? '' };
-}
-
-/** A list: rows with typed columns, as a table or as a board. */
+/** A list: rows with typed columns, as a table, a board or one of its views (ADR 0070). */
 export function ListView({ listId }: { listId: string }) {
   const { t } = useTranslation();
   const id = useId();
+  const self = useSession().user.id;
   const query = useQuery(listQuery(listId));
   const list = query.data;
-  const [chosen, setView] = useState<'table' | 'board' | null>(null);
+  const [chosen, setView] = useState<string | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  // A list with a board opens as the board.
-  const view = chosen ?? (list?.board_column ? 'board' : 'table');
+  const [editing, setEditing] = useState<ListViewDef | 'new' | null>(null);
+  const [openedId, setOpened] = useState<string | null>(null);
 
   if (query.isPending) {
     return (
@@ -96,6 +89,29 @@ export function ListView({ listId }: { listId: string }) {
     );
   }
   const board = list.board_column ? list.columns.find((c) => c.id === list.board_column) : null;
+  const views = list.views ?? [];
+  // A list with a board opens as the board; a deleted view falls back too.
+  const fallback = board ? 'board' : 'table';
+  const active =
+    chosen &&
+    (chosen === 'table' || (chosen === 'board' && board) || views.some((v) => v.id === chosen))
+      ? chosen
+      : fallback;
+  const view = views.find((v) => v.id === active) ?? null;
+  const items = view ? viewItems(list.items, list.columns, view.config, self) : list.items;
+  const shown = { ...list, items };
+  const opened = openedId ? list.items.find((i) => i.id === openedId) : undefined;
+  const open = (item: ListItem) => setOpened(item.id);
+  const column = (cid?: string) => list.columns.find((c) => c.id === cid);
+  const groupBy = view?.layout === 'board' ? column(view.config.group) : board;
+  const dateBy = view?.layout === 'calendar' ? column(view.config.date) : undefined;
+  const layout = view ? view.layout : active;
+  const viewIcon = {
+    table: TableIcon,
+    board: KanbanSquareIcon,
+    calendar: CalendarDaysIcon,
+    gallery: LayoutGridIcon,
+  };
 
   return (
     <section
@@ -107,28 +123,6 @@ export function ListView({ listId }: { listId: string }) {
         <h2 id={`${id}-title`} className="font-display me-auto text-2xl font-medium">
           {list.title}
         </h2>
-        {board && (
-          <div role="group" aria-label={t('collab.list.view')} className="flex gap-1">
-            <Button
-              variant="ghost"
-              className="aria-pressed:bg-accent aria-pressed:text-foreground"
-              aria-pressed={view === 'table'}
-              onClick={() => setView('table')}
-            >
-              <TableIcon strokeWidth={1.75} />
-              {t('collab.list.table')}
-            </Button>
-            <Button
-              variant="ghost"
-              className="aria-pressed:bg-accent aria-pressed:text-foreground"
-              aria-pressed={view === 'board'}
-              onClick={() => setView('board')}
-            >
-              <KanbanSquareIcon strokeWidth={1.75} />
-              {t('collab.list.board')}
-            </Button>
-          </div>
-        )}
         {list.can_edit && (
           <Button variant="outline" onClick={() => setColumnsOpen(true)}>
             <ColumnsIcon strokeWidth={1.75} />
@@ -136,54 +130,104 @@ export function ListView({ listId }: { listId: string }) {
           </Button>
         )}
       </header>
-      {board && view === 'board' ? <Board list={list} column={board} /> : <Table list={list} />}
+      {(board || views.length > 0 || list.can_edit) && (
+        <div
+          role="group"
+          aria-label={t('collab.list.view')}
+          className="flex flex-wrap items-center gap-1 px-6 pb-3"
+        >
+          {(board ? (['table', 'board'] as const) : (['table'] as const)).map((v) => {
+            const Icon = viewIcon[v];
+            return (
+              <Button
+                key={v}
+                variant="ghost"
+                className="aria-pressed:bg-accent aria-pressed:text-foreground"
+                aria-pressed={active === v}
+                onClick={() => setView(v)}
+              >
+                <Icon strokeWidth={1.75} />
+                {t(`collab.list.${v}`)}
+              </Button>
+            );
+          })}
+          {views.map((v) => {
+            const Icon = viewIcon[v.layout];
+            return (
+              <Button
+                key={v.id}
+                variant="ghost"
+                className="aria-pressed:bg-accent aria-pressed:text-foreground"
+                aria-pressed={active === v.id}
+                onClick={() => setView(v.id)}
+              >
+                <Icon strokeWidth={1.75} />
+                {v.name}
+              </Button>
+            );
+          })}
+          {view?.can_edit && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('collab.views.edit', { name: view.name })}
+              onClick={() => setEditing(view)}
+            >
+              <SlidersHorizontalIcon strokeWidth={1.75} />
+            </Button>
+          )}
+          {list.can_edit && (
+            <Button variant="ghost" onClick={() => setEditing('new')}>
+              <PlusIcon strokeWidth={1.75} />
+              {t('collab.views.new')}
+            </Button>
+          )}
+          {view && (
+            <span className="ms-2 text-xs text-muted-foreground" role="status">
+              {t('collab.views.showing', { count: items.length, total: list.items.length })}
+            </span>
+          )}
+        </div>
+      )}
+      {layout === 'board' && groupBy ? (
+        <Board list={shown} column={groupBy} onOpen={open} />
+      ) : layout === 'calendar' && dateBy ? (
+        <CalendarLayout list={list} items={items} column={dateBy} onOpen={open} />
+      ) : layout === 'gallery' ? (
+        <GalleryLayout list={list} items={items} fields={view?.config.fields ?? []} onOpen={open} />
+      ) : (
+        <Table list={shown} reorder={!view} onOpen={open} />
+      )}
       {columnsOpen && <ColumnsDialog list={list} onClose={() => setColumnsOpen(false)} />}
+      {editing && (
+        <ViewEditor
+          list={list}
+          view={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(v) => setView(v ? v.id : fallback)}
+        />
+      )}
+      {opened && <RowDetail list={list} item={opened} onClose={() => setOpened(null)} />}
     </section>
   );
 }
 
 // --- changing rows ---------------------------------------------------------------
 
-function useRowActions(list: ItemList) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const reload = () => queryClient.invalidateQueries({ queryKey: ['list', list.id] });
-  const failed = (err: unknown) =>
-    toast.error((err instanceof ApiError && err.problem.detail) || t('collab.list.changeFailed'));
-  return {
-    change: (item: ListItem, change: Parameters<typeof updateItem>[1]) =>
-      updateItem(item.id, change)
-        .then((updated) => {
-          applyItem(queryClient, updated);
-          if (change.before || change.to_end) void reload();
-        })
-        .catch(failed),
-    add: (title: string, values: Record<string, string> = {}) =>
-      createItem(list.id, title, values).then(reload).catch(failed),
-    remove: (item: ListItem) =>
-      deleteItem(item.id)
-        .then(() => {
-          void reload();
-          showUndoToast({
-            message: t('collab.list.deleted', { title: item.title }),
-            onUndo: () => void createItem(list.id, item.title, item.values).then(reload),
-          });
-        })
-        .catch(failed),
-  };
-}
-
 function RowMenu({
   list,
   item,
   index,
   moveTo,
+  reorder = true,
 }: {
   list: ItemList;
   item: ListItem;
   index: number;
   /** Lanes of the board to move the card to (instead of dragging). */
   moveTo?: { label: string; onSelect: () => void }[];
+  /** Whether rows can move up and down (not in a view, which has its own order). */
+  reorder?: boolean;
 }) {
   const { t } = useTranslation();
   const { change, remove } = useRowActions(list);
@@ -214,13 +258,13 @@ function RowMenu({
             {t('collab.list.moveTo', { lane: m.label })}
           </DropdownMenuItem>
         ))}
-        {!moveTo && index > 0 && (
+        {!moveTo && reorder && index > 0 && (
           <DropdownMenuItem onClick={() => void change(item, { before: items[index - 1]!.id })}>
             <ArrowUpIcon strokeWidth={1.75} />
             {t('collab.list.moveUp')}
           </DropdownMenuItem>
         )}
-        {!moveTo && index < items.length - 1 && (
+        {!moveTo && reorder && index < items.length - 1 && (
           <DropdownMenuItem
             onClick={() =>
               void change(
@@ -241,99 +285,6 @@ function RowMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-/** A text field that saves when it loses focus (or on Enter). */
-function CommitInput({
-  value,
-  onCommit,
-  ...props
-}: Omit<React.ComponentProps<'input'>, 'value' | 'onChange'> & {
-  value: string;
-  onCommit: (v: string) => void;
-}) {
-  const [text, setText] = useState(value);
-  const [shown, setShown] = useState(value);
-  if (shown !== value) {
-    // Someone else changed it.
-    setShown(value);
-    setText(value);
-  }
-  const commit = () => {
-    if (text.trim() !== value) onCommit(text.trim());
-  };
-  return (
-    <input
-      {...props}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') setText(value);
-      }}
-    />
-  );
-}
-
-function Cell({
-  column,
-  item,
-  label,
-  disabled,
-  onChange,
-}: {
-  column: ListColumn;
-  item: ListItem;
-  label: string;
-  disabled: boolean;
-  onChange: (v: string) => void;
-}) {
-  const { t } = useTranslation();
-  const { people } = useNames();
-  const value = item.values[column.id] ?? '';
-  const common = { 'aria-label': label, disabled, className: control };
-  switch (column.kind) {
-    case 'checkbox':
-      return (
-        <input
-          type="checkbox"
-          aria-label={label}
-          disabled={disabled}
-          checked={value === 'true'}
-          onChange={(e) => onChange(e.target.checked ? 'true' : '')}
-          className="size-4 accent-primary"
-        />
-      );
-    case 'status':
-    case 'select':
-    case 'person': {
-      const options: [string, string][] =
-        column.kind === 'status'
-          ? STATUSES.map((s) => [s, t(`collab.status.${s}`)])
-          : column.kind === 'person'
-            ? people.map((p) => [p.id, p.display_name])
-            : (column.options ?? []).map((o) => [o, o]);
-      return (
-        <select {...common} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">—</option>
-          {options.map(([v, text]) => (
-            <option key={v} value={v}>
-              {text}
-            </option>
-          ))}
-        </select>
-      );
-    }
-    case 'date':
-      return (
-        <input {...common} type="date" value={value} onChange={(e) => onChange(e.target.value)} />
-      );
-    case 'number':
-      return <CommitInput {...common} inputMode="decimal" value={value} onCommit={onChange} />;
-    default:
-      return <CommitInput {...common} value={value} maxLength={2000} onCommit={onChange} />;
-  }
 }
 
 function AddRow({ onAdd, label }: { onAdd: (title: string) => Promise<unknown>; label: string }) {
@@ -367,7 +318,32 @@ function AddRow({ onAdd, label }: { onAdd: (title: string) => Promise<unknown>; 
 
 // --- table -------------------------------------------------------------------------
 
-function Table({ list }: { list: ItemList }) {
+/** Opens a row's details and comments, with their count. */
+function OpenRow({ item, onOpen }: { item: ListItem; onOpen: (item: ListItem) => void }) {
+  const { t } = useTranslation();
+  const n = item.comment_count ?? 0;
+  return (
+    <Button
+      variant="ghost"
+      size={n > 0 ? 'sm' : 'icon-sm'}
+      aria-label={t('collab.rows.open', { title: item.title, count: n })}
+      onClick={() => onOpen(item)}
+    >
+      <MessageSquareTextIcon strokeWidth={1.75} />
+      {n > 0 && <span aria-hidden>{n}</span>}
+    </Button>
+  );
+}
+
+function Table({
+  list,
+  reorder,
+  onOpen,
+}: {
+  list: ItemList;
+  reorder: boolean;
+  onOpen: (item: ListItem) => void;
+}) {
   const { t } = useTranslation();
   const { change, add } = useRowActions(list);
   return (
@@ -393,7 +369,7 @@ function Table({ list }: { list: ItemList }) {
             >
               {t('collab.origin.column')}
             </th>
-            <th scope="col" className="sticky top-0 w-10 border-b bg-background">
+            <th scope="col" className="sticky top-0 w-20 border-b bg-background">
               <span className="sr-only">{t('collab.list.actions')}</span>
             </th>
           </tr>
@@ -426,7 +402,10 @@ function Table({ list }: { list: ItemList }) {
                 <RowOrigin item={item} />
               </td>
               <td className="border-b px-1">
-                {list.can_edit && <RowMenu list={list} item={item} index={i} />}
+                <div className="flex items-center">
+                  <OpenRow item={item} onOpen={onOpen} />
+                  {list.can_edit && <RowMenu list={list} item={item} index={i} reorder={reorder} />}
+                </div>
               </td>
             </tr>
           ))}
@@ -448,7 +427,15 @@ function Table({ list }: { list: ItemList }) {
 
 // --- board -------------------------------------------------------------------------
 
-function Board({ list, column }: { list: ItemList; column: ListColumn }) {
+function Board({
+  list,
+  column,
+  onOpen,
+}: {
+  list: ItemList;
+  column: ListColumn;
+  onOpen: (item: ListItem) => void;
+}) {
   const { t } = useTranslation();
   const { change, add } = useRowActions(list);
   const { name } = useNames();
@@ -536,6 +523,7 @@ function Board({ list, column }: { list: ItemList; column: ListColumn }) {
                     </span>
                     <RowOrigin item={item} className="text-xs text-muted-foreground" />
                   </div>
+                  <OpenRow item={item} onOpen={onOpen} />
                   {list.can_edit && (
                     <RowMenu
                       list={list}

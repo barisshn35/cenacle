@@ -46,6 +46,44 @@ export const canvasQuery = (id: string) =>
   });
 
 export type CanvasComment = components['schemas']['CanvasComment'];
+export type ListViewDef = components['schemas']['ListView'];
+export type ListViewInput = components['schemas']['ListViewInput'];
+export type ListItemComment = components['schemas']['ListItemComment'];
+export type WorkspaceList = components['schemas']['WorkspaceList'];
+
+// --- list views, row comments (ADR 0070) ------------------------------------------------
+
+export const createListView = (listId: string, input: ListViewInput) =>
+  apiFetch<ListViewDef>(`/api/lists/${listId}/views`, json(input));
+export const updateListView = (id: string, input: ListViewInput) =>
+  apiFetch<ListViewDef>(`/api/list-views/${id}`, json(input, 'PUT'));
+export const deleteListView = (id: string) =>
+  apiFetch<void>(`/api/list-views/${id}`, { method: 'DELETE' });
+
+export const itemCommentsQuery = (itemId: string) =>
+  queryOptions({
+    queryKey: ['item-comments', itemId],
+    queryFn: () =>
+      apiFetch<{ comments: ListItemComment[] }>(`/api/list-items/${itemId}/comments`).then(
+        (r) => r.comments,
+      ),
+  });
+export const createItemComment = (itemId: string, body: string) =>
+  apiFetch<ListItemComment>(`/api/list-items/${itemId}/comments`, json({ body }));
+export const updateItemComment = (id: string, body: string) =>
+  apiFetch<ListItemComment>(`/api/list-item-comments/${id}`, json({ body }, 'PATCH'));
+export const deleteItemComment = (id: string) =>
+  apiFetch<void>(`/api/list-item-comments/${id}`, { method: 'DELETE' });
+
+/** The lists a form may add rows to (workspace admins). */
+export const workspaceListsQuery = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ['workspace-lists', workspaceId],
+    queryFn: () =>
+      apiFetch<{ lists: WorkspaceList[] }>(`/api/workspaces/${workspaceId}/lists`).then(
+        (r) => r.lists,
+      ),
+  });
 export type CanvasPage = components['schemas']['CanvasPage'];
 export type WorkspacePage = components['schemas']['WorkspacePage'];
 export type CanvasTemplate = components['schemas']['CanvasTemplate'];
@@ -184,6 +222,7 @@ export function applyCollabEvent(queryClient: QueryClient, type: string, data: u
     case 'list.changed': {
       const { list_id } = data as { list_id: string };
       void queryClient.invalidateQueries({ queryKey: ['list', list_id] });
+      void queryClient.invalidateQueries({ queryKey: ['item-comments'] });
       void queryClient.invalidateQueries({ queryKey: ['assigned'] });
       return true;
     }

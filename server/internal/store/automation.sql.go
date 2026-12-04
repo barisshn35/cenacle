@@ -162,9 +162,9 @@ func (q *Queries) CountWorkflows(ctx context.Context, workspaceID pgtype.UUID) (
 }
 
 const createForm = `-- name: CreateForm :one
-INSERT INTO forms (workspace_id, name, description, fields, created_by)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at
+INSERT INTO forms (workspace_id, name, description, fields, created_by, list_target)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at, list_target
 `
 
 type CreateFormParams struct {
@@ -173,6 +173,7 @@ type CreateFormParams struct {
 	Description string      `json:"description"`
 	Fields      []byte      `json:"fields"`
 	CreatedBy   pgtype.UUID `json:"created_by"`
+	ListTarget  []byte      `json:"list_target"`
 }
 
 func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) (Form, error) {
@@ -182,6 +183,7 @@ func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) (Form, e
 		arg.Description,
 		arg.Fields,
 		arg.CreatedBy,
+		arg.ListTarget,
 	)
 	var i Form
 	err := row.Scan(
@@ -194,6 +196,7 @@ func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) (Form, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.ListTarget,
 	)
 	return i, err
 }
@@ -463,7 +466,7 @@ func (q *Queries) ForgetTriggerMessage(ctx context.Context, messageID pgtype.UUI
 }
 
 const getForm = `-- name: GetForm :one
-SELECT id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at FROM forms WHERE id = $1
+SELECT id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at, list_target FROM forms WHERE id = $1
 `
 
 func (q *Queries) GetForm(ctx context.Context, id pgtype.UUID) (Form, error) {
@@ -479,6 +482,7 @@ func (q *Queries) GetForm(ctx context.Context, id pgtype.UUID) (Form, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.ListTarget,
 	)
 	return i, err
 }
@@ -664,7 +668,7 @@ func (q *Queries) ListFormSubmissions(ctx context.Context, arg ListFormSubmissio
 }
 
 const listForms = `-- name: ListForms :many
-SELECT id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at FROM forms WHERE workspace_id = $1 AND archived_at IS NULL ORDER BY lower(name)
+SELECT id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at, list_target FROM forms WHERE workspace_id = $1 AND archived_at IS NULL ORDER BY lower(name)
 `
 
 func (q *Queries) ListForms(ctx context.Context, workspaceID pgtype.UUID) ([]Form, error) {
@@ -686,6 +690,7 @@ func (q *Queries) ListForms(ctx context.Context, workspaceID pgtype.UUID) ([]For
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ArchivedAt,
+			&i.ListTarget,
 		); err != nil {
 			return nil, err
 		}
@@ -1175,15 +1180,16 @@ func (q *Queries) SetWorkflowWebhook(ctx context.Context, arg SetWorkflowWebhook
 }
 
 const updateForm = `-- name: UpdateForm :one
-UPDATE forms SET name = $1, description = $2, fields = $3, updated_at = now()
-WHERE id = $4 AND archived_at IS NULL
-RETURNING id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at
+UPDATE forms SET name = $1, description = $2, fields = $3, list_target = $4, updated_at = now()
+WHERE id = $5 AND archived_at IS NULL
+RETURNING id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at, list_target
 `
 
 type UpdateFormParams struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Fields      []byte      `json:"fields"`
+	ListTarget  []byte      `json:"list_target"`
 	ID          pgtype.UUID `json:"id"`
 }
 
@@ -1192,6 +1198,7 @@ func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) (Form, e
 		arg.Name,
 		arg.Description,
 		arg.Fields,
+		arg.ListTarget,
 		arg.ID,
 	)
 	var i Form
@@ -1205,6 +1212,7 @@ func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) (Form, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.ListTarget,
 	)
 	return i, err
 }

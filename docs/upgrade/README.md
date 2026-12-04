@@ -120,6 +120,8 @@ them migrations (00046 took 29) ([QA report](../qa/report-0.99.1.md)).
 
 ### Next release (after 0.99.5)
 
+- Migration 00096 adds list views, comments on list rows and the forms' list setting (ADR
+  0070). Rolling it back deletes the views, the row comments and which list a form fills.
 - Migration 00095 adds canvas templates and pages (ADR 0069). Rolling it back deletes the
   workspaces' templates and every page that is not a tab's canvas, with their documents.
 - Migration 00094 gives every canvas a shared document and adds canvas comments (ADR 0068:

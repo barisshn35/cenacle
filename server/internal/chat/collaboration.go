@@ -696,22 +696,43 @@ func (h *Handlers) GetList(w http.ResponseWriter, r *http.Request, listID openap
 	if !ok {
 		return
 	}
-	h.writeList(w, r, l)
+	h.writeList(w, r, l, p.User.ID)
 }
 
-func (h *Handlers) writeList(w http.ResponseWriter, r *http.Request, l listRef) {
+func (h *Handlers) writeList(w http.ResponseWriter, r *http.Request, l listRef, user pgtype.UUID) {
 	items, err := h.Queries.ListListItems(r.Context(), l.list.ID)
 	if err != nil {
 		h.unavailable(w, r, "list items", err)
 		return
 	}
+	counts, err := h.Queries.ListItemCommentCounts(r.Context(), l.list.ID)
+	if err != nil {
+		h.unavailable(w, r, "list item comments", err)
+		return
+	}
+	views, err := h.Queries.ListListViews(r.Context(), l.list.ID)
+	if err != nil {
+		h.unavailable(w, r, "list views", err)
+		return
+	}
 	out := api.ItemList{Id: uuid(l.list.ID), ChannelId: uuid(l.channel.ID), Title: l.tab.Title,
-		Columns: l.columns, Items: make([]api.ListItem, len(items)), CanEdit: canPost(l.channel, l.role)}
+		Columns: l.columns, Items: make([]api.ListItem, len(items)), CanEdit: canPost(l.channel, l.role),
+		Views: &[]api.ListView{}}
 	if l.list.BoardColumn.Valid {
 		out.BoardColumn = &l.list.BoardColumn.String
 	}
+	comments := make(map[pgtype.UUID]int, len(counts))
+	for _, c := range counts {
+		comments[c.ItemID] = int(c.Comments)
+	}
 	for i, it := range items {
 		out.Items[i] = listItemAPI(it)
+		if n := comments[it.ID]; n > 0 {
+			out.Items[i].CommentCount = &n
+		}
+	}
+	for _, v := range views {
+		*out.Views = append(*out.Views, listViewAPI(v, l, user))
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
@@ -787,7 +808,7 @@ func (h *Handlers) UpdateList(w http.ResponseWriter, r *http.Request, listID ope
 		h.unavailable(w, r, "update list", err)
 		return
 	}
-	h.writeList(w, r, l)
+	h.writeList(w, r, l, p.User.ID)
 }
 
 func (h *Handlers) saveItem(ctx context.Context, q store.Querier, l listRef, it store.ListItem, title string, values map[string]string, position float64, by pgtype.UUID) error {

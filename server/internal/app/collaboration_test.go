@@ -487,3 +487,133 @@ func TestCanvasTemplatesAndPages(t *testing.T) {
 		t.Errorf("author delete = %d", res.StatusCode)
 	}
 }
+
+// List views, row comments and form rows (ADR 0070).
+func TestListViewsCommentsAndFormRows(t *testing.T) {
+	s := newStack(t, newShared(t), options{})
+	admin := s.admin()
+	ayse := s.user("sub-ayse", "Ayşe")
+	mert := s.user("sub-mert", "Mert")
+	general := s.general(ayse)
+	s.general(mert)
+	var tab api.Tab
+	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "list", "title": "Requests",
+		"columns": []map[string]any{
+			{"id": "status", "name": "Status", "kind": "status"},
+			{"id": "kind", "name": "Kind", "kind": "select", "options": []string{"Vacation", "Sick"}},
+			{"id": "owner", "name": "Owner", "kind": "person"},
+			{"id": "due", "name": "Due", "kind": "date"},
+			{"id": "days", "name": "Days", "kind": "number"},
+		}}, &tab)
+	list := "/api/lists/" + tab.ListId.String()
+
+	// Views: checked against the list's columns; their maker and managers change them.
+	bad := []map[string]any{
+		{"name": "x", "layout": "calendar"},
+		{"name": "x", "layout": "calendar", "config": map[string]any{"date": "kind"}},
+		{"name": "x", "layout": "table", "config": map[string]any{"filters": []map[string]any{{"column": "nope", "op": "is", "value": "a"}}}},
+		{"name": "x", "layout": "table", "config": map[string]any{"filters": []map[string]any{{"column": "kind", "op": "me"}}}},
+		{"name": "x", "layout": "table", "config": map[string]any{"filters": []map[string]any{{"column": "due", "op": "before", "value": "soon"}}}},
+		{"name": "x", "layout": "board", "config": map[string]any{"group": "days"}},
+	}
+	for i, b := range bad {
+		if status, _ := problemCode(t, s, http.MethodPost, list+"/views", ayse, b); status != http.StatusBadRequest {
+			t.Errorf("bad view %d = %d", i, status)
+		}
+	}
+	var view api.ListView
+	if res := s.call(http.MethodPost, list+"/views", ayse, map[string]any{"name": "Mine, open", "layout": "calendar", "config": map[string]any{
+		"date": "due", "filters": []map[string]any{{"column": "owner", "op": "me"}, {"column": "status", "op": "is_not", "value": "done"}, {"column": "due", "op": "after", "value": "today"}},
+		"sort": map[string]any{"column": "title"},
+	}}, &view); res.StatusCode != http.StatusCreated || !view.CanEdit || len(*view.Config.Filters) != 3 {
+		t.Fatalf("view = %d %+v", res.StatusCode, view)
+	}
+	var got api.ItemList
+	s.call(http.MethodGet, list, mert, nil, &got)
+	if got.Views == nil || len(*got.Views) != 1 || (*got.Views)[0].CanEdit {
+		t.Errorf("views seen by another = %+v", got.Views)
+	}
+	one := "/api/list-views/" + view.Id.String()
+	if status, _ := problemCode(t, s, http.MethodPut, one, mert, map[string]any{"name": "Mine", "layout": "table"}); status != http.StatusForbidden {
+		t.Errorf("change another's view = %d", status)
+	}
+	if res := s.call(http.MethodPut, one, admin, map[string]any{"name": "Gallery", "layout": "gallery", "config": map[string]any{"fields": []string{"kind", "owner"}}}, &view); res.StatusCode != http.StatusOK || view.Layout != api.ListViewLayoutGallery {
+		t.Errorf("manager change = %d", res.StatusCode)
+	}
+
+	// Row comments: counted on the row, held to the channel's rules.
+	var row api.ListItem
+	s.call(http.MethodPost, list+"/items", ayse, map[string]any{"title": "Laptop"}, &row)
+	comments := "/api/list-items/" + row.Id.String() + "/comments"
+	var c api.ListItemComment
+	if res := s.call(http.MethodPost, comments, mert, map[string]any{"body": "Which model?"}, &c); res.StatusCode != http.StatusCreated || !c.CanEdit {
+		t.Fatalf("comment = %d", res.StatusCode)
+	}
+	s.call(http.MethodGet, list, ayse, nil, &got)
+	if got.Items[0].CommentCount == nil || *got.Items[0].CommentCount != 1 {
+		t.Errorf("comment count = %v", got.Items[0].CommentCount)
+	}
+	cpath := "/api/list-item-comments/" + c.Id.String()
+	if status, _ := problemCode(t, s, http.MethodPatch, cpath, ayse, map[string]any{"body": "mine"}); status != http.StatusForbidden {
+		t.Errorf("edit another's comment = %d", status)
+	}
+	if res := s.call(http.MethodPatch, cpath, mert, map[string]any{"body": "Which model and size?"}, &c); res.StatusCode != http.StatusOK || c.EditedAt == nil {
+		t.Errorf("edit = %d", res.StatusCode)
+	}
+	var cs struct{ Comments []api.ListItemComment }
+	s.call(http.MethodGet, comments, ayse, nil, &cs)
+	if len(cs.Comments) != 1 || cs.Comments[0].Author.DisplayName != "Mert" || cs.Comments[0].CanDelete {
+		t.Errorf("comments = %+v", cs.Comments)
+	}
+	if res := s.call(http.MethodDelete, cpath, admin, nil, nil); res.StatusCode != http.StatusNoContent {
+		t.Errorf("manager delete = %d", res.StatusCode)
+	}
+
+	// A form adds a row to the list, with the answers that fit its columns.
+	forms := "/api/workspaces/" + s.defaultWS + "/forms"
+	form := requestForm(t)
+	form["fields"] = append(form["fields"].([]map[string]any),
+		map[string]any{"id": "who", "label": "Who covers", "kind": "person", "required": false},
+		map[string]any{"id": "from", "label": "From", "kind": "date", "required": false})
+	form["list_target"] = map[string]any{"list_id": tab.ListId, "title": "nope"}
+	if status, _ := problemCode(t, s, http.MethodPost, forms, admin, form); status != http.StatusBadRequest {
+		t.Errorf("title from no field = %d", status)
+	}
+	form["list_target"] = map[string]any{"list_id": tab.ListId, "title": "reason",
+		"columns": map[string]string{"kind": "kind", "owner": "who", "due": "from", "days": "days", "status": "reason"}}
+	var f api.Form
+	if res := s.call(http.MethodPost, forms, admin, form, &f); res.StatusCode != http.StatusCreated || f.ListTarget == nil {
+		t.Fatalf("form with list = %d %+v", res.StatusCode, f.ListTarget)
+	}
+	var lists struct{ Lists []api.WorkspaceList }
+	if status, _ := problemCode(t, s, http.MethodGet, "/api/workspaces/"+s.defaultWS+"/lists", ayse, nil); status != http.StatusForbidden {
+		t.Errorf("member lists = %d", status)
+	}
+	s.call(http.MethodGet, "/api/workspaces/"+s.defaultWS+"/lists", admin, nil, &lists)
+	if len(lists.Lists) != 1 || lists.Lists[0].Title != "Requests" || len(lists.Lists[0].Columns) != 5 {
+		t.Errorf("workspace lists = %+v", lists.Lists)
+	}
+	// Mert submits in a channel the list is not in; the row still comes.
+	var room struct{ ID string }
+	s.call(http.MethodPost, "/api/channels", admin, map[string]any{"name": "hr-desk", "visibility": "public"}, &room)
+	s.call(http.MethodPost, "/api/channels/"+room.ID+"/members", admin, map[string]any{"user_id": s.userID(mert)}, nil)
+	if res := s.call(http.MethodPost, "/api/forms/"+f.Id.String()+"/submissions", mert, map[string]any{"channel_id": room.ID, "values": map[string]any{
+		"reason": "Trip", "days": "2", "kind": "Sick", "agree": "true", "who": s.userID(ayse), "from": "2026-12-20",
+	}}, nil); res.StatusCode != http.StatusCreated {
+		t.Fatalf("submit = %d", res.StatusCode)
+	}
+	s.call(http.MethodGet, list, ayse, nil, &got)
+	if len(got.Items) != 2 {
+		t.Fatalf("rows = %d", len(got.Items))
+	}
+	added := got.Items[1]
+	want := api.ListValues{"kind": "Sick", "owner": s.userID(ayse), "due": "2026-12-20", "days": "2"}
+	if added.Title != "Trip" || len(added.Values) != len(want) || added.CreatedBy == nil || added.CreatedBy.String() != s.userID(mert) {
+		t.Errorf("form row = %+v", added)
+	}
+	for k, v := range want {
+		if added.Values[k] != v {
+			t.Errorf("form row %s = %q, want %q", k, added.Values[k], v)
+		}
+	}
+}

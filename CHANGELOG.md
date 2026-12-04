@@ -10,6 +10,15 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- List views, row comments and form rows (ADR 0070): a list keeps up to 20 named views
+  shared by the channel (table, board, calendar by a date column, or gallery of cards), each
+  with filters (is, is not, contains, empty, before or after a date or today, is me) and a
+  sort. Rows open their details with comments (counted on the row) under the channel's
+  posting rules. A form can add each submission as a row to a list, with the fields mapped
+  to columns. `ItemList.views`, `ListItem.comment_count`, `POST /api/lists/{id}/views`,
+  `PUT`/`DELETE /api/list-views/{id}`, `GET`/`POST /api/list-items/{id}/comments`,
+  `PATCH`/`DELETE /api/list-item-comments/{id}`, `GET /api/workspaces/{id}/lists`,
+  `Form.list_target`. Migration 00096.
 - Canvas templates and pages (ADR 0069): a new canvas starts blank, from a built-in template
   (meeting notes, project brief, decision record, retrospective, weekly update, runbook,
   onboarding) or from one of the workspace's; any canvas can be saved as a template. A

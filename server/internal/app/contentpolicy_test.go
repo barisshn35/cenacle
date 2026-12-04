@@ -140,6 +140,13 @@ func TestDLPRules(t *testing.T) {
 	if status, code := problemCode(t, s, http.MethodPost, canvas+"/comments", ayse, map[string]any{"body": "pay to " + testCard}); status != http.StatusBadRequest || code != chat.CodeDLPBlocked {
 		t.Errorf("comment = %d %s", status, code)
 	}
+	var rows api.Tab
+	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "list", "title": "L"}, &rows)
+	var row api.ListItem
+	s.call(http.MethodPost, "/api/lists/"+rows.ListId.String()+"/items", ayse, map[string]any{"title": "R"}, &row)
+	if status, code := problemCode(t, s, http.MethodPost, "/api/list-items/"+row.Id.String()+"/comments", ayse, map[string]any{"body": "pay to " + testCard}); status != http.StatusBadRequest || code != chat.CodeDLPBlocked {
+		t.Errorf("row comment = %d %s", status, code)
+	}
 
 	// Files are read after they are sent: a blocking rule withholds one.
 	doc := s.uploadFile(ayse, general, "iban.txt", "text/plain", []byte("Send it to "+testCard+" please."))

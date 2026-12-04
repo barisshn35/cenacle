@@ -5835,6 +5835,104 @@ export interface paths {
     patch: operations['updateListItem'];
     trace?: never;
   };
+  '/api/lists/{list_id}/views': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Save a view of a list (people who can post; up to 20 per list) */
+    post: operations['createListView'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/list-views/{view_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Change a view (who made it and channel managers) */
+    put: operations['updateListView'];
+    post?: never;
+    /** Delete a view (who made it and channel managers) */
+    delete: operations['deleteListView'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/list-items/{item_id}/comments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    /** The comments of a list's row, oldest first (members of its channel) */
+    get: operations['listItemComments'];
+    put?: never;
+    /** Comment on a list's row (people who can post; 500 per row) */
+    post: operations['createItemComment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/list-item-comments/{comment_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a comment on a row (its author or channel managers) */
+    delete: operations['deleteItemComment'];
+    options?: never;
+    head?: never;
+    /** Edit one's comment on a row */
+    patch: operations['updateItemComment'];
+    trace?: never;
+  };
+  '/api/workspaces/{workspace_id}/lists': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    /** The lists of a workspace's channels that are not encrypted (owners and admins; for forms) */
+    get: operations['listWorkspaceLists'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/workspaces/{workspace_id}/assigned-items': {
     parameters: {
       query?: never;
@@ -6896,6 +6994,8 @@ export interface components {
        * @description Who last changed its title or values.
        */
       updated_by?: string;
+      /** @description How many comments the row has (ADR 0070). */
+      comment_count?: number;
     };
     ItemList: {
       /** Format: uuid */
@@ -6907,6 +7007,84 @@ export interface components {
       board_column?: string | null;
       items: components['schemas']['ListItem'][];
       can_edit: boolean;
+      /** @description The list's saved views (ADR 0070). */
+      views?: components['schemas']['ListView'][];
+    };
+    ListViewFilter: {
+      /** @description A column id, or "title". */
+      column: string;
+      /** @enum {string} */
+      op: 'is' | 'is_not' | 'contains' | 'empty' | 'not_empty' | 'before' | 'after' | 'me';
+      /** @description is, is_not and contains: the value; before and after: YYYY-MM-DD or "today". */
+      value?: string;
+    };
+    ListViewConfig: {
+      filters?: components['schemas']['ListViewFilter'][];
+      sort?: {
+        /** @description A column id, or "title". */
+        column: string;
+        desc?: boolean;
+      };
+      /** @description board: a status or choice column to group by. */
+      group?: string;
+      /** @description calendar: the date column rows are placed by. */
+      date?: string;
+      /** @description gallery: the columns shown on the cards. */
+      fields?: string[];
+    };
+    ListViewInput: {
+      name: string;
+      /** @enum {string} */
+      layout: 'table' | 'board' | 'calendar' | 'gallery';
+      config?: components['schemas']['ListViewConfig'];
+    };
+    ListView: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      list_id: string;
+      name: string;
+      /** @enum {string} */
+      layout: 'table' | 'board' | 'calendar' | 'gallery';
+      config: components['schemas']['ListViewConfig'];
+      /** Format: uuid */
+      created_by?: string;
+      /** @description Who made it and the channel's managers change and delete it. */
+      can_edit: boolean;
+    };
+    ListItemComment: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      item_id: string;
+      author?: components['schemas']['Author'];
+      body: string;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      edited_at?: string;
+      can_edit: boolean;
+      can_delete: boolean;
+    };
+    WorkspaceList: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      /** Format: uuid */
+      channel_id: string;
+      channel_name: string;
+      columns: components['schemas']['ListColumn'][];
+    };
+    /** @description Where a submitted form adds a row (ADR 0070). */
+    FormListTarget: {
+      /** Format: uuid */
+      list_id: string;
+      /** @description The field whose answer is the row's title. */
+      title: string;
+      /** @description Which field fills which column: {"<column id>": "<field id>"}. */
+      columns?: {
+        [key: string]: string;
+      };
     };
     AssignedItem: {
       item: components['schemas']['ListItem'];
@@ -6934,6 +7112,7 @@ export interface components {
       name: string;
       description?: string;
       fields: components['schemas']['FormField'][];
+      list_target?: components['schemas']['FormListTarget'];
     };
     Form: {
       /** Format: uuid */
@@ -6943,6 +7122,7 @@ export interface components {
       fields: components['schemas']['FormField'][];
       /** Format: date-time */
       updated_at: string;
+      list_target?: components['schemas']['FormListTarget'];
     };
     /** @description Answers by field id: text, a number as text, YYYY-MM-DD, "true"/"false", a user id, or a list for multiselect. */
     FormValues: {
@@ -20586,6 +20766,232 @@ export interface operations {
         };
       };
       400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  createListView: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        list_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ListViewInput'];
+      };
+    };
+    responses: {
+      /** @description The view. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ListView'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  updateListView: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ListViewInput'];
+      };
+    };
+    responses: {
+      /** @description The view. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ListView'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  deleteListView: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        view_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listItemComments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The comments. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            comments: components['schemas']['ListItemComment'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  createItemComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          body: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The comment. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ListItemComment'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  deleteItemComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  updateItemComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          body: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The comment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ListItemComment'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listWorkspaceLists: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lists. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            lists: components['schemas']['WorkspaceList'][];
+          };
+        };
+      };
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
