@@ -12,6 +12,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countCanvasComments = `-- name: CountCanvasComments :one
+SELECT count(*)::int FROM canvas_comments WHERE canvas_id = $1
+`
+
+func (q *Queries) CountCanvasComments(ctx context.Context, canvasID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countCanvasComments, canvasID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countCanvasTemplates = `-- name: CountCanvasTemplates :one
+SELECT count(*)::int FROM canvas_templates WHERE workspace_id = $1
+`
+
+func (q *Queries) CountCanvasTemplates(ctx context.Context, workspaceID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countCanvasTemplates, workspaceID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countChannelTabs = `-- name: CountChannelTabs :one
 SELECT count(*)::int FROM channel_tabs WHERE channel_id = $1
 `
@@ -34,19 +56,36 @@ func (q *Queries) CountListItems(ctx context.Context, listID pgtype.UUID) (int32
 	return column_1, err
 }
 
+const countPages = `-- name: CountPages :one
+SELECT count(*)::int FROM canvases WHERE root_id = $1
+`
+
+func (q *Queries) CountPages(ctx context.Context, rootID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPages, rootID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const createCanvas = `-- name: CreateCanvas :one
-INSERT INTO canvases (channel_id, body, updated_by) VALUES ($1, $2, $3)
-RETURNING id, channel_id, body, version, updated_by, updated_at, editing_by, editing_until
+INSERT INTO canvases (channel_id, body, updated_by, created_by, doc_id) VALUES ($1, $2, $3, $3, $4)
+RETURNING id, channel_id, body, version, updated_by, updated_at, doc_id, parent_id, root_id, title, position, created_by
 `
 
 type CreateCanvasParams struct {
 	ChannelID pgtype.UUID `json:"channel_id"`
 	Body      string      `json:"body"`
 	UpdatedBy pgtype.UUID `json:"updated_by"`
+	DocID     pgtype.UUID `json:"doc_id"`
 }
 
 func (q *Queries) CreateCanvas(ctx context.Context, arg CreateCanvasParams) (Canvase, error) {
-	row := q.db.QueryRow(ctx, createCanvas, arg.ChannelID, arg.Body, arg.UpdatedBy)
+	row := q.db.QueryRow(ctx, createCanvas,
+		arg.ChannelID,
+		arg.Body,
+		arg.UpdatedBy,
+		arg.DocID,
+	)
 	var i Canvase
 	err := row.Scan(
 		&i.ID,
@@ -55,8 +94,89 @@ func (q *Queries) CreateCanvas(ctx context.Context, arg CreateCanvasParams) (Can
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
-		&i.EditingBy,
-		&i.EditingUntil,
+		&i.DocID,
+		&i.ParentID,
+		&i.RootID,
+		&i.Title,
+		&i.Position,
+		&i.CreatedBy,
+	)
+	return i, err
+}
+
+const createCanvasComment = `-- name: CreateCanvasComment :one
+INSERT INTO canvas_comments (canvas_id, parent_id, author_id, body, quote, anchor)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, canvas_id, parent_id, author_id, body, quote, anchor, resolved_by, resolved_at, created_at, edited_at
+`
+
+type CreateCanvasCommentParams struct {
+	CanvasID pgtype.UUID `json:"canvas_id"`
+	ParentID pgtype.UUID `json:"parent_id"`
+	AuthorID pgtype.UUID `json:"author_id"`
+	Body     string      `json:"body"`
+	Quote    string      `json:"quote"`
+	Anchor   []byte      `json:"anchor"`
+}
+
+func (q *Queries) CreateCanvasComment(ctx context.Context, arg CreateCanvasCommentParams) (CanvasComment, error) {
+	row := q.db.QueryRow(ctx, createCanvasComment,
+		arg.CanvasID,
+		arg.ParentID,
+		arg.AuthorID,
+		arg.Body,
+		arg.Quote,
+		arg.Anchor,
+	)
+	var i CanvasComment
+	err := row.Scan(
+		&i.ID,
+		&i.CanvasID,
+		&i.ParentID,
+		&i.AuthorID,
+		&i.Body,
+		&i.Quote,
+		&i.Anchor,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
+const createCanvasTemplate = `-- name: CreateCanvasTemplate :one
+INSERT INTO canvas_templates (workspace_id, name, description, body, created_by)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, workspace_id, name, description, body, created_by, created_at, updated_at
+`
+
+type CreateCanvasTemplateParams struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Body        string      `json:"body"`
+	CreatedBy   pgtype.UUID `json:"created_by"`
+}
+
+func (q *Queries) CreateCanvasTemplate(ctx context.Context, arg CreateCanvasTemplateParams) (CanvasTemplate, error) {
+	row := q.db.QueryRow(ctx, createCanvasTemplate,
+		arg.WorkspaceID,
+		arg.Name,
+		arg.Description,
+		arg.Body,
+		arg.CreatedBy,
+	)
+	var i CanvasTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.Description,
+		&i.Body,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -177,12 +297,78 @@ func (q *Queries) CreateListItem(ctx context.Context, arg CreateListItemParams) 
 	return i, err
 }
 
-const deleteCanvas = `-- name: DeleteCanvas :exec
-DELETE FROM canvases WHERE id = $1
+const createPage = `-- name: CreatePage :one
+INSERT INTO canvases (channel_id, body, updated_by, created_by, doc_id, parent_id, root_id, title, position)
+VALUES ($1, $2, $3, $3, $4, $5, $6, $7,
+    (SELECT coalesce(max(p.position), 0) + 1 FROM canvases p WHERE p.parent_id = $5))
+RETURNING id, channel_id, body, version, updated_by, updated_at, doc_id, parent_id, root_id, title, position, created_by
 `
 
+type CreatePageParams struct {
+	ChannelID pgtype.UUID `json:"channel_id"`
+	Body      string      `json:"body"`
+	UserID    pgtype.UUID `json:"user_id"`
+	DocID     pgtype.UUID `json:"doc_id"`
+	ParentID  pgtype.UUID `json:"parent_id"`
+	RootID    pgtype.UUID `json:"root_id"`
+	Title     pgtype.Text `json:"title"`
+}
+
+// CreatePage adds a page under a canvas of the same tab, after its last one.
+func (q *Queries) CreatePage(ctx context.Context, arg CreatePageParams) (Canvase, error) {
+	row := q.db.QueryRow(ctx, createPage,
+		arg.ChannelID,
+		arg.Body,
+		arg.UserID,
+		arg.DocID,
+		arg.ParentID,
+		arg.RootID,
+		arg.Title,
+	)
+	var i Canvase
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.Body,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.DocID,
+		&i.ParentID,
+		&i.RootID,
+		&i.Title,
+		&i.Position,
+		&i.CreatedBy,
+	)
+	return i, err
+}
+
+const deleteCanvas = `-- name: DeleteCanvas :exec
+WITH gone AS (DELETE FROM canvases c WHERE c.id = $1 OR c.root_id = $1 RETURNING c.doc_id)
+DELETE FROM docs d WHERE d.id IN (SELECT gone.doc_id FROM gone)
+`
+
+// DeleteCanvas deletes a tab's canvas with its pages and their documents.
 func (q *Queries) DeleteCanvas(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteCanvas, id)
+	return err
+}
+
+const deleteCanvasComment = `-- name: DeleteCanvasComment :exec
+DELETE FROM canvas_comments WHERE id = $1
+`
+
+func (q *Queries) DeleteCanvasComment(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCanvasComment, id)
+	return err
+}
+
+const deleteCanvasTemplate = `-- name: DeleteCanvasTemplate :exec
+DELETE FROM canvas_templates WHERE id = $1
+`
+
+func (q *Queries) DeleteCanvasTemplate(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCanvasTemplate, id)
 	return err
 }
 
@@ -192,6 +378,15 @@ DELETE FROM channel_tabs WHERE id = $1
 
 func (q *Queries) DeleteChannelTab(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteChannelTab, id)
+	return err
+}
+
+const deleteDoc = `-- name: DeleteDoc :exec
+DELETE FROM docs WHERE id = $1
+`
+
+func (q *Queries) DeleteDoc(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDoc, id)
 	return err
 }
 
@@ -213,43 +408,58 @@ func (q *Queries) DeleteListItem(ctx context.Context, id pgtype.UUID) error {
 	return err
 }
 
-const endCanvasTurn = `-- name: EndCanvasTurn :one
-UPDATE canvases SET editing_by = NULL, editing_until = NULL
-WHERE id = $1 AND editing_by = $2
-RETURNING id
+const deletePage = `-- name: DeletePage :exec
+WITH RECURSIVE sub AS (
+    SELECT c.id FROM canvases c WHERE c.id = $1 AND c.root_id IS NOT NULL
+    UNION ALL
+    SELECT c.id FROM canvases c JOIN sub ON c.parent_id = sub.id
+), gone AS (
+    DELETE FROM canvases c WHERE c.id IN (SELECT sub.id FROM sub) RETURNING c.doc_id
+)
+DELETE FROM docs d WHERE d.id IN (SELECT gone.doc_id FROM gone)
 `
 
-type EndCanvasTurnParams struct {
-	ID     pgtype.UUID `json:"id"`
-	UserID pgtype.UUID `json:"user_id"`
+// DeletePage deletes a page with the pages under it and their documents.
+func (q *Queries) DeletePage(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deletePage, id)
+	return err
 }
 
-func (q *Queries) EndCanvasTurn(ctx context.Context, arg EndCanvasTurnParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, endCanvasTurn, arg.ID, arg.UserID)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
+const editCanvasComment = `-- name: EditCanvasComment :exec
+UPDATE canvas_comments SET body = $1, edited_at = now() WHERE id = $2
+`
+
+type EditCanvasCommentParams struct {
+	Body string      `json:"body"`
+	ID   pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) EditCanvasComment(ctx context.Context, arg EditCanvasCommentParams) error {
+	_, err := q.db.Exec(ctx, editCanvasComment, arg.Body, arg.ID)
+	return err
 }
 
 const getCanvas = `-- name: GetCanvas :one
-SELECT c.id, c.channel_id, c.body, c.version, c.updated_by, c.updated_at, c.editing_by, c.editing_until, coalesce(u.display_name, '') AS updated_by_name, coalesce(e.display_name, '') AS editing_by_name
+SELECT c.id, c.channel_id, c.body, c.version, c.updated_by, c.updated_at, c.doc_id, c.parent_id, c.root_id, c.title, c.position, c.created_by, coalesce(u.display_name, '') AS updated_by_name
 FROM canvases c
 LEFT JOIN users u ON u.id = c.updated_by
-LEFT JOIN users e ON e.id = c.editing_by AND c.editing_until > now()
 WHERE c.id = $1
 `
 
 type GetCanvasRow struct {
-	ID            pgtype.UUID        `json:"id"`
-	ChannelID     pgtype.UUID        `json:"channel_id"`
-	Body          string             `json:"body"`
-	Version       int32              `json:"version"`
-	UpdatedBy     pgtype.UUID        `json:"updated_by"`
-	UpdatedAt     time.Time          `json:"updated_at"`
-	EditingBy     pgtype.UUID        `json:"editing_by"`
-	EditingUntil  pgtype.Timestamptz `json:"editing_until"`
-	UpdatedByName string             `json:"updated_by_name"`
-	EditingByName string             `json:"editing_by_name"`
+	ID            pgtype.UUID `json:"id"`
+	ChannelID     pgtype.UUID `json:"channel_id"`
+	Body          string      `json:"body"`
+	Version       int32       `json:"version"`
+	UpdatedBy     pgtype.UUID `json:"updated_by"`
+	UpdatedAt     time.Time   `json:"updated_at"`
+	DocID         pgtype.UUID `json:"doc_id"`
+	ParentID      pgtype.UUID `json:"parent_id"`
+	RootID        pgtype.UUID `json:"root_id"`
+	Title         pgtype.Text `json:"title"`
+	Position      float64     `json:"position"`
+	CreatedBy     pgtype.UUID `json:"created_by"`
+	UpdatedByName string      `json:"updated_by_name"`
 }
 
 func (q *Queries) GetCanvas(ctx context.Context, id pgtype.UUID) (GetCanvasRow, error) {
@@ -262,10 +472,80 @@ func (q *Queries) GetCanvas(ctx context.Context, id pgtype.UUID) (GetCanvasRow, 
 		&i.Version,
 		&i.UpdatedBy,
 		&i.UpdatedAt,
-		&i.EditingBy,
-		&i.EditingUntil,
+		&i.DocID,
+		&i.ParentID,
+		&i.RootID,
+		&i.Title,
+		&i.Position,
+		&i.CreatedBy,
 		&i.UpdatedByName,
-		&i.EditingByName,
+	)
+	return i, err
+}
+
+const getCanvasByDoc = `-- name: GetCanvasByDoc :one
+SELECT id, channel_id, body, version, updated_by, updated_at, doc_id, parent_id, root_id, title, position, created_by FROM canvases WHERE doc_id = $1
+`
+
+func (q *Queries) GetCanvasByDoc(ctx context.Context, docID pgtype.UUID) (Canvase, error) {
+	row := q.db.QueryRow(ctx, getCanvasByDoc, docID)
+	var i Canvase
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.Body,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+		&i.DocID,
+		&i.ParentID,
+		&i.RootID,
+		&i.Title,
+		&i.Position,
+		&i.CreatedBy,
+	)
+	return i, err
+}
+
+const getCanvasComment = `-- name: GetCanvasComment :one
+SELECT id, canvas_id, parent_id, author_id, body, quote, anchor, resolved_by, resolved_at, created_at, edited_at FROM canvas_comments WHERE id = $1
+`
+
+func (q *Queries) GetCanvasComment(ctx context.Context, id pgtype.UUID) (CanvasComment, error) {
+	row := q.db.QueryRow(ctx, getCanvasComment, id)
+	var i CanvasComment
+	err := row.Scan(
+		&i.ID,
+		&i.CanvasID,
+		&i.ParentID,
+		&i.AuthorID,
+		&i.Body,
+		&i.Quote,
+		&i.Anchor,
+		&i.ResolvedBy,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
+const getCanvasTemplate = `-- name: GetCanvasTemplate :one
+SELECT id, workspace_id, name, description, body, created_by, created_at, updated_at FROM canvas_templates WHERE id = $1
+`
+
+func (q *Queries) GetCanvasTemplate(ctx context.Context, id pgtype.UUID) (CanvasTemplate, error) {
+	row := q.db.QueryRow(ctx, getCanvasTemplate, id)
+	var i CanvasTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.Description,
+		&i.Body,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -455,6 +735,115 @@ func (q *Queries) ListAssignedItems(ctx context.Context, arg ListAssignedItemsPa
 	return items, nil
 }
 
+const listCanvasComments = `-- name: ListCanvasComments :many
+SELECT k.id, k.canvas_id, k.parent_id, k.author_id, k.body, k.quote, k.anchor, k.resolved_by, k.resolved_at, k.created_at, k.edited_at, coalesce(u.display_name, '')::text AS author_name, coalesce(r.display_name, '')::text AS resolved_by_name
+FROM canvas_comments k
+LEFT JOIN users u ON u.id = k.author_id
+LEFT JOIN users r ON r.id = k.resolved_by
+WHERE k.canvas_id = $1
+ORDER BY k.id
+LIMIT 1000
+`
+
+type ListCanvasCommentsRow struct {
+	ID             pgtype.UUID        `json:"id"`
+	CanvasID       pgtype.UUID        `json:"canvas_id"`
+	ParentID       pgtype.UUID        `json:"parent_id"`
+	AuthorID       pgtype.UUID        `json:"author_id"`
+	Body           string             `json:"body"`
+	Quote          string             `json:"quote"`
+	Anchor         []byte             `json:"anchor"`
+	ResolvedBy     pgtype.UUID        `json:"resolved_by"`
+	ResolvedAt     pgtype.Timestamptz `json:"resolved_at"`
+	CreatedAt      time.Time          `json:"created_at"`
+	EditedAt       pgtype.Timestamptz `json:"edited_at"`
+	AuthorName     string             `json:"author_name"`
+	ResolvedByName string             `json:"resolved_by_name"`
+}
+
+func (q *Queries) ListCanvasComments(ctx context.Context, canvasID pgtype.UUID) ([]ListCanvasCommentsRow, error) {
+	rows, err := q.db.Query(ctx, listCanvasComments, canvasID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCanvasCommentsRow
+	for rows.Next() {
+		var i ListCanvasCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CanvasID,
+			&i.ParentID,
+			&i.AuthorID,
+			&i.Body,
+			&i.Quote,
+			&i.Anchor,
+			&i.ResolvedBy,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.AuthorName,
+			&i.ResolvedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCanvasTemplates = `-- name: ListCanvasTemplates :many
+SELECT k.id, k.workspace_id, k.name, k.description, k.body, k.created_by, k.created_at, k.updated_at, coalesce(u.display_name, '')::text AS author_name
+FROM canvas_templates k LEFT JOIN users u ON u.id = k.created_by
+WHERE k.workspace_id = $1
+ORDER BY lower(k.name), k.id
+`
+
+type ListCanvasTemplatesRow struct {
+	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Body        string      `json:"body"`
+	CreatedBy   pgtype.UUID `json:"created_by"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+	AuthorName  string      `json:"author_name"`
+}
+
+func (q *Queries) ListCanvasTemplates(ctx context.Context, workspaceID pgtype.UUID) ([]ListCanvasTemplatesRow, error) {
+	rows, err := q.db.Query(ctx, listCanvasTemplates, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCanvasTemplatesRow
+	for rows.Next() {
+		var i ListCanvasTemplatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Name,
+			&i.Description,
+			&i.Body,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AuthorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChannelTabs = `-- name: ListChannelTabs :many
 SELECT id, channel_id, kind, title, url, canvas_id, list_id, position, created_by, created_at, bot_id FROM channel_tabs WHERE channel_id = $1 ORDER BY position, id
 `
@@ -528,6 +917,126 @@ func (q *Queries) ListListItems(ctx context.Context, listID pgtype.UUID) ([]List
 	return items, nil
 }
 
+const listPages = `-- name: ListPages :many
+SELECT id, parent_id, title, position, created_by, updated_at FROM canvases
+WHERE root_id = $1
+ORDER BY position, id
+`
+
+type ListPagesRow struct {
+	ID        pgtype.UUID `json:"id"`
+	ParentID  pgtype.UUID `json:"parent_id"`
+	Title     pgtype.Text `json:"title"`
+	Position  float64     `json:"position"`
+	CreatedBy pgtype.UUID `json:"created_by"`
+	UpdatedAt time.Time   `json:"updated_at"`
+}
+
+// ListPages lists the pages under a tab's canvas, in order.
+func (q *Queries) ListPages(ctx context.Context, rootID pgtype.UUID) ([]ListPagesRow, error) {
+	rows, err := q.db.Query(ctx, listPages, rootID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPagesRow
+	for rows.Next() {
+		var i ListPagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Title,
+			&i.Position,
+			&i.CreatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspacePages = `-- name: ListWorkspacePages :many
+SELECT v.id, v.parent_id, v.root_id, coalesce(v.title, t.title)::text AS title, v.updated_at,
+       t.id AS tab_id, c.id AS channel_id, c.name AS channel_name, c.kind AS channel_kind
+FROM canvases v
+JOIN channel_tabs t ON t.canvas_id = coalesce(v.root_id, v.id)
+JOIN channel_members cm ON cm.channel_id = v.channel_id AND cm.user_id = $1
+JOIN channels c ON c.id = v.channel_id
+WHERE c.workspace_id = $2 AND NOT c.encrypted
+  AND ($3::text IS NULL OR strpos(lower(coalesce(v.title, t.title)), lower($3::text)) > 0)
+ORDER BY v.updated_at DESC
+LIMIT 300
+`
+
+type ListWorkspacePagesParams struct {
+	UserID      pgtype.UUID `json:"user_id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Query       pgtype.Text `json:"query"`
+}
+
+type ListWorkspacePagesRow struct {
+	ID          pgtype.UUID `json:"id"`
+	ParentID    pgtype.UUID `json:"parent_id"`
+	RootID      pgtype.UUID `json:"root_id"`
+	Title       string      `json:"title"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+	TabID       pgtype.UUID `json:"tab_id"`
+	ChannelID   pgtype.UUID `json:"channel_id"`
+	ChannelName string      `json:"channel_name"`
+	ChannelKind string      `json:"channel_kind"`
+}
+
+// ListWorkspacePages lists the canvases and pages of a person's channels in a
+// workspace, the latest changed first, optionally by a part of their title.
+func (q *Queries) ListWorkspacePages(ctx context.Context, arg ListWorkspacePagesParams) ([]ListWorkspacePagesRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspacePages, arg.UserID, arg.WorkspaceID, arg.Query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspacePagesRow
+	for rows.Next() {
+		var i ListWorkspacePagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.RootID,
+			&i.Title,
+			&i.UpdatedAt,
+			&i.TabID,
+			&i.ChannelID,
+			&i.ChannelName,
+			&i.ChannelKind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveDocVersions = `-- name: MoveDocVersions :exec
+UPDATE doc_versions SET doc_id = $1 WHERE doc_id = $2
+`
+
+type MoveDocVersionsParams struct {
+	ToDoc   pgtype.UUID `json:"to_doc"`
+	FromDoc pgtype.UUID `json:"from_doc"`
+}
+
+func (q *Queries) MoveDocVersions(ctx context.Context, arg MoveDocVersionsParams) error {
+	_, err := q.db.Exec(ctx, moveDocVersions, arg.ToDoc, arg.FromDoc)
+	return err
+}
+
 const renameChannelTab = `-- name: RenameChannelTab :one
 UPDATE channel_tabs SET title = $1, url = coalesce($2, url)
 WHERE id = $3
@@ -559,32 +1068,65 @@ func (q *Queries) RenameChannelTab(ctx context.Context, arg RenameChannelTabPara
 	return i, err
 }
 
-const saveCanvas = `-- name: SaveCanvas :one
-UPDATE canvases SET body = $1, version = version + 1, updated_by = $2, updated_at = now(),
-    editing_by = NULL, editing_until = NULL
-WHERE id = $3 AND version = $4
+const replaceCanvas = `-- name: ReplaceCanvas :one
+UPDATE canvases SET body = $1, version = version + 1, updated_by = $2, updated_at = now(), doc_id = $3
+WHERE id = $4 AND version = $5
 RETURNING id
 `
 
-type SaveCanvasParams struct {
+type ReplaceCanvasParams struct {
 	Body    string      `json:"body"`
 	UserID  pgtype.UUID `json:"user_id"`
+	DocID   pgtype.UUID `json:"doc_id"`
 	ID      pgtype.UUID `json:"id"`
 	Version int32       `json:"version"`
 }
 
-// SaveCanvas writes a new body over the version it was edited from, and ends
-// the writer's turn; no row means the canvas changed in between.
-func (q *Queries) SaveCanvas(ctx context.Context, arg SaveCanvasParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, saveCanvas,
+// ReplaceCanvas writes a new body over the version it was replaced from and
+// gives the canvas a new, empty shared document (ADR 0068); no row means the
+// canvas changed in between.
+func (q *Queries) ReplaceCanvas(ctx context.Context, arg ReplaceCanvasParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, replaceCanvas,
 		arg.Body,
 		arg.UserID,
+		arg.DocID,
 		arg.ID,
 		arg.Version,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const resolveCanvasComment = `-- name: ResolveCanvasComment :exec
+UPDATE canvas_comments SET resolved_by = $1,
+    resolved_at = CASE WHEN $1::uuid IS NULL THEN NULL ELSE now() END
+WHERE id = $2
+`
+
+type ResolveCanvasCommentParams struct {
+	UserID pgtype.UUID `json:"user_id"`
+	ID     pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) ResolveCanvasComment(ctx context.Context, arg ResolveCanvasCommentParams) error {
+	_, err := q.db.Exec(ctx, resolveCanvasComment, arg.UserID, arg.ID)
+	return err
+}
+
+const setCanvasFromSnapshot = `-- name: SetCanvasFromSnapshot :exec
+UPDATE canvases SET body = left($1::text, 200000), version = version + 1 WHERE doc_id = $2
+`
+
+type SetCanvasFromSnapshotParams struct {
+	Body  string      `json:"body"`
+	DocID pgtype.UUID `json:"doc_id"`
+}
+
+// SetCanvasFromSnapshot keeps a canvas's text as of its document's latest snapshot.
+func (q *Queries) SetCanvasFromSnapshot(ctx context.Context, arg SetCanvasFromSnapshotParams) error {
+	_, err := q.db.Exec(ctx, setCanvasFromSnapshot, arg.Body, arg.DocID)
+	return err
 }
 
 const setChannelTabPosition = `-- name: SetChannelTabPosition :exec
@@ -615,25 +1157,54 @@ func (q *Queries) SetListItemPosition(ctx context.Context, arg SetListItemPositi
 	return err
 }
 
-const takeCanvasTurn = `-- name: TakeCanvasTurn :one
-UPDATE canvases SET editing_by = $1, editing_until = now() + make_interval(secs => $2::int)
-WHERE id = $3 AND (editing_by IS NULL OR editing_by = $1 OR editing_until <= now())
-RETURNING id
+const touchCanvas = `-- name: TouchCanvas :exec
+UPDATE canvases SET updated_by = $1, updated_at = now()
+WHERE doc_id = $2 AND (updated_by IS DISTINCT FROM $1 OR updated_at < now() - interval '10 seconds')
 `
 
-type TakeCanvasTurnParams struct {
-	UserID  pgtype.UUID `json:"user_id"`
-	Seconds int32       `json:"seconds"`
-	ID      pgtype.UUID `json:"id"`
+type TouchCanvasParams struct {
+	UserID pgtype.UUID `json:"user_id"`
+	DocID  pgtype.UUID `json:"doc_id"`
 }
 
-// TakeCanvasTurn gives the user the turn to edit when nobody else holds it;
-// no row means someone else is editing.
-func (q *Queries) TakeCanvasTurn(ctx context.Context, arg TakeCanvasTurnParams) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, takeCanvasTurn, arg.UserID, arg.Seconds, arg.ID)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
+// TouchCanvas records who changed a canvas last, at most every ten seconds per person.
+func (q *Queries) TouchCanvas(ctx context.Context, arg TouchCanvasParams) error {
+	_, err := q.db.Exec(ctx, touchCanvas, arg.UserID, arg.DocID)
+	return err
+}
+
+const updateCanvasTemplate = `-- name: UpdateCanvasTemplate :one
+UPDATE canvas_templates SET name = $1, description = $2, body = $3, updated_at = now()
+WHERE id = $4
+RETURNING id, workspace_id, name, description, body, created_by, created_at, updated_at
+`
+
+type UpdateCanvasTemplateParams struct {
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Body        string      `json:"body"`
+	ID          pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) UpdateCanvasTemplate(ctx context.Context, arg UpdateCanvasTemplateParams) (CanvasTemplate, error) {
+	row := q.db.QueryRow(ctx, updateCanvasTemplate,
+		arg.Name,
+		arg.Description,
+		arg.Body,
+		arg.ID,
+	)
+	var i CanvasTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.Name,
+		&i.Description,
+		&i.Body,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateList = `-- name: UpdateList :one
@@ -707,4 +1278,27 @@ func (q *Queries) UpdateListItem(ctx context.Context, arg UpdateListItemParams) 
 		&i.UpdatedBy,
 	)
 	return i, err
+}
+
+const updatePage = `-- name: UpdatePage :exec
+UPDATE canvases SET title = coalesce($1, title), parent_id = coalesce($2, parent_id),
+    position = coalesce($3, position)
+WHERE id = $4 AND root_id IS NOT NULL
+`
+
+type UpdatePageParams struct {
+	Title    pgtype.Text   `json:"title"`
+	ParentID pgtype.UUID   `json:"parent_id"`
+	Position pgtype.Float8 `json:"position"`
+	ID       pgtype.UUID   `json:"id"`
+}
+
+func (q *Queries) UpdatePage(ctx context.Context, arg UpdatePageParams) error {
+	_, err := q.db.Exec(ctx, updatePage,
+		arg.Title,
+		arg.ParentID,
+		arg.Position,
+		arg.ID,
+	)
+	return err
 }

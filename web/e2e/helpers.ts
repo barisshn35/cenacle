@@ -666,6 +666,26 @@ export async function mockApi(
   await page.route(/\/api\/workspaces\/[0-9a-f-]{36}\/assigned-items$/, (route) =>
     route.fulfill({ json: { items: [] } }),
   );
+  // A canvas's pages, comments and the workspace's templates (ADR 0068, 0069): none.
+  await page.route(/\/api\/canvases\/[0-9a-f-]{36}\/pages$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: { root_id: route.request().url().split('/').at(-2), pages: [] },
+        })
+      : route.fallback(),
+  );
+  await page.route(/\/api\/canvases\/[0-9a-f-]{36}\/comments$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { comments: [] } })
+      : route.fallback(),
+  );
+  await page.route(/\/api\/workspaces\/[0-9a-f-]{36}\/(canvas-templates|pages)(\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: route.request().url().includes('/pages') ? { pages: [] } : { templates: [] },
+        })
+      : route.fallback(),
+  );
   // Custom emoji and stickers of the workspace (v0.20).
   await page.route(/\/api\/workspaces\/[0-9a-f-]{36}\/emoji$/, (route) =>
     route.request().method() === 'GET'

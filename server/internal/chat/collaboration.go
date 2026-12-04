@@ -32,11 +32,9 @@ const (
 	MaxTabs          = 20
 	MaxListItems     = 2000
 	MaxListColumns   = 20
-	MaxCanvasBody    = 50000
-	canvasTurn       = 2 * time.Minute
+	MaxCanvasBody    = 200000
 	CodeTabLimit     = "tab_limit"
 	CodeListFull     = "list_full"
-	CodeCanvasBusy   = "canvas_busy"
 	CodeCanvasChange = "canvas_changed"
 )
 
@@ -48,10 +46,14 @@ type TabsEvent struct {
 	ChannelID string `json:"channel_id"`
 }
 
-// CanvasEvent carries a canvas as saved, or who now edits it.
+// CanvasEvent tells a channel's members that a canvas's kept text changed
+// (a snapshot of its document, or a replace); a new doc_id means the
+// document was replaced (ADR 0068).
 type CanvasEvent struct {
-	ChannelID string     `json:"channel_id"`
-	Canvas    api.Canvas `json:"canvas"`
+	ChannelID string `json:"channel_id"`
+	CanvasID  string `json:"canvas_id"`
+	DocID     string `json:"doc_id"`
+	Version   int32  `json:"version"`
 }
 
 // ListEvent tells a channel's members that a list or its rows changed.
@@ -136,7 +138,7 @@ func (h *Handlers) CreateChannelTab(w http.ResponseWriter, r *http.Request, chan
 		return
 	}
 	var in api.TabInput
-	if !decode(w, r, &in) {
+	if !decodeLimit(w, r, &in, 1<<20) {
 		return
 	}
 	title, ok := tabTitle(in.Title)
@@ -156,6 +158,10 @@ func (h *Handlers) CreateChannelTab(w http.ResponseWriter, r *http.Request, chan
 		}
 		arg.Url = pgtype.Text{String: link, Valid: true}
 	case api.TabInputKindCanvas:
+		if !utf8.ValidString(deref1(in.Body)) || utf8.RuneCountInString(deref1(in.Body)) > MaxCanvasBody {
+			badRequest(w, r, "A canvas has up to 200,000 characters.")
+			return
+		}
 	case api.TabInputKindList:
 		cols, b, problem := cleanColumns(deref(in.Columns), in.BoardColumn)
 		if problem != "" {
@@ -183,6 +189,16 @@ func (h *Handlers) CreateChannelTab(w http.ResponseWriter, r *http.Request, chan
 		badRequest(w, r, "A tab is a canvas, a list, a link or an app.")
 		return
 	}
+	// A canvas's first text (a template) meets the channel's DLP rules.
+	var hits []dlpHit
+	if in.Kind == api.TabInputKindCanvas {
+		var no *postRefusal
+		var err error
+		hits, no, err = dlpRules(r.Context(), h.Queries, c, role, p.User.ID, dlpCanvas, deref1(in.Body))
+		if h.refused(w, r, "dlp")(no, err) {
+			return
+		}
+	}
 	n, err := h.Queries.CountChannelTabs(r.Context(), c.ID)
 	if err != nil {
 		h.unavailable(w, r, "count tabs", err)
@@ -197,11 +213,18 @@ func (h *Handlers) CreateChannelTab(w http.ResponseWriter, r *http.Request, chan
 	err = h.inTx(r.Context(), func(q *store.Queries) error {
 		switch in.Kind {
 		case api.TabInputKindCanvas:
-			cv, err := q.CreateCanvas(r.Context(), store.CreateCanvasParams{ChannelID: c.ID, UpdatedBy: p.User.ID})
+			d, err := CreateDoc(r.Context(), q, c.ID, p.User.ID, "canvas")
+			if err != nil {
+				return err
+			}
+			cv, err := q.CreateCanvas(r.Context(), store.CreateCanvasParams{ChannelID: c.ID, Body: deref1(in.Body), UpdatedBy: p.User.ID, DocID: d.ID})
 			if err != nil {
 				return err
 			}
 			arg.CanvasID = cv.ID
+			if err := recordDLP(r.Context(), q, c.WorkspaceID, c.ID, dlpCanvas, cv.ID, "flagged", hits...); err != nil {
+				return err
+			}
 		case api.TabInputKindList:
 			l, err := q.CreateList(r.Context(), store.CreateListParams{ChannelID: c.ID, Columns: columns, BoardColumn: board})
 			if err != nil {
@@ -350,16 +373,20 @@ func (h *Handlers) DeleteChannelTab(w http.ResponseWriter, r *http.Request, tabI
 
 // --- canvases -----------------------------------------------------------------
 
-func canvasAPI(cv store.GetCanvasRow, t store.ChannelTab, canEdit bool) api.Canvas {
+func canvasAPI(cv store.GetCanvasRow, t store.ChannelTab, c store.Channel, a access, user pgtype.UUID) api.Canvas {
 	out := api.Canvas{
-		Id: uuid(cv.ID), ChannelId: uuid(cv.ChannelID), Title: t.Title, Body: cv.Body,
-		Version: int(cv.Version), UpdatedAt: cv.UpdatedAt, CanEdit: canEdit,
+		Id: uuid(cv.ID), ChannelId: uuid(cv.ChannelID), DocId: uuid(cv.DocID), Title: t.Title, Body: cv.Body,
+		Version: int(cv.Version), UpdatedAt: cv.UpdatedAt, CanEdit: canPost(c, a),
 	}
 	if cv.UpdatedBy.Valid {
 		out.UpdatedBy = &api.Author{Id: uuid(cv.UpdatedBy), DisplayName: cv.UpdatedByName}
 	}
-	if cv.EditingBy.Valid && cv.EditingByName != "" {
-		out.EditingBy = &api.Author{Id: uuid(cv.EditingBy), DisplayName: cv.EditingByName}
+	if cv.RootID.Valid { // a page (ADR 0069)
+		out.Title = cv.Title.String
+		out.ParentId = uuidPtr(cv.ParentID)
+		out.RootId = uuidPtr(cv.RootID)
+		canDelete := canPost(c, a) && (cv.CreatedBy == user || canManage(c, a))
+		out.CanDelete = &canDelete
 	}
 	return out
 }
@@ -368,8 +395,8 @@ func canvasAPI(cv store.GetCanvasRow, t store.ChannelTab, canEdit bool) api.Canv
 func (h *Handlers) canvas(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, user store.User) (store.GetCanvasRow, store.ChannelTab, store.Channel, access, bool) {
 	cv, err := h.Queries.GetCanvas(r.Context(), pgUUID(id))
 	var t store.ChannelTab
-	if err == nil {
-		t, err = h.Queries.GetTabByCanvas(r.Context(), cv.ID)
+	if err == nil { // a page is in its tab's canvas's tab
+		t, err = h.Queries.GetTabByCanvas(r.Context(), rootOf(cv))
 	}
 	if isNoRows(err) {
 		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusNotFound, Code: httpx.CodeNotFound, Detail: "No such canvas."})
@@ -381,6 +408,22 @@ func (h *Handlers) canvas(w http.ResponseWriter, r *http.Request, id openapi_typ
 	}
 	c, role, ok := h.memberChannel(w, r, uuid(cv.ChannelID), user)
 	return cv, t, c, role, ok
+}
+
+// canvasTitle is a page's own title, or its tab's.
+func canvasTitle(cv store.GetCanvasRow, t store.ChannelTab) string {
+	if cv.Title.Valid {
+		return cv.Title.String
+	}
+	return t.Title
+}
+
+// rootOf is the canvas of a canvas's tab: itself, or a page's root.
+func rootOf(cv store.GetCanvasRow) pgtype.UUID {
+	if cv.RootID.Valid {
+		return cv.RootID
+	}
+	return cv.ID
 }
 
 // editableCanvas loads a canvas the user may write in.
@@ -396,20 +439,10 @@ func (h *Handlers) editableCanvas(w http.ResponseWriter, r *http.Request, id ope
 	return cv, t, c, role, serverReadable(w, r, c)
 }
 
-// canvasChanged answers with the canvas as it is now and tells the channel.
-func (h *Handlers) canvasChanged(w http.ResponseWriter, r *http.Request, status int, t store.ChannelTab, canEdit bool) {
-	cv, err := h.Queries.GetCanvas(r.Context(), t.CanvasID)
-	if err != nil {
-		h.unavailable(w, r, "get canvas", err)
-		return
-	}
-	out := canvasAPI(cv, t, canEdit)
-	h.publish(r.Context(), events.CanvasUpdated, CanvasEvent{ChannelID: uuid(cv.ChannelID).String(), Canvas: out})
-	if status == http.StatusNoContent {
-		w.WriteHeader(status)
-		return
-	}
-	httpx.WriteJSON(w, status, out)
+// canvasUpdated tells a canvas's channel that its kept text changed.
+func (h *Handlers) canvasUpdated(ctx context.Context, cv store.Canvase) {
+	h.publish(ctx, events.CanvasUpdated, CanvasEvent{ChannelID: uuid(cv.ChannelID).String(), CanvasID: uuid(cv.ID).String(),
+		DocID: uuid(cv.DocID).String(), Version: cv.Version})
 }
 
 // GetCanvas implements api.ServerInterface.
@@ -422,66 +455,11 @@ func (h *Handlers) GetCanvas(w http.ResponseWriter, r *http.Request, canvasID op
 	if !ok {
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, canvasAPI(cv, t, canPost(c, role)))
+	httpx.WriteJSON(w, http.StatusOK, canvasAPI(cv, t, c, role, p.User.ID))
 }
 
-func canvasBusy(w http.ResponseWriter, r *http.Request, cv store.GetCanvasRow) {
-	httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusConflict, Code: CodeCanvasBusy,
-		Detail: cv.EditingByName + " is editing this canvas."})
-}
-
-// StartEditingCanvas implements api.ServerInterface.
-func (h *Handlers) StartEditingCanvas(w http.ResponseWriter, r *http.Request, canvasID openapi_types.UUID) {
-	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok {
-		return
-	}
-	cv, t, _, _, ok := h.editableCanvas(w, r, canvasID, p.User)
-	if !ok {
-		return
-	}
-	_, err := h.Queries.TakeCanvasTurn(r.Context(), store.TakeCanvasTurnParams{
-		ID: cv.ID, UserID: p.User.ID, Seconds: int32(canvasTurn / time.Second),
-	})
-	if isNoRows(err) {
-		canvasBusy(w, r, cv)
-		return
-	}
-	if err != nil {
-		h.unavailable(w, r, "take canvas turn", err)
-		return
-	}
-	if cv.EditingBy == p.User.ID && cv.EditingByName != "" { // keeping the turn: nothing to tell
-		cv.EditingUntil = pgtype.Timestamptz{Time: time.Now().Add(canvasTurn), Valid: true}
-		httpx.WriteJSON(w, http.StatusOK, canvasAPI(cv, t, true))
-		return
-	}
-	h.canvasChanged(w, r, http.StatusOK, t, true)
-}
-
-// StopEditingCanvas implements api.ServerInterface.
-func (h *Handlers) StopEditingCanvas(w http.ResponseWriter, r *http.Request, canvasID openapi_types.UUID) {
-	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok {
-		return
-	}
-	cv, t, c, role, ok := h.canvas(w, r, canvasID, p.User)
-	if !ok {
-		return
-	}
-	_, err := h.Queries.EndCanvasTurn(r.Context(), store.EndCanvasTurnParams{ID: cv.ID, UserID: p.User.ID})
-	if isNoRows(err) { // not editing (any more)
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	if err != nil {
-		h.unavailable(w, r, "end canvas turn", err)
-		return
-	}
-	h.canvasChanged(w, r, http.StatusNoContent, t, canPost(c, role))
-}
-
-// SaveCanvas implements api.ServerInterface.
+// SaveCanvas implements api.ServerInterface: it replaces the text, with a new
+// shared document that the next editor fills from it (ADR 0068).
 func (h *Handlers) SaveCanvas(w http.ResponseWriter, r *http.Request, canvasID openapi_types.UUID) {
 	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
 	if !ok {
@@ -492,27 +470,36 @@ func (h *Handlers) SaveCanvas(w http.ResponseWriter, r *http.Request, canvasID o
 		return
 	}
 	var in api.SaveCanvasJSONBody
-	if !decodeLimit(w, r, &in, 512<<10) {
+	if !decodeLimit(w, r, &in, 1<<20) {
 		return
 	}
 	if utf8.RuneCountInString(in.Body) > MaxCanvasBody || !utf8.ValidString(in.Body) {
-		badRequest(w, r, "A canvas has up to 50,000 characters.")
-		return
-	}
-	if cv.EditingByName != "" && cv.EditingBy != p.User.ID { // someone else's turn
-		canvasBusy(w, r, cv)
+		badRequest(w, r, "A canvas has up to 200,000 characters.")
 		return
 	}
 	hits, no, err := dlpRules(r.Context(), h.Queries, c, role, p.User.ID, dlpCanvas, in.Body)
 	if h.refused(w, r, "dlp")(no, err) {
 		return
 	}
-	_, err = h.Queries.SaveCanvas(r.Context(), store.SaveCanvasParams{
-		ID: cv.ID, Body: in.Body, UserID: p.User.ID, Version: int32(in.Version), //nolint:gosec // compared, never stored
+	err = h.inTx(r.Context(), func(q *store.Queries) error {
+		d, err := CreateDoc(r.Context(), q, c.ID, p.User.ID, "canvas")
+		if err != nil {
+			return err
+		}
+		if _, err = q.ReplaceCanvas(r.Context(), store.ReplaceCanvasParams{
+			ID: cv.ID, Body: in.Body, UserID: p.User.ID, DocID: d.ID, Version: int32(in.Version), //nolint:gosec // compared, never stored
+		}); err != nil {
+			return err
+		}
+		// The history stays with the canvas.
+		if err := q.MoveDocVersions(r.Context(), store.MoveDocVersionsParams{ToDoc: d.ID, FromDoc: cv.DocID}); err != nil {
+			return err
+		}
+		return q.DeleteDoc(r.Context(), cv.DocID)
 	})
 	if isNoRows(err) {
 		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusConflict, Code: CodeCanvasChange,
-			Detail: "Someone saved this canvas while you were editing it."})
+			Detail: "The canvas changed since that version: load it again."})
 		return
 	}
 	if err != nil {
@@ -523,7 +510,13 @@ func (h *Handlers) SaveCanvas(w http.ResponseWriter, r *http.Request, canvasID o
 		h.unavailable(w, r, "record dlp incident", err)
 		return
 	}
-	h.canvasChanged(w, r, http.StatusOK, t, true)
+	now, err := h.Queries.GetCanvas(r.Context(), cv.ID)
+	if err != nil {
+		h.unavailable(w, r, "get canvas", err)
+		return
+	}
+	h.canvasUpdated(r.Context(), store.Canvase{ID: now.ID, ChannelID: now.ChannelID, DocID: now.DocID, Version: now.Version})
+	httpx.WriteJSON(w, http.StatusOK, canvasAPI(now, t, c, role, p.User.ID))
 }
 
 // --- lists --------------------------------------------------------------------

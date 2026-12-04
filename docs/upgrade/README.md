@@ -120,6 +120,13 @@ them migrations (00046 took 29) ([QA report](../qa/report-0.99.1.md)).
 
 ### Next release (after 0.99.5)
 
+- Migration 00095 adds canvas templates and pages (ADR 0069). Rolling it back deletes the
+  workspaces' templates and every page that is not a tab's canvas, with their documents.
+- Migration 00094 gives every canvas a shared document and adds canvas comments (ADR 0068:
+  canvases written together). The first person who edits a canvas after the upgrade fills
+  its document from the saved text. Rolling it back keeps each canvas's latest kept text,
+  drops the shared documents, their versions and the comments, and cuts canvases longer
+  than 50,000 characters; the older version edits canvases one person at a time again.
 - Migration 00093 adds the `canvas`, `file` and `workflow` kinds of AI request records (ADR
   0067: AI in canvases, files and workflow steps). Rolling it back removes those records;
   remove workflows' AI steps first, as the older version does not know them.

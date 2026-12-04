@@ -64,8 +64,8 @@ keep it on your own network.
 ## Canvases, files and workflows
 
 People who accepted the notice can summarize a canvas or a shared document, or ask about it,
-from its AI button; editors of a canvas can have the AI draft text they insert and save
-themselves. Documents are read from the text the server reads for search (PDF, Office,
+from its AI button; editors of a canvas can have the AI draft text they insert at the
+cursor. Documents are read from the text the server reads for search (PDF, Office,
 OpenDocument, plain text); a document longer than one request is summarized in up to four
 parts at once, each counted as one of the person's requests. Workflow admins can add up to
 three **Ask AI** steps: the answer is the variable `{{ai.<step id>}}` of the later steps. A

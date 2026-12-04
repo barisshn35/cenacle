@@ -32,38 +32,147 @@ UPDATE channel_tabs SET position = @position WHERE id = @id;
 DELETE FROM channel_tabs WHERE id = @id;
 
 -- name: CreateCanvas :one
-INSERT INTO canvases (channel_id, body, updated_by) VALUES (@channel_id, @body, @updated_by)
+INSERT INTO canvases (channel_id, body, updated_by, created_by, doc_id) VALUES (@channel_id, @body, @updated_by, @updated_by, @doc_id)
 RETURNING *;
 
+-- name: CreatePage :one
+-- CreatePage adds a page under a canvas of the same tab, after its last one.
+INSERT INTO canvases (channel_id, body, updated_by, created_by, doc_id, parent_id, root_id, title, position)
+VALUES (@channel_id, @body, @user_id, @user_id, @doc_id, @parent_id, @root_id, @title,
+    (SELECT coalesce(max(p.position), 0) + 1 FROM canvases p WHERE p.parent_id = @parent_id))
+RETURNING *;
+
+-- name: ListPages :many
+-- ListPages lists the pages under a tab's canvas, in order.
+SELECT id, parent_id, title, position, created_by, updated_at FROM canvases
+WHERE root_id = @root_id
+ORDER BY position, id;
+
+-- name: CountPages :one
+SELECT count(*)::int FROM canvases WHERE root_id = @root_id;
+
+-- name: UpdatePage :exec
+UPDATE canvases SET title = coalesce(sqlc.narg(title), title), parent_id = coalesce(sqlc.narg(parent_id), parent_id),
+    position = coalesce(sqlc.narg(position), position)
+WHERE id = @id AND root_id IS NOT NULL;
+
+-- name: DeletePage :exec
+-- DeletePage deletes a page with the pages under it and their documents.
+WITH RECURSIVE sub AS (
+    SELECT c.id FROM canvases c WHERE c.id = @id AND c.root_id IS NOT NULL
+    UNION ALL
+    SELECT c.id FROM canvases c JOIN sub ON c.parent_id = sub.id
+), gone AS (
+    DELETE FROM canvases c WHERE c.id IN (SELECT sub.id FROM sub) RETURNING c.doc_id
+)
+DELETE FROM docs d WHERE d.id IN (SELECT gone.doc_id FROM gone);
+
+-- name: ListWorkspacePages :many
+-- ListWorkspacePages lists the canvases and pages of a person's channels in a
+-- workspace, the latest changed first, optionally by a part of their title.
+SELECT v.id, v.parent_id, v.root_id, coalesce(v.title, t.title)::text AS title, v.updated_at,
+       t.id AS tab_id, c.id AS channel_id, c.name AS channel_name, c.kind AS channel_kind
+FROM canvases v
+JOIN channel_tabs t ON t.canvas_id = coalesce(v.root_id, v.id)
+JOIN channel_members cm ON cm.channel_id = v.channel_id AND cm.user_id = @user_id
+JOIN channels c ON c.id = v.channel_id
+WHERE c.workspace_id = @workspace_id AND NOT c.encrypted
+  AND (sqlc.narg(query)::text IS NULL OR strpos(lower(coalesce(v.title, t.title)), lower(sqlc.narg(query)::text)) > 0)
+ORDER BY v.updated_at DESC
+LIMIT 300;
+
+-- name: ListCanvasTemplates :many
+SELECT k.*, coalesce(u.display_name, '')::text AS author_name
+FROM canvas_templates k LEFT JOIN users u ON u.id = k.created_by
+WHERE k.workspace_id = @workspace_id
+ORDER BY lower(k.name), k.id;
+
+-- name: CountCanvasTemplates :one
+SELECT count(*)::int FROM canvas_templates WHERE workspace_id = @workspace_id;
+
+-- name: GetCanvasTemplate :one
+SELECT * FROM canvas_templates WHERE id = @id;
+
+-- name: CreateCanvasTemplate :one
+INSERT INTO canvas_templates (workspace_id, name, description, body, created_by)
+VALUES (@workspace_id, @name, @description, @body, @created_by)
+RETURNING *;
+
+-- name: UpdateCanvasTemplate :one
+UPDATE canvas_templates SET name = @name, description = @description, body = @body, updated_at = now()
+WHERE id = @id
+RETURNING *;
+
+-- name: DeleteCanvasTemplate :exec
+DELETE FROM canvas_templates WHERE id = @id;
+
 -- name: GetCanvas :one
-SELECT c.*, coalesce(u.display_name, '') AS updated_by_name, coalesce(e.display_name, '') AS editing_by_name
+SELECT c.*, coalesce(u.display_name, '') AS updated_by_name
 FROM canvases c
 LEFT JOIN users u ON u.id = c.updated_by
-LEFT JOIN users e ON e.id = c.editing_by AND c.editing_until > now()
 WHERE c.id = @id;
 
--- name: SaveCanvas :one
--- SaveCanvas writes a new body over the version it was edited from, and ends
--- the writer's turn; no row means the canvas changed in between.
-UPDATE canvases SET body = @body, version = version + 1, updated_by = @user_id, updated_at = now(),
-    editing_by = NULL, editing_until = NULL
+-- name: GetCanvasByDoc :one
+SELECT * FROM canvases WHERE doc_id = @doc_id;
+
+-- name: ReplaceCanvas :one
+-- ReplaceCanvas writes a new body over the version it was replaced from and
+-- gives the canvas a new, empty shared document (ADR 0068); no row means the
+-- canvas changed in between.
+UPDATE canvases SET body = @body, version = version + 1, updated_by = @user_id, updated_at = now(), doc_id = @doc_id
 WHERE id = @id AND version = @version
 RETURNING id;
 
--- name: TakeCanvasTurn :one
--- TakeCanvasTurn gives the user the turn to edit when nobody else holds it;
--- no row means someone else is editing.
-UPDATE canvases SET editing_by = @user_id, editing_until = now() + make_interval(secs => @seconds::int)
-WHERE id = @id AND (editing_by IS NULL OR editing_by = @user_id OR editing_until <= now())
-RETURNING id;
+-- name: MoveDocVersions :exec
+UPDATE doc_versions SET doc_id = @to_doc WHERE doc_id = @from_doc;
 
--- name: EndCanvasTurn :one
-UPDATE canvases SET editing_by = NULL, editing_until = NULL
-WHERE id = @id AND editing_by = @user_id
-RETURNING id;
+-- name: DeleteDoc :exec
+DELETE FROM docs WHERE id = @id;
+
+-- name: SetCanvasFromSnapshot :exec
+-- SetCanvasFromSnapshot keeps a canvas's text as of its document's latest snapshot.
+UPDATE canvases SET body = left(@body::text, 200000), version = version + 1 WHERE doc_id = @doc_id;
+
+-- name: TouchCanvas :exec
+-- TouchCanvas records who changed a canvas last, at most every ten seconds per person.
+UPDATE canvases SET updated_by = @user_id, updated_at = now()
+WHERE doc_id = @doc_id AND (updated_by IS DISTINCT FROM @user_id OR updated_at < now() - interval '10 seconds');
 
 -- name: DeleteCanvas :exec
-DELETE FROM canvases WHERE id = @id;
+-- DeleteCanvas deletes a tab's canvas with its pages and their documents.
+WITH gone AS (DELETE FROM canvases c WHERE c.id = @id OR c.root_id = @id RETURNING c.doc_id)
+DELETE FROM docs d WHERE d.id IN (SELECT gone.doc_id FROM gone);
+
+-- name: ListCanvasComments :many
+SELECT k.*, coalesce(u.display_name, '')::text AS author_name, coalesce(r.display_name, '')::text AS resolved_by_name
+FROM canvas_comments k
+LEFT JOIN users u ON u.id = k.author_id
+LEFT JOIN users r ON r.id = k.resolved_by
+WHERE k.canvas_id = @canvas_id
+ORDER BY k.id
+LIMIT 1000;
+
+-- name: CountCanvasComments :one
+SELECT count(*)::int FROM canvas_comments WHERE canvas_id = @canvas_id;
+
+-- name: GetCanvasComment :one
+SELECT * FROM canvas_comments WHERE id = @id;
+
+-- name: CreateCanvasComment :one
+INSERT INTO canvas_comments (canvas_id, parent_id, author_id, body, quote, anchor)
+VALUES (@canvas_id, sqlc.narg(parent_id), @author_id, @body, @quote, sqlc.narg(anchor))
+RETURNING *;
+
+-- name: EditCanvasComment :exec
+UPDATE canvas_comments SET body = @body, edited_at = now() WHERE id = @id;
+
+-- name: ResolveCanvasComment :exec
+UPDATE canvas_comments SET resolved_by = sqlc.narg(user_id),
+    resolved_at = CASE WHEN sqlc.narg(user_id)::uuid IS NULL THEN NULL ELSE now() END
+WHERE id = @id;
+
+-- name: DeleteCanvasComment :exec
+DELETE FROM canvas_comments WHERE id = @id;
 
 -- name: CreateList :one
 INSERT INTO lists (channel_id, columns, board_column) VALUES (@channel_id, @columns, sqlc.narg(board_column))

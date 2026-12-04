@@ -60,11 +60,11 @@ func (q *Queries) PendingFileTexts(ctx context.Context, rowLimit int32) ([]Pendi
 }
 
 const searchCanvases = `-- name: SearchCanvases :many
-SELECT t.id AS tab_id, t.title, t.channel_id, c.name AS channel_name, c.kind AS channel_kind, c.workspace_id,
-       v.updated_at,
+SELECT t.id AS tab_id, coalesce(v.title, t.title)::text AS title, t.channel_id, c.name AS channel_name, c.kind AS channel_kind, c.workspace_id,
+       v.updated_at, v.id AS canvas_id, (v.root_id IS NOT NULL)::boolean AS is_page,
        left(v.body, 20000)::text AS content_head
 FROM canvases v
-JOIN channel_tabs t ON t.canvas_id = v.id
+JOIN channel_tabs t ON t.canvas_id = coalesce(v.root_id, v.id)
 JOIN channel_members cm ON cm.channel_id = v.channel_id AND cm.user_id = $1
 JOIN channels c ON c.id = v.channel_id
 WHERE cenacle_search_vector(v.body) @@ cenacle_search_query($2) AND NOT c.encrypted
@@ -87,6 +87,8 @@ type SearchCanvasesRow struct {
 	ChannelKind string      `json:"channel_kind"`
 	WorkspaceID pgtype.UUID `json:"workspace_id"`
 	UpdatedAt   time.Time   `json:"updated_at"`
+	CanvasID    pgtype.UUID `json:"canvas_id"`
+	IsPage      bool        `json:"is_page"`
 	ContentHead string      `json:"content_head"`
 }
 
@@ -108,6 +110,8 @@ func (q *Queries) SearchCanvases(ctx context.Context, arg SearchCanvasesParams) 
 			&i.ChannelKind,
 			&i.WorkspaceID,
 			&i.UpdatedAt,
+			&i.CanvasID,
+			&i.IsPage,
 			&i.ContentHead,
 		); err != nil {
 			return nil, err

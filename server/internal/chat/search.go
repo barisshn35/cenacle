@@ -225,11 +225,12 @@ func (h *Handlers) SearchContent(w http.ResponseWriter, r *http.Request, params 
 		return
 	}
 	type canvasHit struct {
-		TabID     openapi_types.UUID `json:"tab_id"`
-		Title     string             `json:"title"`
-		Channel   api.SearchChannel  `json:"channel"`
-		Excerpt   string             `json:"excerpt"`
-		UpdatedAt time.Time          `json:"updated_at"`
+		TabID     openapi_types.UUID  `json:"tab_id"`
+		PageID    *openapi_types.UUID `json:"page_id,omitempty"`
+		Title     string              `json:"title"`
+		Channel   api.SearchChannel   `json:"channel"`
+		Excerpt   string              `json:"excerpt"`
+		UpdatedAt time.Time           `json:"updated_at"`
 	}
 	type itemHit struct {
 		ID        openapi_types.UUID `json:"id"`
@@ -244,7 +245,11 @@ func (h *Handlers) SearchContent(w http.ResponseWriter, r *http.Request, params 
 		Items    []itemHit   `json:"items"`
 	}{Canvases: []canvasHit{}, Items: []itemHit{}}
 	for _, c := range canvases {
-		out.Canvases = append(out.Canvases, canvasHit{uuid(c.TabID), c.Title,
+		var page *openapi_types.UUID
+		if c.IsPage {
+			page = uuidPtr(c.CanvasID)
+		}
+		out.Canvases = append(out.Canvases, canvasHit{uuid(c.TabID), page, c.Title,
 			searchChannel(c.ChannelID, c.WorkspaceID, c.ChannelName, c.ChannelKind), excerpt(c.ContentHead, q), c.UpdatedAt})
 	}
 	for _, i := range items {

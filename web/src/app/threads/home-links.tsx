@@ -2,6 +2,7 @@
 import { useAI } from '../ai/ai';
 import {
   BookmarkIcon,
+  BookOpenTextIcon,
   CalendarDaysIcon,
   CalendarIcon,
   InboxIcon,
@@ -45,6 +46,7 @@ const PRIMARY = new Set(['today', 'calendar', 'activity', 'threads', 'saved', 't
 const LINKS = [
   { view: 'today', icon: SunIcon },
   { view: 'calendar', icon: CalendarDaysIcon },
+  { view: 'pages', icon: BookOpenTextIcon },
   { view: 'activity', icon: InboxIcon },
   { view: 'threads', icon: MessagesSquareIcon },
   { view: 'saved', icon: BookmarkIcon },

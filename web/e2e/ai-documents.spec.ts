@@ -7,8 +7,8 @@ import {
   GENERAL,
   mockApi,
   mockMessage,
-  SESSION,
 } from './helpers';
+import { mockDoc } from './shared-doc';
 
 // AI in canvases, files and workflows (ADR 0067).
 const TAB = {
@@ -21,7 +21,7 @@ const TAB = {
   can_delete: true,
 };
 
-async function mockCanvas(page: Page, body: string) {
+async function mockCanvas(page: Page, body: string, emit: (type: string, data: unknown) => void) {
   await page.route(`**/api/channels/${GENERAL.id}/tabs`, (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: { tabs: [TAB] } })
@@ -30,30 +30,18 @@ async function mockCanvas(page: Page, body: string) {
   const canvas = {
     id: TAB.canvas_id,
     channel_id: GENERAL.id,
+    doc_id: '01a16000-0000-7000-8000-0000000004c3',
     title: TAB.title,
     body,
     version: 3,
     updated_at: '2026-11-30T10:00:00Z',
     can_edit: true,
   };
-  let saved: unknown;
-  await page.route(`**/api/canvases/${TAB.canvas_id}`, (route) => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: canvas });
-    saved = route.request().postDataJSON();
-    return route.fulfill({ json: { ...canvas, ...(saved as object), version: 4 } });
-  });
-  await page.route(`**/api/canvases/${TAB.canvas_id}/editing`, (route) =>
-    route.fulfill(
-      route.request().method() === 'POST'
-        ? {
-            json: {
-              ...canvas,
-              editing_by: { id: SESSION.user.id, display_name: SESSION.user.display_name },
-            },
-          }
-        : { status: 204 },
-    ),
+  await page.route(`**/api/canvases/${TAB.canvas_id}`, (route) => route.fulfill({ json: canvas }));
+  await page.route(`**/api/canvases/${TAB.canvas_id}/comments`, (route) =>
+    route.fulfill({ json: { comments: [] } }),
   );
+  const doc = await mockDoc(page, canvas.doc_id, emit);
   const asked: Record<string, unknown>[] = [];
   await page.route(`**/api/canvases/${TAB.canvas_id}/ai`, (route) => {
     const req = route.request().postDataJSON() as Record<string, unknown>;
@@ -66,14 +54,16 @@ async function mockCanvas(page: Page, body: string) {
           : '## Risks\n\n- The store review is slow';
     return route.fulfill({ json: { text, sources: [] } });
   });
-  return { asked, saved: () => saved };
+  return { asked, doc };
 }
 
 test('a canvas is summarized and asked about; AI writes text its editor inserts', async ({
   page,
 }, testInfo) => {
-  await mockApi(page, { messages: [], ai: true, aiConsent: 'accepted' });
-  const canvas = await mockCanvas(page, '# Plan\n\nWe launch on Monday.');
+  const api = await mockApi(page, { messages: [], ai: true, aiConsent: 'accepted' });
+  const canvas = await mockCanvas(page, '# Plan\n\nWe launch on Monday.', (type, data) =>
+    api.emitEphemeral(type, data),
+  );
   await page.goto(`/c/${GENERAL.id}?tab=${TAB.id}`);
   const article = page.getByTestId('canvas');
   await article.getByRole('button', { name: 'Ask AI about Launch plan' }).click();
@@ -94,7 +84,8 @@ test('a canvas is summarized and asked about; AI writes text its editor inserts'
 
   await article.getByRole('button', { name: 'Edit' }).click();
   const text = article.getByLabel('Canvas text');
-  await text.fill('# Plan\n\nWe launch on Monday.');
+  await expect(text).toContainText('We launch on Monday.');
+  await page.keyboard.press('Control+End');
   await article.getByRole('button', { name: 'Write with AI' }).click();
   const write = page.getByRole('dialog', { name: 'Write with AI' });
   await write.getByLabel('What should the AI write?').fill('A risks section');
@@ -109,22 +100,22 @@ test('a canvas is summarized and asked about; AI writes text its editor inserts'
     language: 'en',
   });
   await write.getByRole('button', { name: 'Insert at the cursor' }).click();
-  await expect(text).toHaveValue(
-    '# Plan\n\nWe launch on Monday.\n\n## Risks\n\n- The store review is slow',
-  );
-  await article.getByRole('button', { name: 'Save' }).click();
-  await expect.poll(() => canvas.saved()).toMatchObject({ body: /## Risks/ });
+  await expect
+    .poll(() => canvas.doc.text())
+    .toBe('# Plan\n\nWe launch on Monday.\n\n## Risks\n\n- The store review is slow');
+  await article.getByRole('button', { name: 'Done' }).click();
+  await expect(article.getByRole('heading', { name: 'Risks' })).toBeVisible();
 });
 
 test('without AI, a canvas has no AI buttons', async ({ page }) => {
-  await mockApi(page, { messages: [] });
-  await mockCanvas(page, 'Some text');
+  const api = await mockApi(page, { messages: [] });
+  await mockCanvas(page, 'Some text', (type, data) => api.emitEphemeral(type, data));
   await page.goto(`/c/${GENERAL.id}?tab=${TAB.id}`);
   const article = page.getByTestId('canvas');
   await expect(article.getByText('Some text')).toBeVisible();
   await expect(article.getByRole('button', { name: /AI/ })).toHaveCount(0);
   await article.getByRole('button', { name: 'Edit' }).click();
-  await expect(article.getByRole('button', { name: 'Save' })).toBeVisible();
+  await expect(article.getByRole('button', { name: 'Done' })).toBeVisible();
   await expect(article.getByRole('button', { name: /AI/ })).toHaveCount(0);
 });
 

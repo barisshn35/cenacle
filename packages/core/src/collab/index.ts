@@ -1,3 +1,3 @@
 // SPDX-License-Identifier: Apache-2.0
 export * from './shared-doc';
-export { apiDocTransport } from './api-transport';
+export { apiDocTransport, fromBase64, toBase64 } from './api-transport';

@@ -178,6 +178,8 @@ type Querier interface {
 	CountAutomodRules(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountBackupBytes(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountCallNotes(ctx context.Context, callID pgtype.UUID) (int64, error)
+	CountCanvasComments(ctx context.Context, canvasID pgtype.UUID) (int32, error)
+	CountCanvasTemplates(ctx context.Context, workspaceID pgtype.UUID) (int32, error)
 	CountChannelFeeds(ctx context.Context, channelID pgtype.UUID) (int32, error)
 	CountChannelTabs(ctx context.Context, channelID pgtype.UUID) (int32, error)
 	CountConnectedCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
@@ -194,6 +196,7 @@ type Querier interface {
 	CountOAuthApps(ctx context.Context) (int64, error)
 	CountOpenCallParticipants(ctx context.Context, callID pgtype.UUID) (int64, error)
 	CountOpenCalls(ctx context.Context) (int64, error)
+	CountPages(ctx context.Context, rootID pgtype.UUID) (int32, error)
 	CountPendingScheduled(ctx context.Context, ownerID pgtype.UUID) (int64, error)
 	CountPersonalTokens(ctx context.Context, userID pgtype.UUID) (int64, error)
 	CountPins(ctx context.Context, channelID pgtype.UUID) (int32, error)
@@ -230,6 +233,8 @@ type Querier interface {
 	// Empty body keeps this local under the federation text-only rule.
 	CreateCallSummaryMessage(ctx context.Context, arg CreateCallSummaryMessageParams) (Message, error)
 	CreateCanvas(ctx context.Context, arg CreateCanvasParams) (Canvase, error)
+	CreateCanvasComment(ctx context.Context, arg CreateCanvasCommentParams) (CanvasComment, error)
+	CreateCanvasTemplate(ctx context.Context, arg CreateCanvasTemplateParams) (CanvasTemplate, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (ChannelCategory, error)
 	CreateChannel(ctx context.Context, arg CreateChannelParams) (Channel, error)
 	// Empty body keeps this local under the federation text-only rule.
@@ -272,6 +277,8 @@ type Querier interface {
 	CreateOAuthCode(ctx context.Context, arg CreateOAuthCodeParams) error
 	CreateOAuthRequest(ctx context.Context, arg CreateOAuthRequestParams) (pgtype.UUID, error)
 	CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenParams) error
+	// CreatePage adds a page under a canvas of the same tab, after its last one.
+	CreatePage(ctx context.Context, arg CreatePageParams) (Canvase, error)
 	// Personal access tokens (ADR 0061).
 	CreatePersonalToken(ctx context.Context, arg CreatePersonalTokenParams) (CreatePersonalTokenRow, error)
 	CreatePlaybook(ctx context.Context, arg CreatePlaybookParams) (Playbook, error)
@@ -310,7 +317,10 @@ type Querier interface {
 	DeleteBotLinkDomains(ctx context.Context, botID pgtype.UUID) error
 	DeleteBotMessageActions(ctx context.Context, botID pgtype.UUID) error
 	DeleteCalendarFeed(ctx context.Context, userID pgtype.UUID) (int64, error)
+	// DeleteCanvas deletes a tab's canvas with its pages and their documents.
 	DeleteCanvas(ctx context.Context, id pgtype.UUID) error
+	DeleteCanvasComment(ctx context.Context, id pgtype.UUID) error
+	DeleteCanvasTemplate(ctx context.Context, id pgtype.UUID) error
 	DeleteCategory(ctx context.Context, id pgtype.UUID) (int64, error)
 	DeleteChannelGroupMapping(ctx context.Context, arg DeleteChannelGroupMappingParams) (int64, error)
 	DeleteChannelOffer(ctx context.Context, id pgtype.UUID) error
@@ -318,6 +328,7 @@ type Querier interface {
 	DeleteCustomEmoji(ctx context.Context, id pgtype.UUID) error
 	DeleteDLPRule(ctx context.Context, id pgtype.UUID) (int64, error)
 	DeleteDialog(ctx context.Context, id pgtype.UUID) error
+	DeleteDoc(ctx context.Context, id pgtype.UUID) error
 	DeleteDocUpdatesUpTo(ctx context.Context, arg DeleteDocUpdatesUpToParams) error
 	DeleteDraft(ctx context.Context, arg DeleteDraftParams) (int64, error)
 	DeleteEscrowKey(ctx context.Context) error
@@ -344,6 +355,8 @@ type Querier interface {
 	// DeleteOutboxEvents removes exactly the events that were relayed: a lower id
 	// that committed later must stay for the next round.
 	DeleteOutboxEvents(ctx context.Context, ids []int64) error
+	// DeletePage deletes a page with the pages under it and their documents.
+	DeletePage(ctx context.Context, id pgtype.UUID) error
 	DeletePicture(ctx context.Context, id pgtype.UUID) error
 	// DeletePictureIfUnused removes a picture nothing shows any more.
 	DeletePictureIfUnused(ctx context.Context, id pgtype.UUID) (int64, error)
@@ -407,6 +420,7 @@ type Querier interface {
 	// through a group) who are still in the channel, have not acknowledged them
 	// and are due another reminder under their workspace's rules.
 	DueReminders(ctx context.Context) ([]DueRemindersRow, error)
+	EditCanvasComment(ctx context.Context, arg EditCanvasCommentParams) error
 	EditMessage(ctx context.Context, arg EditMessageParams) (Message, error)
 	// EmailRecipients are people who want e-mail about what they missed and have
 	// a verified address.
@@ -420,7 +434,6 @@ type Querier interface {
 	// turned off.
 	EnableMLS(ctx context.Context, id pgtype.UUID) (int64, error)
 	EndCall(ctx context.Context, arg EndCallParams) (Call, error)
-	EndCanvasTurn(ctx context.Context, arg EndCanvasTurnParams) (pgtype.UUID, error)
 	// EndLinkGuests deactivates the people of revoked and expired links.
 	EndLinkGuests(ctx context.Context) (int64, error)
 	// EnsureChannel creates a configured channel or brings an existing one of that
@@ -539,6 +552,9 @@ type Querier interface {
 	GetCallByNonce(ctx context.Context, arg GetCallByNonceParams) (Call, error)
 	GetCallSettings(ctx context.Context, workspaceID pgtype.UUID) (GetCallSettingsRow, error)
 	GetCanvas(ctx context.Context, id pgtype.UUID) (GetCanvasRow, error)
+	GetCanvasByDoc(ctx context.Context, docID pgtype.UUID) (Canvase, error)
+	GetCanvasComment(ctx context.Context, id pgtype.UUID) (CanvasComment, error)
+	GetCanvasTemplate(ctx context.Context, id pgtype.UUID) (CanvasTemplate, error)
 	GetCategory(ctx context.Context, id pgtype.UUID) (ChannelCategory, error)
 	GetChannel(ctx context.Context, id pgtype.UUID) (Channel, error)
 	GetChannelByName(ctx context.Context, arg GetChannelByNameParams) (Channel, error)
@@ -760,6 +776,8 @@ type Querier interface {
 	ListCallNotes(ctx context.Context, callID pgtype.UUID) ([]ListCallNotesRow, error)
 	// Live snapshots/reconciliation are bounded; historical export has its own cursor.
 	ListCallParticipants(ctx context.Context, callID pgtype.UUID) ([]CallParticipant, error)
+	ListCanvasComments(ctx context.Context, canvasID pgtype.UUID) ([]ListCanvasCommentsRow, error)
+	ListCanvasTemplates(ctx context.Context, workspaceID pgtype.UUID) ([]ListCanvasTemplatesRow, error)
 	ListCategories(ctx context.Context, workspaceID pgtype.UUID) ([]ChannelCategory, error)
 	ListCategoryIDs(ctx context.Context, workspaceID pgtype.UUID) ([]pgtype.UUID, error)
 	ListChannelFeeds(ctx context.Context, channelID pgtype.UUID) ([]ChannelFeed, error)
@@ -859,6 +877,8 @@ type Querier interface {
 	ListOpenWorkflowTasks(ctx context.Context, arg ListOpenWorkflowTasksParams) ([]ListOpenWorkflowTasksRow, error)
 	ListOutboxEvents(ctx context.Context, rowLimit int32) ([]EventOutbox, error)
 	ListPackStickers(ctx context.Context, packID pgtype.UUID) ([]Sticker, error)
+	// ListPages lists the pages under a tab's canvas, in order.
+	ListPages(ctx context.Context, rootID pgtype.UUID) ([]ListPagesRow, error)
 	ListPendingLinks(ctx context.Context, rowLimit int32) ([]ListPendingLinksRow, error)
 	ListPersonalTokens(ctx context.Context, userID pgtype.UUID) ([]ListPersonalTokensRow, error)
 	ListPins(ctx context.Context, channelID pgtype.UUID) ([]ListPinsRow, error)
@@ -946,6 +966,9 @@ type Querier interface {
 	ListWorkspaceMembers(ctx context.Context, workspaceID pgtype.UUID) ([]ListWorkspaceMembersRow, error)
 	ListWorkspaceMessageActions(ctx context.Context, workspaceID pgtype.UUID) ([]BotMessageAction, error)
 	ListWorkspaceNotificationPrefs(ctx context.Context, userID pgtype.UUID) ([]ListWorkspaceNotificationPrefsRow, error)
+	// ListWorkspacePages lists the canvases and pages of a person's channels in a
+	// workspace, the latest changed first, optionally by a part of their title.
+	ListWorkspacePages(ctx context.Context, arg ListWorkspacePagesParams) ([]ListWorkspacePagesRow, error)
 	LocalMessageOf(ctx context.Context, arg LocalMessageOfParams) (pgtype.UUID, error)
 	LockCall(ctx context.Context, id pgtype.UUID) (Call, error)
 	LockCallCreation(ctx context.Context) error
@@ -1006,6 +1029,7 @@ type Querier interface {
 	// followed threads of a person after a message id and older than a moment,
 	// oldest first.
 	MissedForEmail(ctx context.Context, arg MissedForEmailParams) ([]MissedForEmailRow, error)
+	MoveDocVersions(ctx context.Context, arg MoveDocVersionsParams) error
 	MoveExportChannelMembers(ctx context.Context, channelID pgtype.UUID) ([]MoveExportChannelMembersRow, error)
 	// MoveExportChannels lists the channels and conversations of a workspace.
 	MoveExportChannels(ctx context.Context, workspaceID pgtype.UUID) ([]Channel, error)
@@ -1165,6 +1189,10 @@ type Querier interface {
 	// ReplaceAttachments sets the cards of a message (live cards); its text and
 	// edit time stay.
 	ReplaceAttachments(ctx context.Context, arg ReplaceAttachmentsParams) (Message, error)
+	// ReplaceCanvas writes a new body over the version it was replaced from and
+	// gives the canvas a new, empty shared document (ADR 0068); no row means the
+	// canvas changed in between.
+	ReplaceCanvas(ctx context.Context, arg ReplaceCanvasParams) (pgtype.UUID, error)
 	ReplaceClassification(ctx context.Context, arg ReplaceClassificationParams) (Classification, error)
 	// ReplaceUserGroups sets the directory groups of a person.
 	ReplaceUserGroups(ctx context.Context, arg ReplaceUserGroupsParams) error
@@ -1181,6 +1209,7 @@ type Querier interface {
 	// otherwise it stays as it is.
 	ResendDelivery(ctx context.Context, arg ResendDeliveryParams) (bool, error)
 	ReserveCallParticipant(ctx context.Context, arg ReserveCallParticipantParams) (CallParticipant, error)
+	ResolveCanvasComment(ctx context.Context, arg ResolveCanvasCommentParams) error
 	// ResolveReports closes every open report of a message.
 	ResolveReports(ctx context.Context, arg ResolveReportsParams) ([]MessageReport, error)
 	// RestoreMessage brings back a message deleted less than restore_window ago.
@@ -1212,9 +1241,6 @@ type Querier interface {
 	// their channel and workspace settings. Only calls of the last 30 seconds that
 	// have not ended: a late push for a call long over helps nobody.
 	RingCandidates(ctx context.Context, afterCall pgtype.UUID) ([]RingCandidatesRow, error)
-	// SaveCanvas writes a new body over the version it was edited from, and ends
-	// the writer's turn; no row means the canvas changed in between.
-	SaveCanvas(ctx context.Context, arg SaveCanvasParams) (pgtype.UUID, error)
 	SaveDirectorySyncState(ctx context.Context, cursor string) error
 	SaveDocSnapshot(ctx context.Context, arg SaveDocSnapshotParams) error
 	SaveGroupRenameCursor(ctx context.Context, cursor int64) error
@@ -1281,6 +1307,8 @@ type Querier interface {
 	// SetCallRecording starts recording (one recorder at a time) or stops it (its
 	// recorder, or anyone when that person left).
 	SetCallRecording(ctx context.Context, arg SetCallRecordingParams) (Call, error)
+	// SetCanvasFromSnapshot keeps a canvas's text as of its document's latest snapshot.
+	SetCanvasFromSnapshot(ctx context.Context, arg SetCanvasFromSnapshotParams) error
 	SetChannelArchived(ctx context.Context, arg SetChannelArchivedParams) (Channel, error)
 	SetChannelCompliance(ctx context.Context, arg SetChannelComplianceParams) (Channel, error)
 	SetChannelGroupManaged(ctx context.Context, arg SetChannelGroupManagedParams) error
@@ -1370,9 +1398,6 @@ type Querier interface {
 	// SpillageExposure is who could see a channel's message when it was removed.
 	SpillageExposure(ctx context.Context, channelID pgtype.UUID) ([]SpillageExposureRow, error)
 	StartConnectedCall(ctx context.Context, id pgtype.UUID) (Call, error)
-	// TakeCanvasTurn gives the user the turn to edit when nobody else holds it;
-	// no row means someone else is editing.
-	TakeCanvasTurn(ctx context.Context, arg TakeCanvasTurnParams) (pgtype.UUID, error)
 	// TakeOAuthCode redeems a code once, for the app it was given to.
 	TakeOAuthCode(ctx context.Context, arg TakeOAuthCodeParams) (TakeOAuthCodeRow, error)
 	// TakeOAuthRequest answers a request: it can be answered once.
@@ -1383,6 +1408,8 @@ type Querier interface {
 	TouchAdminRole(ctx context.Context, id pgtype.UUID) error
 	TouchAssistantToken(ctx context.Context, id pgtype.UUID) error
 	TouchBotToken(ctx context.Context, id pgtype.UUID) error
+	// TouchCanvas records who changed a canvas last, at most every ten seconds per person.
+	TouchCanvas(ctx context.Context, arg TouchCanvasParams) error
 	TouchDevice(ctx context.Context, id pgtype.UUID) error
 	TouchFederationConnection(ctx context.Context, id pgtype.UUID) error
 	TouchOAuthGrant(ctx context.Context, id pgtype.UUID) error
@@ -1400,6 +1427,7 @@ type Querier interface {
 	UpdateAutomodRule(ctx context.Context, arg UpdateAutomodRuleParams) (AutomodRule, error)
 	UpdateBot(ctx context.Context, arg UpdateBotParams) error
 	UpdateCallSettings(ctx context.Context, arg UpdateCallSettingsParams) error
+	UpdateCanvasTemplate(ctx context.Context, arg UpdateCanvasTemplateParams) (CanvasTemplate, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (ChannelCategory, error)
 	UpdateChannel(ctx context.Context, arg UpdateChannelParams) (Channel, error)
 	UpdateDLPRule(ctx context.Context, arg UpdateDLPRuleParams) (DlpRule, error)
@@ -1416,6 +1444,7 @@ type Querier interface {
 	// an interaction); it is not marked edited.
 	UpdateMessageByBot(ctx context.Context, arg UpdateMessageByBotParams) (Message, error)
 	UpdateOAuthApp(ctx context.Context, arg UpdateOAuthAppParams) (OauthApp, error)
+	UpdatePage(ctx context.Context, arg UpdatePageParams) error
 	UpdatePlaybook(ctx context.Context, arg UpdatePlaybookParams) (Playbook, error)
 	UpdateProfileSettings(ctx context.Context, arg UpdateProfileSettingsParams) error
 	// UpdateUserProfile follows a change of name or address at Cenacle ID.

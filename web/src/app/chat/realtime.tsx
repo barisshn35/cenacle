@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { applyCollabEvent } from '../collab/collab';
+import { applyDocEvent, resyncDocs } from '../collab/live-docs';
 import {
   applyCallCaption,
   applyCallEvent,
@@ -235,7 +236,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         }
       },
       onEphemeral(ev) {
-        if (ev.type === 'call.reaction') {
+        if (applyDocEvent(ev.type, ev.data)) {
+          // shared documents
+        } else if (ev.type === 'call.reaction') {
           applyCallReaction(ev.data);
         } else if (ev.type === 'call.caption') {
           applyCallCaption(ev.data);
@@ -248,6 +251,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         }
       },
       onResync() {
+        resyncDocs();
         void resyncCalls(queryClient);
         void reloadMessages(queryClient);
         void reloadChannels(queryClient);

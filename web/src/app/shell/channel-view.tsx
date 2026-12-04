@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { SummarizeButton } from '../ai/ai-ui';
 import { ChevronDownIcon, PanelRightIcon, SearchIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +24,6 @@ import { MessageList } from '../chat/message-list';
 import { stopPicking, usePicking } from '../chat/message-select';
 import { PickBar } from '../chat/pick-bar';
 import { AwayNotice } from '../profile/away';
-import { CanvasView } from '../collab/canvas-view';
 import { ChannelTabs, HOME_TAB } from '../collab/channel-tabs';
 import { AppPage } from '../apps/app-page';
 import { tabsQuery } from '../collab/collab';
@@ -37,6 +36,11 @@ import { dateLocale } from '../../i18n/time-format';
 import { usePageTitle } from './use-page-title';
 import { CallAction, ChannelCallBar } from '../calls/channel-call';
 import { PlanMeetingAction } from '../meetings/plan-action';
+
+// Canvases bring the shared-document code; loaded when one is opened.
+const CanvasView = lazy(() =>
+  import('../collab/canvas-view').then((m) => ({ default: m.CanvasView })),
+);
 
 /** Header buttons that open a panel: Brass while their panel is open. */
 const HEADER_TOGGLE =
@@ -62,7 +66,7 @@ export function ChannelView({ mobile = false }: { mobile?: boolean }) {
   const { workspace } = useActiveWorkspace();
   usePageTitle(name, workspace?.name);
   usePermalink(channel ? id : undefined);
-  const { tab: tabId } = useSearch({ strict: false }) as { tab?: string };
+  const { tab: tabId, page } = useSearch({ strict: false }) as { tab?: string; page?: string };
   const tabs = useQuery({ ...tabsQuery(id ?? ''), enabled: !!channel && !!tabId });
   const tab = tabId ? tabs.data?.find((x) => x.id === tabId) : undefined;
   const canWrite = useCanWrite(channel);
@@ -170,7 +174,9 @@ export function ChannelView({ mobile = false }: { mobile?: boolean }) {
       ) : id && tab?.kind === 'app' ? (
         <AppPage key={tab.id} channelId={id} tabId={tab.id} />
       ) : tab?.canvas_id ? (
-        <CanvasView key={tab.canvas_id} canvasId={tab.canvas_id} />
+        <Suspense fallback={<div className="min-h-0 flex-1" />}>
+          <CanvasView key={page ?? tab.canvas_id} canvasId={page ?? tab.canvas_id} tab={tab} />
+        </Suspense>
       ) : tab?.list_id ? (
         <ListView key={tab.list_id} listId={tab.list_id} />
       ) : id && channel?.kind === 'forum' ? (

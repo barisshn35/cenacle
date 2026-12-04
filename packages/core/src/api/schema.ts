@@ -5697,18 +5697,23 @@ export interface paths {
     /** A canvas (members of its channel) */
     get: operations['getCanvas'];
     /**
-     * Save a canvas over the version it was edited from
-     * @description Answers 409 canvas_changed when someone saved in between (load it again), and 409 canvas_busy while someone else is editing.
+     * Replace a canvas's text (apps and scripts; people edit its shared document)
+     * @description The canvas gets a new, empty shared document that its next editor fills
+     *     from this text (ADR 0068); people editing at that moment reload it and
+     *     lose what they had not sent yet. Answers 409 canvas_changed when the
+     *     canvas changed since `version` (load it again).
      */
     put: operations['saveCanvas'];
     post?: never;
-    delete?: never;
+    /** Delete a page with the pages under it (who added it and channel managers; a tab's canvas goes with its tab) */
+    delete: operations['deleteCanvasPage'];
     options?: never;
     head?: never;
-    patch?: never;
+    /** Rename a page, or move it within its tab (people who can post) */
+    patch: operations['updateCanvasPage'];
     trace?: never;
   };
-  '/api/canvases/{canvas_id}/editing': {
+  '/api/canvases/{canvas_id}/pages': {
     parameters: {
       query?: never;
       header?: never;
@@ -5717,15 +5722,55 @@ export interface paths {
       };
       cookie?: never;
     };
-    get?: never;
+    /** The pages of the tab a canvas belongs to, in order (members of its channel) */
+    get: operations['listCanvasPages'];
     put?: never;
-    /** Take (or keep) the turn to edit a canvas for two minutes */
-    post: operations['startEditingCanvas'];
-    /** Give back the turn to edit */
-    delete: operations['stopEditingCanvas'];
+    /** Add a page under a canvas (people who can post; five levels, 200 pages per tab) */
+    post: operations['createCanvasPage'];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  '/api/canvases/{canvas_id}/comments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        canvas_id: string;
+      };
+      cookie?: never;
+    };
+    /** The comments of a canvas, oldest first (members of its channel) */
+    get: operations['listCanvasComments'];
+    put?: never;
+    /** Comment on a canvas or a passage of it, or reply to a comment (people who can post) */
+    post: operations['createCanvasComment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/canvas-comments/{comment_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a comment with its replies (its author or channel managers) */
+    delete: operations['deleteCanvasComment'];
+    options?: never;
+    head?: never;
+    /** Edit one's comment, or resolve or reopen a thread */
+    patch: operations['updateCanvasComment'];
     trace?: never;
   };
   '/api/lists/{list_id}': {
@@ -6096,6 +6141,65 @@ export interface paths {
      */
     post: operations['fileAI'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/workspaces/{workspace_id}/pages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    /** The canvases and pages of one's channels in a workspace, the latest changed first (at most 300) */
+    get: operations['listWorkspacePages'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/workspaces/{workspace_id}/canvas-templates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    /** The workspace's canvas templates (members) */
+    get: operations['listCanvasTemplates'];
+    put?: never;
+    /** Add a canvas template (members who may create canvases; up to 100 per workspace) */
+    post: operations['createCanvasTemplate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/canvas-templates/{template_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Change a canvas template (its author and workspace admins) */
+    put: operations['updateCanvasTemplate'];
+    post?: never;
+    /** Delete a canvas template (its author and workspace admins) */
+    delete: operations['deleteCanvasTemplate'];
     options?: never;
     head?: never;
     patch?: never;
@@ -6621,6 +6725,8 @@ export interface components {
       columns?: components['schemas']['ListColumn'][];
       /** @description A list tab: a status or select column to group the board by. */
       board_column?: string;
+      /** @description A canvas tab: its first text (from a template, ADR 0069). */
+      body?: string;
     };
     Tab: {
       /** Format: uuid */
@@ -6652,15 +6758,102 @@ export interface components {
       id: string;
       /** Format: uuid */
       channel_id: string;
+      /**
+       * Format: uuid
+       * @description The shared document people edit it in (ADR 0068): one Yjs text, "body", holding the Markdown.
+       */
+      doc_id: string;
       title: string;
-      /** @description Markdown. */
+      /** @description Markdown, as of the latest snapshot of the document. */
       body: string;
+      /** @description Raised at every snapshot and replace. */
       version: number;
       /** Format: date-time */
       updated_at: string;
       updated_by?: components['schemas']['Author'];
-      editing_by?: components['schemas']['Author'];
       can_edit: boolean;
+      /**
+       * Format: uuid
+       * @description A page: the canvas it is under (ADR 0069).
+       */
+      parent_id?: string;
+      /**
+       * Format: uuid
+       * @description A page: its tab's canvas.
+       */
+      root_id?: string;
+      /** @description A page: whether one may delete it (who added it, channel managers). */
+      can_delete?: boolean;
+    };
+    CanvasPage: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      parent_id: string;
+      title: string;
+      /** Format: double */
+      position: number;
+      /** Format: date-time */
+      updated_at: string;
+    };
+    WorkspacePage: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      parent_id?: string;
+      /** Format: uuid */
+      root_id?: string;
+      title: string;
+      /** Format: uuid */
+      tab_id: string;
+      /** Format: uuid */
+      channel_id: string;
+      channel_name: string;
+      channel_kind: string;
+      /** Format: date-time */
+      updated_at: string;
+    };
+    CanvasTemplate: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      workspace_id: string;
+      name: string;
+      description: string;
+      body: string;
+      author?: components['schemas']['Author'];
+      /** Format: date-time */
+      updated_at: string;
+      /** @description Its author and workspace admins change and delete it. */
+      can_edit: boolean;
+    };
+    CanvasTemplateInput: {
+      name: string;
+      description?: string;
+      body: string;
+    };
+    CanvasComment: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      canvas_id: string;
+      /** Format: uuid */
+      parent_id?: string;
+      author?: components['schemas']['Author'];
+      body: string;
+      quote: string;
+      /** Format: byte */
+      anchor?: string;
+      resolved_by?: components['schemas']['Author'];
+      /** Format: date-time */
+      resolved_at?: string;
+      /** Format: date-time */
+      created_at: string;
+      /** Format: date-time */
+      edited_at?: string;
+      /** @description Whether one may change its text (its author). */
+      can_edit: boolean;
+      can_delete: boolean;
     };
     ListColumn: {
       id: string;
@@ -11122,6 +11315,8 @@ export interface operations {
            * @description A Yjs update (base64), at most 64 KiB.
            */
           data: string;
+          /** @description The document's first update (its text filled from what it replaces): refused with 409 doc_not_empty once it has any. */
+          first?: boolean;
         };
       };
     };
@@ -12888,6 +13083,11 @@ export interface operations {
             canvases: {
               /** Format: uuid */
               tab_id: string;
+              /**
+               * Format: uuid
+               * @description A page of the tab (ADR 0069).
+               */
+              page_id?: string;
               title: string;
               channel: components['schemas']['SearchChannel'];
               /** @description The matching words, between « and ». */
@@ -19984,7 +20184,7 @@ export interface operations {
       409: components['responses']['Problem'];
     };
   };
-  startEditingCanvas: {
+  deleteCanvasPage: {
     parameters: {
       query?: never;
       header?: never;
@@ -19995,7 +20195,47 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description The canvas. */
+      /** @description Deleted. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  updateCanvasPage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        canvas_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          title?: string;
+          /**
+           * Format: uuid
+           * @description The tab's canvas or a page of it, not under this page.
+           */
+          parent_id?: string;
+          /**
+           * Format: double
+           * @description Its place among the pages under the same canvas (any number; smaller first).
+           */
+          position?: number;
+        };
+      };
+    };
+    responses: {
+      /** @description The page. */
       200: {
         headers: {
           [name: string]: unknown;
@@ -20004,13 +20244,13 @@ export interface operations {
           'application/json': components['schemas']['Canvas'];
         };
       };
+      400: components['responses']['Problem'];
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
-      409: components['responses']['Problem'];
     };
   };
-  stopEditingCanvas: {
+  listCanvasPages: {
     parameters: {
       query?: never;
       header?: never;
@@ -20021,13 +20261,182 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Given back. */
+      /** @description The pages under the tab's canvas (`root_id`), each with its parent. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** Format: uuid */
+            root_id: string;
+            pages: components['schemas']['CanvasPage'][];
+          };
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  createCanvasPage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        canvas_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          title: string;
+          /** @description Its first text (from a template). */
+          body?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The page. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Canvas'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  listCanvasComments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        canvas_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The comments. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            comments: components['schemas']['CanvasComment'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  createCanvasComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        canvas_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          body: string;
+          /**
+           * Format: uuid
+           * @description The comment this replies to.
+           */
+          parent_id?: string;
+          /** @description The passage commented on. */
+          quote?: string;
+          /**
+           * Format: byte
+           * @description Where the passage is, as the app encodes it (Yjs relative positions; at most 1 KiB). The server keeps it as it is.
+           */
+          anchor?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The comment. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CanvasComment'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  deleteCanvasComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted. */
       204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  updateCanvasComment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          body?: string;
+          resolved?: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description The comment. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CanvasComment'];
+        };
+      };
+      400: components['responses']['Problem'];
       401: components['responses']['Problem'];
       403: components['responses']['Problem'];
       404: components['responses']['Problem'];
@@ -20729,6 +21138,147 @@ export interface operations {
       422: components['responses']['Problem'];
       429: components['responses']['Problem'];
       502: components['responses']['Problem'];
+    };
+  };
+  listWorkspacePages: {
+    parameters: {
+      query?: {
+        /** @description A part of their title. */
+        q?: string;
+      };
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The pages. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            pages: components['schemas']['WorkspacePage'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  listCanvasTemplates: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The templates, by name. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            templates: components['schemas']['CanvasTemplate'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  createCanvasTemplate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        workspace_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CanvasTemplateInput'];
+      };
+    };
+    responses: {
+      /** @description The template. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CanvasTemplate'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  updateCanvasTemplate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CanvasTemplateInput'];
+      };
+    };
+    responses: {
+      /** @description The template. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CanvasTemplate'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  deleteCanvasTemplate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        template_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
     };
   };
   composeWithAI: {

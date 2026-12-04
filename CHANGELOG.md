@@ -10,6 +10,25 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Canvas templates and pages (ADR 0069): a new canvas starts blank, from a built-in template
+  (meeting notes, project brief, decision record, retrospective, weekly update, runbook,
+  onboarding) or from one of the workspace's; any canvas can be saved as a template. A
+  canvas can have pages under it, five levels deep, shown as a tree beside it with the path
+  above; pages are renamed, moved and deleted from their menu. **Pages** in the sidebar
+  lists the canvases and pages of one's channels, searchable by title, and search finds
+  pages too. `TabInput.body`, `GET`/`POST /api/canvases/{id}/pages`,
+  `PATCH`/`DELETE /api/canvases/{id}`, `GET /api/workspaces/{id}/pages`,
+  `GET`/`POST /api/workspaces/{id}/canvas-templates`, `PUT`/`DELETE /api/canvas-templates/{id}`,
+  `page_id` in content search, event `canvas.pages`. Migration 00095.
+- Canvases written together (ADR 0068): everyone who can post in a channel edits its
+  canvases at the same time and sees the others' cursors with their names; changes save as
+  people type and readers see them live. A formatting toolbar writes the Markdown. Comments
+  on a canvas or on a passage of it, with replies, resolved and reopened. A history of
+  kept versions, each shown and restorable. A canvas holds up to 200,000 characters.
+  `Canvas.doc_id`, `GET`/`POST /api/canvases/{id}/comments`,
+  `PATCH`/`DELETE /api/canvas-comments/{id}`, `first` on `POST /api/docs/{id}/updates`,
+  event `canvas.comments`. Migration 00094.
+
 - AI in canvases, files and workflows (ADR 0067): summarize a canvas or a shared document
   (PDF, Office, OpenDocument, text), or ask about it, from its AI button; long ones are read
   in parts. Canvas editors can have the AI draft text they insert at the cursor. Workflows
@@ -250,6 +269,11 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
   code).
 
 ### Changed
+
+- A canvas no longer takes a turn to edit: `POST`/`DELETE /api/canvases/{id}/editing` and
+  `Canvas.editing_by` are gone, `PUT /api/canvases/{id}` replaces the text (with a new shared
+  document), and `canvas.updated` carries the canvas's id, document and version instead of
+  the canvas. A DLP rule that blocks now flags a canvas's text when it is kept (ADR 0068).
 
 - Meetings are for the organization: guests cannot be invited to meetings (the invitee
   list leaves them out) and get no e-mail about meetings.

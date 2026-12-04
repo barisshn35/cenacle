@@ -3806,16 +3806,78 @@ type CallSummaryOutcome string
 
 // Canvas defines model for Canvas.
 type Canvas struct {
-	// Body Markdown.
-	Body      string             `json:"body"`
+	// Body Markdown, as of the latest snapshot of the document.
+	Body string `json:"body"`
+
+	// CanDelete A page: whether one may delete it (who added it, channel managers).
+	CanDelete *bool              `json:"can_delete,omitempty"`
 	CanEdit   bool               `json:"can_edit"`
 	ChannelId openapi_types.UUID `json:"channel_id"`
-	EditingBy *Author            `json:"editing_by,omitempty"`
+
+	// DocId The shared document people edit it in (ADR 0068): one Yjs text, "body", holding the Markdown.
+	DocId openapi_types.UUID `json:"doc_id"`
+	Id    openapi_types.UUID `json:"id"`
+
+	// ParentId A page: the canvas it is under (ADR 0069).
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
+	// RootId A page: its tab's canvas.
+	RootId    *openapi_types.UUID `json:"root_id,omitempty"`
+	Title     string              `json:"title"`
+	UpdatedAt time.Time           `json:"updated_at"`
+	UpdatedBy *Author             `json:"updated_by,omitempty"`
+
+	// Version Raised at every snapshot and replace.
+	Version int `json:"version"`
+}
+
+// CanvasComment defines model for CanvasComment.
+type CanvasComment struct {
+	Anchor    *[]byte `json:"anchor,omitempty"`
+	Author    *Author `json:"author,omitempty"`
+	Body      string  `json:"body"`
+	CanDelete bool    `json:"can_delete"`
+
+	// CanEdit Whether one may change its text (its author).
+	CanEdit    bool                `json:"can_edit"`
+	CanvasId   openapi_types.UUID  `json:"canvas_id"`
+	CreatedAt  time.Time           `json:"created_at"`
+	EditedAt   *time.Time          `json:"edited_at,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	ParentId   *openapi_types.UUID `json:"parent_id,omitempty"`
+	Quote      string              `json:"quote"`
+	ResolvedAt *time.Time          `json:"resolved_at,omitempty"`
+	ResolvedBy *Author             `json:"resolved_by,omitempty"`
+}
+
+// CanvasPage defines model for CanvasPage.
+type CanvasPage struct {
 	Id        openapi_types.UUID `json:"id"`
+	ParentId  openapi_types.UUID `json:"parent_id"`
+	Position  float64            `json:"position"`
 	Title     string             `json:"title"`
 	UpdatedAt time.Time          `json:"updated_at"`
-	UpdatedBy *Author            `json:"updated_by,omitempty"`
-	Version   int                `json:"version"`
+}
+
+// CanvasTemplate defines model for CanvasTemplate.
+type CanvasTemplate struct {
+	Author *Author `json:"author,omitempty"`
+	Body   string  `json:"body"`
+
+	// CanEdit Its author and workspace admins change and delete it.
+	CanEdit     bool               `json:"can_edit"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+	WorkspaceId openapi_types.UUID `json:"workspace_id"`
+}
+
+// CanvasTemplateInput defines model for CanvasTemplateInput.
+type CanvasTemplateInput struct {
+	Body        string  `json:"body"`
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
 }
 
 // Category defines model for Category.
@@ -5881,6 +5943,9 @@ type TabInput struct {
 	// BoardColumn A list tab: a status or select column to group the board by.
 	BoardColumn *string `json:"board_column,omitempty"`
 
+	// Body A canvas tab: its first text (from a template, ADR 0069).
+	Body *string `json:"body,omitempty"`
+
 	// BotId An app tab: the app (one with views).
 	BotId *openapi_types.UUID `json:"bot_id,omitempty"`
 
@@ -6215,6 +6280,19 @@ type WorkspaceNotification struct {
 	WorkspaceId openapi_types.UUID `json:"workspace_id"`
 }
 
+// WorkspacePage defines model for WorkspacePage.
+type WorkspacePage struct {
+	ChannelId   openapi_types.UUID  `json:"channel_id"`
+	ChannelKind string              `json:"channel_kind"`
+	ChannelName string              `json:"channel_name"`
+	Id          openapi_types.UUID  `json:"id"`
+	ParentId    *openapi_types.UUID `json:"parent_id,omitempty"`
+	RootId      *openapi_types.UUID `json:"root_id,omitempty"`
+	TabId       openapi_types.UUID  `json:"tab_id"`
+	Title       string              `json:"title"`
+	UpdatedAt   time.Time           `json:"updated_at"`
+}
+
 // WsTicket defines model for WsTicket.
 type WsTicket struct {
 	// ExpiresIn Seconds until the ticket expires.
@@ -6448,6 +6526,22 @@ type CreateCallToken200JSONResponseBodyExpiresIn int
 // CreateCallToken200JSONResponseBodySignalingPath defines parameters for CreateCallToken.
 type CreateCallToken200JSONResponseBodySignalingPath string
 
+// UpdateCanvasCommentJSONBody defines parameters for UpdateCanvasComment.
+type UpdateCanvasCommentJSONBody struct {
+	Body     *string `json:"body,omitempty"`
+	Resolved *bool   `json:"resolved,omitempty"`
+}
+
+// UpdateCanvasPageJSONBody defines parameters for UpdateCanvasPage.
+type UpdateCanvasPageJSONBody struct {
+	// ParentId The tab's canvas or a page of it, not under this page.
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
+	// Position Its place among the pages under the same canvas (any number; smaller first).
+	Position *float64 `json:"position,omitempty"`
+	Title    *string  `json:"title,omitempty"`
+}
+
 // SaveCanvasJSONBody defines parameters for SaveCanvas.
 type SaveCanvasJSONBody struct {
 	Body    string `json:"body"`
@@ -6470,6 +6564,26 @@ type CanvasAIJSONBody struct {
 
 // CanvasAIJSONBodyAction defines parameters for CanvasAI.
 type CanvasAIJSONBodyAction string
+
+// CreateCanvasCommentJSONBody defines parameters for CreateCanvasComment.
+type CreateCanvasCommentJSONBody struct {
+	// Anchor Where the passage is, as the app encodes it (Yjs relative positions; at most 1 KiB). The server keeps it as it is.
+	Anchor *[]byte `json:"anchor,omitempty"`
+	Body   string  `json:"body"`
+
+	// ParentId The comment this replies to.
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+
+	// Quote The passage commented on.
+	Quote *string `json:"quote,omitempty"`
+}
+
+// CreateCanvasPageJSONBody defines parameters for CreateCanvasPage.
+type CreateCanvasPageJSONBody struct {
+	// Body Its first text (from a template).
+	Body  *string `json:"body,omitempty"`
+	Title string  `json:"title"`
+}
 
 // ListCategoriesParams defines parameters for ListCategories.
 type ListCategoriesParams struct {
@@ -6721,6 +6835,9 @@ type ListDocUpdatesParams struct {
 type PostDocUpdateJSONBody struct {
 	// Data A Yjs update (base64), at most 64 KiB.
 	Data []byte `json:"data"`
+
+	// First The document's first update (its text filled from what it replaces): refused with 409 doc_not_empty once it has any.
+	First *bool `json:"first,omitempty"`
 }
 
 // RegisterE2EDeviceJSONBody defines parameters for RegisterE2EDevice.
@@ -7291,6 +7408,12 @@ type FinishOnboardingJSONBody struct {
 	JoinChannelIds []openapi_types.UUID `json:"join_channel_ids"`
 }
 
+// ListWorkspacePagesParams defines parameters for ListWorkspacePages.
+type ListWorkspacePagesParams struct {
+	// Q A part of their title.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // SetWorkspacePermissionsJSONBody defines parameters for SetWorkspacePermissions.
 type SetWorkspacePermissionsJSONBody struct {
 	// Permissions Each permission's roles (admin, member, guest).
@@ -7445,11 +7568,26 @@ type SendCallReactionJSONRequestBody SendCallReactionJSONBody
 // SetCallRecordingJSONRequestBody defines body for SetCallRecording for application/json ContentType.
 type SetCallRecordingJSONRequestBody SetCallRecordingJSONBody
 
+// UpdateCanvasCommentJSONRequestBody defines body for UpdateCanvasComment for application/json ContentType.
+type UpdateCanvasCommentJSONRequestBody UpdateCanvasCommentJSONBody
+
+// UpdateCanvasTemplateJSONRequestBody defines body for UpdateCanvasTemplate for application/json ContentType.
+type UpdateCanvasTemplateJSONRequestBody = CanvasTemplateInput
+
+// UpdateCanvasPageJSONRequestBody defines body for UpdateCanvasPage for application/json ContentType.
+type UpdateCanvasPageJSONRequestBody UpdateCanvasPageJSONBody
+
 // SaveCanvasJSONRequestBody defines body for SaveCanvas for application/json ContentType.
 type SaveCanvasJSONRequestBody SaveCanvasJSONBody
 
 // CanvasAIJSONRequestBody defines body for CanvasAI for application/json ContentType.
 type CanvasAIJSONRequestBody CanvasAIJSONBody
+
+// CreateCanvasCommentJSONRequestBody defines body for CreateCanvasComment for application/json ContentType.
+type CreateCanvasCommentJSONRequestBody CreateCanvasCommentJSONBody
+
+// CreateCanvasPageJSONRequestBody defines body for CreateCanvasPage for application/json ContentType.
+type CreateCanvasPageJSONRequestBody CreateCanvasPageJSONBody
 
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody CreateCategoryJSONBody
@@ -7768,6 +7906,9 @@ type CreateAutomodRuleJSONRequestBody = AutomodRuleInput
 
 // CreateBotJSONRequestBody defines body for CreateBot for application/json ContentType.
 type CreateBotJSONRequestBody CreateBotJSONBody
+
+// CreateCanvasTemplateJSONRequestBody defines body for CreateCanvasTemplate for application/json ContentType.
+type CreateCanvasTemplateJSONRequestBody = CanvasTemplateInput
 
 // SetComplianceJSONRequestBody defines body for SetCompliance for application/json ContentType.
 type SetComplianceJSONRequestBody = Compliance
@@ -8193,21 +8334,45 @@ type ServerInterface interface {
 	// CreateCallToken Reserve a participant slot and issue one media admission token
 	// (POST /api/calls/{id}/token)
 	CreateCallToken(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DeleteCanvasComment Delete a comment with its replies (its author or channel managers)
+	// (DELETE /api/canvas-comments/{comment_id})
+	DeleteCanvasComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID)
+	// UpdateCanvasComment Edit one's comment, or resolve or reopen a thread
+	// (PATCH /api/canvas-comments/{comment_id})
+	UpdateCanvasComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID)
+	// DeleteCanvasTemplate Delete a canvas template (its author and workspace admins)
+	// (DELETE /api/canvas-templates/{template_id})
+	DeleteCanvasTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// UpdateCanvasTemplate Change a canvas template (its author and workspace admins)
+	// (PUT /api/canvas-templates/{template_id})
+	UpdateCanvasTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// DeleteCanvasPage Delete a page with the pages under it (who added it and channel managers; a tab's canvas goes with its tab)
+	// (DELETE /api/canvases/{canvas_id})
+	DeleteCanvasPage(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
 	// GetCanvas A canvas (members of its channel)
 	// (GET /api/canvases/{canvas_id})
 	GetCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
-	// SaveCanvas Save a canvas over the version it was edited from
+	// UpdateCanvasPage Rename a page, or move it within its tab (people who can post)
+	// (PATCH /api/canvases/{canvas_id})
+	UpdateCanvasPage(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
+	// SaveCanvas Replace a canvas's text (apps and scripts; people edit its shared document)
 	// (PUT /api/canvases/{canvas_id})
 	SaveCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
 	// CanvasAI Summarize a canvas, answer a question about it, or write text for it (ADR 0067; shown only to the asker)
 	// (POST /api/canvases/{canvas_id}/ai)
 	CanvasAI(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
-	// StopEditingCanvas Give back the turn to edit
-	// (DELETE /api/canvases/{canvas_id}/editing)
-	StopEditingCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
-	// StartEditingCanvas Take (or keep) the turn to edit a canvas for two minutes
-	// (POST /api/canvases/{canvas_id}/editing)
-	StartEditingCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
+	// ListCanvasComments The comments of a canvas, oldest first (members of its channel)
+	// (GET /api/canvases/{canvas_id}/comments)
+	ListCanvasComments(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
+	// CreateCanvasComment Comment on a canvas or a passage of it, or reply to a comment (people who can post)
+	// (POST /api/canvases/{canvas_id}/comments)
+	CreateCanvasComment(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
+	// ListCanvasPages The pages of the tab a canvas belongs to, in order (members of its channel)
+	// (GET /api/canvases/{canvas_id}/pages)
+	ListCanvasPages(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
+	// CreateCanvasPage Add a page under a canvas (people who can post; five levels, 200 pages per tab)
+	// (POST /api/canvases/{canvas_id}/pages)
+	CreateCanvasPage(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID)
 	// ListCategories Channel categories of a workspace, in order
 	// (GET /api/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams)
@@ -8994,6 +9159,12 @@ type ServerInterface interface {
 	// ListActiveCalls The calls going on in your channels and conversations of a workspace
 	// (GET /api/workspaces/{workspace_id}/calls)
 	ListActiveCalls(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListCanvasTemplates The workspace's canvas templates (members)
+	// (GET /api/workspaces/{workspace_id}/canvas-templates)
+	ListCanvasTemplates(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// CreateCanvasTemplate Add a canvas template (members who may create canvases; up to 100 per workspace)
+	// (POST /api/workspaces/{workspace_id}/canvas-templates)
+	CreateCanvasTemplate(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// ListClassifications Classifications of a workspace and its default (members)
 	// (GET /api/workspaces/{workspace_id}/classifications)
 	ListClassifications(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
@@ -9111,6 +9282,9 @@ type ServerInterface interface {
 	// FinishOnboarding Close the welcome, joining the suggested channels chosen
 	// (POST /api/workspaces/{workspace_id}/onboarded)
 	FinishOnboarding(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListWorkspacePages The canvases and pages of one's channels in a workspace, the latest changed first (at most 300)
+	// (GET /api/workspaces/{workspace_id}/pages)
+	ListWorkspacePages(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspacePagesParams)
 	// SetWorkspacePermissions Set which roles may do what in the workspace (owners and admins)
 	// (PUT /api/workspaces/{workspace_id}/permissions)
 	SetWorkspacePermissions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
@@ -9753,13 +9927,49 @@ func (_ Unimplemented) CreateCallToken(w http.ResponseWriter, r *http.Request, i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DeleteCanvasComment Delete a comment with its replies (its author or channel managers)
+// (DELETE /api/canvas-comments/{comment_id})
+func (_ Unimplemented) DeleteCanvasComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCanvasComment Edit one's comment, or resolve or reopen a thread
+// (PATCH /api/canvas-comments/{comment_id})
+func (_ Unimplemented) UpdateCanvasComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCanvasTemplate Delete a canvas template (its author and workspace admins)
+// (DELETE /api/canvas-templates/{template_id})
+func (_ Unimplemented) DeleteCanvasTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCanvasTemplate Change a canvas template (its author and workspace admins)
+// (PUT /api/canvas-templates/{template_id})
+func (_ Unimplemented) UpdateCanvasTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCanvasPage Delete a page with the pages under it (who added it and channel managers; a tab's canvas goes with its tab)
+// (DELETE /api/canvases/{canvas_id})
+func (_ Unimplemented) DeleteCanvasPage(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetCanvas A canvas (members of its channel)
 // (GET /api/canvases/{canvas_id})
 func (_ Unimplemented) GetCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SaveCanvas Save a canvas over the version it was edited from
+// UpdateCanvasPage Rename a page, or move it within its tab (people who can post)
+// (PATCH /api/canvases/{canvas_id})
+func (_ Unimplemented) UpdateCanvasPage(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveCanvas Replace a canvas's text (apps and scripts; people edit its shared document)
 // (PUT /api/canvases/{canvas_id})
 func (_ Unimplemented) SaveCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -9771,15 +9981,27 @@ func (_ Unimplemented) CanvasAI(w http.ResponseWriter, r *http.Request, canvasId
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// StopEditingCanvas Give back the turn to edit
-// (DELETE /api/canvases/{canvas_id}/editing)
-func (_ Unimplemented) StopEditingCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
+// ListCanvasComments The comments of a canvas, oldest first (members of its channel)
+// (GET /api/canvases/{canvas_id}/comments)
+func (_ Unimplemented) ListCanvasComments(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// StartEditingCanvas Take (or keep) the turn to edit a canvas for two minutes
-// (POST /api/canvases/{canvas_id}/editing)
-func (_ Unimplemented) StartEditingCanvas(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
+// CreateCanvasComment Comment on a canvas or a passage of it, or reply to a comment (people who can post)
+// (POST /api/canvases/{canvas_id}/comments)
+func (_ Unimplemented) CreateCanvasComment(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCanvasPages The pages of the tab a canvas belongs to, in order (members of its channel)
+// (GET /api/canvases/{canvas_id}/pages)
+func (_ Unimplemented) ListCanvasPages(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCanvasPage Add a page under a canvas (people who can post; five levels, 200 pages per tab)
+// (POST /api/canvases/{canvas_id}/pages)
+func (_ Unimplemented) CreateCanvasPage(w http.ResponseWriter, r *http.Request, canvasId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11355,6 +11577,18 @@ func (_ Unimplemented) ListActiveCalls(w http.ResponseWriter, r *http.Request, w
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListCanvasTemplates The workspace's canvas templates (members)
+// (GET /api/workspaces/{workspace_id}/canvas-templates)
+func (_ Unimplemented) ListCanvasTemplates(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCanvasTemplate Add a canvas template (members who may create canvases; up to 100 per workspace)
+// (POST /api/workspaces/{workspace_id}/canvas-templates)
+func (_ Unimplemented) CreateCanvasTemplate(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListClassifications Classifications of a workspace and its default (members)
 // (GET /api/workspaces/{workspace_id}/classifications)
 func (_ Unimplemented) ListClassifications(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
@@ -11586,6 +11820,12 @@ func (_ Unimplemented) SetWorkspaceNotifications(w http.ResponseWriter, r *http.
 // FinishOnboarding Close the welcome, joining the suggested channels chosen
 // (POST /api/workspaces/{workspace_id}/onboarded)
 func (_ Unimplemented) FinishOnboarding(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkspacePages The canvases and pages of one's channels in a workspace, the latest changed first (at most 300)
+// (GET /api/workspaces/{workspace_id}/pages)
+func (_ Unimplemented) ListWorkspacePages(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspacePagesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14147,6 +14387,136 @@ func (siw *ServerInterfaceWrapper) CreateCallToken(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteCanvasComment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCanvasComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "comment_id" -------------
+	var commentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "comment_id", chi.URLParam(r, "comment_id"), &commentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "comment_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCanvasComment(w, r, commentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCanvasComment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCanvasComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "comment_id" -------------
+	var commentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "comment_id", chi.URLParam(r, "comment_id"), &commentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "comment_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCanvasComment(w, r, commentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCanvasTemplate operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCanvasTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "template_id" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "template_id", chi.URLParam(r, "template_id"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "template_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCanvasTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCanvasTemplate operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCanvasTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "template_id" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "template_id", chi.URLParam(r, "template_id"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "template_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCanvasTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCanvasPage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCanvasPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "canvas_id" -------------
+	var canvasId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "canvas_id", chi.URLParam(r, "canvas_id"), &canvasId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "canvas_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCanvasPage(w, r, canvasId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCanvas operation middleware
 func (siw *ServerInterfaceWrapper) GetCanvas(w http.ResponseWriter, r *http.Request) {
 
@@ -14164,6 +14534,32 @@ func (siw *ServerInterfaceWrapper) GetCanvas(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCanvas(w, r, canvasId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCanvasPage operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCanvasPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "canvas_id" -------------
+	var canvasId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "canvas_id", chi.URLParam(r, "canvas_id"), &canvasId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "canvas_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCanvasPage(w, r, canvasId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14225,8 +14621,8 @@ func (siw *ServerInterfaceWrapper) CanvasAI(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
-// StopEditingCanvas operation middleware
-func (siw *ServerInterfaceWrapper) StopEditingCanvas(w http.ResponseWriter, r *http.Request) {
+// ListCanvasComments operation middleware
+func (siw *ServerInterfaceWrapper) ListCanvasComments(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -14241,7 +14637,7 @@ func (siw *ServerInterfaceWrapper) StopEditingCanvas(w http.ResponseWriter, r *h
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StopEditingCanvas(w, r, canvasId)
+		siw.Handler.ListCanvasComments(w, r, canvasId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14251,8 +14647,8 @@ func (siw *ServerInterfaceWrapper) StopEditingCanvas(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
-// StartEditingCanvas operation middleware
-func (siw *ServerInterfaceWrapper) StartEditingCanvas(w http.ResponseWriter, r *http.Request) {
+// CreateCanvasComment operation middleware
+func (siw *ServerInterfaceWrapper) CreateCanvasComment(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -14267,7 +14663,59 @@ func (siw *ServerInterfaceWrapper) StartEditingCanvas(w http.ResponseWriter, r *
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartEditingCanvas(w, r, canvasId)
+		siw.Handler.CreateCanvasComment(w, r, canvasId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCanvasPages operation middleware
+func (siw *ServerInterfaceWrapper) ListCanvasPages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "canvas_id" -------------
+	var canvasId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "canvas_id", chi.URLParam(r, "canvas_id"), &canvasId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "canvas_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCanvasPages(w, r, canvasId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCanvasPage operation middleware
+func (siw *ServerInterfaceWrapper) CreateCanvasPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "canvas_id" -------------
+	var canvasId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "canvas_id", chi.URLParam(r, "canvas_id"), &canvasId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "canvas_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCanvasPage(w, r, canvasId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21291,6 +21739,58 @@ func (siw *ServerInterfaceWrapper) ListActiveCalls(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListCanvasTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListCanvasTemplates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCanvasTemplates(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCanvasTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateCanvasTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCanvasTemplate(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListClassifications operation middleware
 func (siw *ServerInterfaceWrapper) ListClassifications(w http.ResponseWriter, r *http.Request) {
 
@@ -22479,6 +22979,48 @@ func (siw *ServerInterfaceWrapper) FinishOnboarding(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FinishOnboarding(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkspacePages operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspacePages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkspacePagesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspacePages(w, r, workspaceId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24311,16 +24853,34 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/tabs/{tab_id}", wrapper.UpdateChannelTab)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/canvases/{canvas_id}", wrapper.DeleteCanvasPage)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/canvases/{canvas_id}", wrapper.GetCanvas)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/canvases/{canvas_id}", wrapper.UpdateCanvasPage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/canvases/{canvas_id}", wrapper.SaveCanvas)
 	})
 	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/api/canvases/{canvas_id}/editing", wrapper.StopEditingCanvas)
+		r.Get(options.BaseURL+"/api/canvases/{canvas_id}/pages", wrapper.ListCanvasPages)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/canvases/{canvas_id}/editing", wrapper.StartEditingCanvas)
+		r.Post(options.BaseURL+"/api/canvases/{canvas_id}/pages", wrapper.CreateCanvasPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/canvases/{canvas_id}/comments", wrapper.ListCanvasComments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/canvases/{canvas_id}/comments", wrapper.CreateCanvasComment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/canvas-comments/{comment_id}", wrapper.DeleteCanvasComment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/canvas-comments/{comment_id}", wrapper.UpdateCanvasComment)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/lists/{list_id}", wrapper.GetList)
@@ -24390,6 +24950,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/files/{file_id}/ai", wrapper.FileAI)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/pages", wrapper.ListWorkspacePages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/workspaces/{workspace_id}/canvas-templates", wrapper.ListCanvasTemplates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/workspaces/{workspace_id}/canvas-templates", wrapper.CreateCanvasTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/canvas-templates/{template_id}", wrapper.DeleteCanvasTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/canvas-templates/{template_id}", wrapper.UpdateCanvasTemplate)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/workspaces/{workspace_id}/ai/compose", wrapper.ComposeWithAI)

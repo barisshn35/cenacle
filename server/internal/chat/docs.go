@@ -44,6 +44,9 @@ const CodeSnapshotNeeded = "snapshot_needed"
 // CodeDocUpdatesFolded: the updates asked for are in the snapshot now.
 const CodeDocUpdatesFolded = "doc_updates_folded"
 
+// CodeDocNotEmpty: a first update was posted to a document that has updates.
+const CodeDocNotEmpty = "doc_not_empty"
+
 // DocUpdatedEvent is the data of doc.updated: Data is the update when small,
 // else empty (fetch it by number).
 type DocUpdatedEvent struct {
@@ -202,7 +205,10 @@ func (h *Handlers) ListDocUpdates(w http.ResponseWriter, r *http.Request, id ope
 	httpx.WriteJSON(w, http.StatusOK, api.DocUpdates{Updates: docUpdates(rows), LastSeq: d.LastSeq, More: more})
 }
 
-var errSnapshotNeeded = errors.New("snapshot needed")
+var (
+	errSnapshotNeeded = errors.New("snapshot needed")
+	errDocNotEmpty    = errors.New("document not empty")
+)
 
 // PostDocUpdate implements api.ServerInterface.
 func (h *Handlers) PostDocUpdate(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -228,14 +234,29 @@ func (h *Handlers) PostDocUpdate(w http.ResponseWriter, r *http.Request, id open
 		if err != nil {
 			return err
 		}
+		// Only one first update: the text it fills in is written once (ADR 0068).
+		if in.First != nil && *in.First && cur.LastSeq > 0 {
+			return errDocNotEmpty
+		}
 		if cur.LogCount >= maxDocLogCount || cur.LogBytes+int64(len(in.Data)) > maxDocLogBytes {
 			return errSnapshotNeeded
 		}
 		if seq, err = q.AppendDocUpdate(r.Context(), store.AppendDocUpdateParams{ID: d.ID, Data: in.Data}); err != nil {
 			return err
 		}
-		return q.InsertDocUpdate(r.Context(), store.InsertDocUpdateParams{DocID: d.ID, Seq: seq, Data: in.Data, UserID: p.User.ID})
+		if err := q.InsertDocUpdate(r.Context(), store.InsertDocUpdateParams{DocID: d.ID, Seq: seq, Data: in.Data, UserID: p.User.ID}); err != nil {
+			return err
+		}
+		if d.Kind == "canvas" {
+			return q.TouchCanvas(r.Context(), store.TouchCanvasParams{DocID: d.ID, UserID: p.User.ID})
+		}
+		return nil
 	})
+	if errors.Is(err, errDocNotEmpty) {
+		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusConflict, Code: CodeDocNotEmpty,
+			Detail: "Someone filled the document in first: load it again."})
+		return
+	}
 	if errors.Is(err, errSnapshotNeeded) {
 		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusConflict, Code: CodeSnapshotNeeded,
 			Detail: "The document has many unfolded changes: post a snapshot, then this update again."})
@@ -281,8 +302,23 @@ func (h *Handlers) PostDocSnapshot(w http.ResponseWriter, r *http.Request, id op
 		return
 	}
 	text := in.Text
+	before := d.Text
+	var canvas store.Canvase
+	if d.Kind == "canvas" {
+		cv, err := h.Queries.GetCanvasByDoc(r.Context(), d.ID)
+		if err != nil && !isNoRows(err) {
+			h.unavailable(w, r, "get canvas", err)
+			return
+		}
+		if err == nil {
+			if d.StateSeq == 0 { // its text so far was the canvas's
+				before = cv.Body
+			}
+			canvas = cv
+		}
+	}
 	// Scanned before the document is locked (up to a million characters).
-	hits, err := dlpForDoc(r.Context(), h.Queries, c, p.User.ID, d.Text, text)
+	hits, err := dlpForDoc(r.Context(), h.Queries, c, p.User.ID, before, text)
 	if err != nil {
 		h.unavailable(w, r, "dlp", err)
 		return
@@ -305,6 +341,12 @@ func (h *Handlers) PostDocSnapshot(w http.ResponseWriter, r *http.Request, id op
 		if _, err = q.InsertDocVersion(r.Context(), store.InsertDocVersionParams{DocID: d.ID, Seq: in.Seq, State: in.State, Text: text, CreatedBy: p.User.ID}); err != nil {
 			return err
 		}
+		// A canvas keeps the text for search, AI and export (ADR 0068).
+		if canvas.ID.Valid {
+			if err := q.SetCanvasFromSnapshot(r.Context(), store.SetCanvasFromSnapshotParams{DocID: d.ID, Body: text}); err != nil {
+				return err
+			}
+		}
 		return recordDLP(r.Context(), q, c.WorkspaceID, c.ID, dlpDoc, d.ID, "flagged", hits...)
 	})
 	if errors.Is(err, errStaleSnapshot) {
@@ -315,6 +357,10 @@ func (h *Handlers) PostDocSnapshot(w http.ResponseWriter, r *http.Request, id op
 	if err != nil {
 		h.unavailable(w, r, "save document snapshot", err)
 		return
+	}
+	if canvas.ID.Valid {
+		canvas.Version++
+		h.canvasUpdated(r.Context(), canvas)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

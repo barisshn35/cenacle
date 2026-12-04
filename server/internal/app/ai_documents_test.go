@@ -38,7 +38,7 @@ func TestAIInDocuments(t *testing.T) {
 		t.Errorf("summary of an empty canvas = %d", status)
 	}
 	var cv api.Canvas
-	s.call(http.MethodPost, canvas+"/editing", ayse, nil, &cv)
+	s.call(http.MethodGet, canvas, ayse, nil, &cv)
 	s.call(http.MethodPut, canvas, ayse, map[string]any{"body": "# Plan\n\nThe desktop app ships in the third quarter.", "version": cv.Version}, nil)
 	var answer api.AIAnswer
 	if res := s.call(http.MethodPost, canvas+"/ai", ayse, map[string]any{"action": "summarize", "language": "en"}, &answer); res.StatusCode != http.StatusOK ||
@@ -68,7 +68,7 @@ func TestAIInDocuments(t *testing.T) {
 		t.Error("the model was asked for someone who did not accept the notice")
 	}
 	// A long canvas is summarized in parts, then together.
-	s.call(http.MethodPost, canvas+"/editing", ayse, nil, &cv)
+	s.call(http.MethodGet, canvas, ayse, nil, &cv)
 	s.call(http.MethodGet, canvas, ayse, nil, &cv)
 	long := strings.Repeat("A line of the long plan.\n", 2000) // 50,000 characters
 	if res := s.call(http.MethodPut, canvas, ayse, map[string]any{"body": long, "version": cv.Version}, nil); res.StatusCode != http.StatusOK {

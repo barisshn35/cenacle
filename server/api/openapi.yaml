@@ -1363,6 +1363,7 @@ paths:
               required: [data]
               properties:
                 data: { type: string, format: byte, maxLength: 87384, description: 'A Yjs update (base64), at most 64 KiB.' }
+                first: { type: boolean, description: 'The document''s first update (its text filled from what it replaces): refused with 409 doc_not_empty once it has any.' }
       responses:
         '200':
           description: Stored.
@@ -2793,6 +2794,7 @@ paths:
                       required: [tab_id, title, channel, excerpt, updated_at]
                       properties:
                         tab_id: { type: string, format: uuid }
+                        page_id: { type: string, format: uuid, description: 'A page of the tab (ADR 0069).' }
                         title: { type: string }
                         channel: { $ref: '#/components/schemas/SearchChannel' }
                         excerpt: { type: string, description: 'The matching words, between « and ».' }
@@ -8578,8 +8580,12 @@ paths:
     put:
       tags: [collaboration]
       operationId: saveCanvas
-      summary: Save a canvas over the version it was edited from
-      description: Answers 409 canvas_changed when someone saved in between (load it again), and 409 canvas_busy while someone else is editing.
+      summary: Replace a canvas's text (apps and scripts; people edit its shared document)
+      description: |
+        The canvas gets a new, empty shared document that its next editor fills
+        from this text (ADR 0068); people editing at that moment reload it and
+        lose what they had not sent yet. Answers 409 canvas_changed when the
+        canvas changed since `version` (load it again).
       requestBody:
         required: true
         content:
@@ -8588,7 +8594,7 @@ paths:
               type: object
               required: [body, version]
               properties:
-                body: { type: string, maxLength: 50000 }
+                body: { type: string, maxLength: 200000 }
                 version: { type: integer }
       responses:
         '200':
@@ -8601,29 +8607,169 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
-  /api/canvases/{canvas_id}/editing:
-    parameters:
-      - { name: canvas_id, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
+    patch:
       tags: [collaboration]
-      operationId: startEditingCanvas
-      summary: Take (or keep) the turn to edit a canvas for two minutes
+      operationId: updateCanvasPage
+      summary: Rename a page, or move it within its tab (people who can post)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, minLength: 1, maxLength: 80 }
+                parent_id: { type: string, format: uuid, description: "The tab's canvas or a page of it, not under this page." }
+                position: { type: number, format: double, description: Its place among the pages under the same canvas (any number; smaller first). }
       responses:
         '200':
-          description: The canvas.
+          description: The page.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Canvas' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [collaboration]
+      operationId: deleteCanvasPage
+      summary: Delete a page with the pages under it (who added it and channel managers; a tab's canvas goes with its tab)
+      responses:
+        '204': { description: Deleted. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/canvases/{canvas_id}/pages:
+    parameters:
+      - { name: canvas_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listCanvasPages
+      summary: The pages of the tab a canvas belongs to, in order (members of its channel)
+      responses:
+        '200':
+          description: The pages under the tab's canvas (`root_id`), each with its parent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [root_id, pages]
+                properties:
+                  root_id: { type: string, format: uuid }
+                  pages:
+                    type: array
+                    items: { $ref: '#/components/schemas/CanvasPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [collaboration]
+      operationId: createCanvasPage
+      summary: Add a page under a canvas (people who can post; five levels, 200 pages per tab)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 80 }
+                body: { type: string, maxLength: 200000, description: Its first text (from a template). }
+      responses:
+        '201':
+          description: The page.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Canvas' }
+        '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/canvases/{canvas_id}/comments:
+    parameters:
+      - { name: canvas_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listCanvasComments
+      summary: The comments of a canvas, oldest first (members of its channel)
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments]
+                properties:
+                  comments:
+                    type: array
+                    items: { $ref: '#/components/schemas/CanvasComment' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [collaboration]
+      operationId: createCanvasComment
+      summary: Comment on a canvas or a passage of it, or reply to a comment (people who can post)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                parent_id: { type: string, format: uuid, description: The comment this replies to. }
+                quote: { type: string, maxLength: 500, description: The passage commented on. }
+                anchor: { type: string, format: byte, maxLength: 1368, description: 'Where the passage is, as the app encodes it (Yjs relative positions; at most 1 KiB). The server keeps it as it is.' }
+      responses:
+        '201':
+          description: The comment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CanvasComment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/canvas-comments/{comment_id}:
+    parameters:
+      - { name: comment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [collaboration]
+      operationId: updateCanvasComment
+      summary: Edit one's comment, or resolve or reopen a thread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                resolved: { type: boolean }
+      responses:
+        '200':
+          description: The comment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CanvasComment' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
     delete:
       tags: [collaboration]
-      operationId: stopEditingCanvas
-      summary: Give back the turn to edit
+      operationId: deleteCanvasComment
+      summary: Delete a comment with its replies (its author or channel managers)
       responses:
-        '204': { description: Given back. }
+        '204': { description: Deleted. }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
@@ -9095,7 +9241,7 @@ paths:
               properties:
                 action: { type: string, enum: [summarize, ask, write] }
                 question: { type: string, maxLength: 1000, description: 'ask: the question; write: what to write.' }
-                text: { type: string, maxLength: 50000, description: 'write: the canvas as it is being edited.' }
+                text: { type: string, maxLength: 200000, description: 'write: the canvas as it is being edited.' }
                 language: { type: string, maxLength: 10, description: 'The language to answer in (e.g. en, tr).' }
       responses:
         '200':
@@ -9145,6 +9291,103 @@ paths:
         '422': { $ref: '#/components/responses/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
         '502': { $ref: '#/components/responses/Problem' }
+  /api/workspaces/{workspace_id}/pages:
+    parameters:
+      - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listWorkspacePages
+      summary: The canvases and pages of one's channels in a workspace, the latest changed first (at most 300)
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 80 }, description: A part of their title. }
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pages]
+                properties:
+                  pages:
+                    type: array
+                    items: { $ref: '#/components/schemas/WorkspacePage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/workspaces/{workspace_id}/canvas-templates:
+    parameters:
+      - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [collaboration]
+      operationId: listCanvasTemplates
+      summary: The workspace's canvas templates (members)
+      responses:
+        '200':
+          description: The templates, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    items: { $ref: '#/components/schemas/CanvasTemplate' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [collaboration]
+      operationId: createCanvasTemplate
+      summary: Add a canvas template (members who may create canvases; up to 100 per workspace)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CanvasTemplateInput' }
+      responses:
+        '201':
+          description: The template.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CanvasTemplate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/canvas-templates/{template_id}:
+    parameters:
+      - { name: template_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [collaboration]
+      operationId: updateCanvasTemplate
+      summary: Change a canvas template (its author and workspace admins)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CanvasTemplateInput' }
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CanvasTemplate' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [collaboration]
+      operationId: deleteCanvasTemplate
+      summary: Delete a canvas template (its author and workspace admins)
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/workspaces/{workspace_id}/ai/compose:
     parameters:
       - { name: workspace_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9757,6 +10000,7 @@ components:
           description: 'A list tab: its columns (none: rows with a title only).'
           items: { $ref: '#/components/schemas/ListColumn' }
         board_column: { type: string, description: 'A list tab: a status or select column to group the board by.' }
+        body: { type: string, maxLength: 200000, description: 'A canvas tab: its first text (from a template, ADR 0069).' }
     Tab:
       type: object
       required: [id, channel_id, kind, title, position, can_delete]
@@ -9775,17 +10019,78 @@ components:
         created_at: { type: string, format: date-time }
     Canvas:
       type: object
-      required: [id, channel_id, title, body, version, updated_at, can_edit]
+      required: [id, channel_id, doc_id, title, body, version, updated_at, can_edit]
       properties:
         id: { type: string, format: uuid }
         channel_id: { type: string, format: uuid }
+        doc_id: { type: string, format: uuid, description: 'The shared document people edit it in (ADR 0068): one Yjs text, "body", holding the Markdown.' }
         title: { type: string }
-        body: { type: string, description: Markdown. }
-        version: { type: integer }
+        body: { type: string, description: 'Markdown, as of the latest snapshot of the document.' }
+        version: { type: integer, description: Raised at every snapshot and replace. }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/Author' }
-        editing_by: { $ref: '#/components/schemas/Author' }
         can_edit: { type: boolean }
+        parent_id: { type: string, format: uuid, description: 'A page: the canvas it is under (ADR 0069).' }
+        root_id: { type: string, format: uuid, description: "A page: its tab's canvas." }
+        can_delete: { type: boolean, description: 'A page: whether one may delete it (who added it, channel managers).' }
+    CanvasPage:
+      type: object
+      required: [id, parent_id, title, position, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid }
+        title: { type: string }
+        position: { type: number, format: double }
+        updated_at: { type: string, format: date-time }
+    WorkspacePage:
+      type: object
+      required: [id, title, tab_id, channel_id, channel_name, channel_kind, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid }
+        root_id: { type: string, format: uuid }
+        title: { type: string }
+        tab_id: { type: string, format: uuid }
+        channel_id: { type: string, format: uuid }
+        channel_name: { type: string }
+        channel_kind: { type: string }
+        updated_at: { type: string, format: date-time }
+    CanvasTemplate:
+      type: object
+      required: [id, workspace_id, name, description, body, updated_at, can_edit]
+      properties:
+        id: { type: string, format: uuid }
+        workspace_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        body: { type: string }
+        author: { $ref: '#/components/schemas/Author' }
+        updated_at: { type: string, format: date-time }
+        can_edit: { type: boolean, description: Its author and workspace admins change and delete it. }
+    CanvasTemplateInput:
+      type: object
+      required: [name, body]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 200000 }
+    CanvasComment:
+      type: object
+      required: [id, canvas_id, body, quote, created_at, can_edit, can_delete]
+      properties:
+        id: { type: string, format: uuid }
+        canvas_id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid }
+        author: { $ref: '#/components/schemas/Author' }
+        body: { type: string }
+        quote: { type: string }
+        anchor: { type: string, format: byte }
+        resolved_by: { $ref: '#/components/schemas/Author' }
+        resolved_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        edited_at: { type: string, format: date-time }
+        can_edit: { type: boolean, description: Whether one may change its text (its author). }
+        can_delete: { type: boolean }
     ListColumn:
       type: object
       required: [id, name, kind]

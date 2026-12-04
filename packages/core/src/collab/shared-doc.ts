@@ -40,6 +40,14 @@ export class SnapshotNeeded extends Error {
   }
 }
 
+/** A first update was refused: someone filled the document in already. */
+export class DocNotEmpty extends Error {
+  constructor() {
+    super('document not empty');
+    this.name = 'DocNotEmpty';
+  }
+}
+
 /** The person may not change the document (any more). */
 export class NotAllowed extends Error {
   constructor() {
@@ -56,8 +64,11 @@ export interface DocTransport {
     id: string,
     after: number,
   ): Promise<{ updates: DocUpdate[]; lastSeq: number; more: boolean }>;
-  /** Returns the update's number; throws SnapshotNeeded or NotAllowed. */
-  postUpdate(id: string, data: Uint8Array): Promise<number>;
+  /**
+   * Returns the update's number; throws SnapshotNeeded or NotAllowed, and
+   * DocNotEmpty when `first` and the document has an update already.
+   */
+  postUpdate(id: string, data: Uint8Array, first?: boolean): Promise<number>;
   postSnapshot(id: string, seq: number, state: Uint8Array, text: string): Promise<void>;
   postPresence(id: string, data: Uint8Array): Promise<void>;
 }
@@ -162,6 +173,50 @@ export class SharedDoc {
     return this.status;
   }
 
+  /** Whether the person may change the document (known once loaded). */
+  get editable(): boolean {
+    return this.canEdit && !this.destroyed;
+  }
+
+  /** Whether the document has never been written to (known once loaded). */
+  get blank(): boolean {
+    return this.seq === 0 && this.stateSeq === 0;
+  }
+
+  /**
+   * Fills a document that has never been written to, e.g. with the text it
+   * replaces. The server takes only one first update, so two people opening
+   * it at once do not write the text twice: the second loads the first's.
+   * Call it before the person can type. Returns whether this one filled it.
+   */
+  async fill(build: (doc: Y.Doc) => void): Promise<boolean> {
+    if (this.destroyed || !this.canEdit || !this.blank) return false;
+    const tmp = new Y.Doc();
+    build(tmp);
+    const update = Y.encodeStateAsUpdate(tmp);
+    tmp.destroy();
+    let seq: number;
+    try {
+      seq = await this.transport.postUpdate(this.id, update, true);
+    } catch (err) {
+      if (err instanceof DocNotEmpty) {
+        await this.catchUp();
+        return false;
+      }
+      throw err;
+    }
+    if (this.destroyed) return true;
+    Y.applyUpdate(this.doc, update, REMOTE);
+    if (seq === this.seq + 1) this.seq = seq;
+    else if (seq > this.seq) await this.catchUp();
+    return true;
+  }
+
+  /** Folds what was applied into a snapshot now (e.g. when one stops editing). */
+  async snapshotNow(): Promise<void> {
+    await this.snapshot();
+  }
+
   /** Feed doc.updated and doc.presence events of this document. */
   receive(ev: DocEvent): void {
     if (this.destroyed || ev.data.doc_id !== this.id) return;
@@ -183,6 +238,24 @@ export class SharedDoc {
   /** Events may have been missed (reconnection): fetch what follows. */
   resync(): void {
     if (!this.destroyed) void this.catchUp();
+  }
+
+  /**
+   * Sends what is waiting, folds the log when due and stops: for leaving the
+   * document (best effort; a failure leaves the changes unsent).
+   */
+  async close(): Promise<void> {
+    if (this.destroyed) return;
+    if (this.flushTimer !== undefined) {
+      this.o.clearTimeout(this.flushTimer);
+      this.flushTimer = undefined;
+      await this.flush();
+    }
+    for (let i = 0; i < 50 && this.sending && !this.destroyed; i++) {
+      await new Promise((r) => globalThis.setTimeout(r, 100));
+    }
+    if (!this.unsent) await this.snapshot();
+    this.destroy();
   }
 
   /** Stops; one's cursor disappears for the others. */

@@ -108,6 +108,8 @@ export function plainText(body: string, n = 280): string {
 export type ContentResults = {
   canvases: {
     tab_id: string;
+    /** A page of the tab (ADR 0069). */
+    page_id?: string;
     title: string;
     channel: SearchFile['channel'];
     excerpt: string;

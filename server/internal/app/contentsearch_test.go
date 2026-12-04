@@ -50,7 +50,7 @@ func TestContentSearch(t *testing.T) {
 	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "canvas", "title": "Yol haritası"}, &tab)
 	path := "/api/canvases/" + tab.CanvasId.String()
 	var cv api.Canvas
-	s.call(http.MethodPost, path+"/editing", ayse, nil, &cv)
+	s.call(http.MethodGet, path, ayse, nil, &cv)
 	s.call(http.MethodPut, path, ayse, map[string]any{"body": "# Plan\n\nÜçüncü çeyrekte masaüstü uygulaması.", "version": cv.Version}, nil)
 	list := map[string]any{}
 	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "list", "title": "Görevler"}, &list)
@@ -79,7 +79,7 @@ func TestContentSearch(t *testing.T) {
 	var other api.Tab
 	s.call(http.MethodPost, "/api/channels/"+ch.ID+"/tabs", admin, map[string]any{"kind": "canvas", "title": "Gizli"}, &other)
 	p := "/api/canvases/" + other.CanvasId.String()
-	s.call(http.MethodPost, p+"/editing", admin, nil, &cv)
+	s.call(http.MethodGet, p, admin, nil, &cv)
 	s.call(http.MethodPut, p, admin, map[string]any{"body": "masaüstü gizli notu", "version": cv.Version}, nil)
 	s.call(http.MethodGet, "/api/search/content?q="+url.QueryEscape("masaüstü"), mert, nil, &content)
 	if len(content.Canvases) != 1 {

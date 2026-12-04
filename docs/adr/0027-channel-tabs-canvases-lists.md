@@ -1,6 +1,6 @@
 # 0027. Channel tabs: canvases and lists (v0.22)
 
-- Status: accepted
+- Status: accepted; decision 2 (one editor at a time) superseded by ADR 0068
 - Date: 2026-10-22
 
 ## Context

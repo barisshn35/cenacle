@@ -595,7 +595,8 @@ export function CanvasWriteButton({
   onInsert,
 }: {
   canvasId: string;
-  draft: string;
+  /** The canvas as it is being edited, read when asked. */
+  draft: () => string;
   onInsert: (text: string) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -617,7 +618,7 @@ export function CanvasWriteButton({
       setWriting(true);
       setAnswer(null);
       setError(null);
-      canvasAI(canvasId, { action: 'write', question, text: draft, language: i18n.language })
+      canvasAI(canvasId, { action: 'write', question, text: draft(), language: i18n.language })
         .then(setAnswer)
         .catch((err: unknown) => {
           if (consentLost(err, queryClient)) setOpen(false);

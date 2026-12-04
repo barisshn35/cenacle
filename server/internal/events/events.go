@@ -102,11 +102,14 @@ const (
 	// members; EmojiChanged (custom emoji or stickers) to the workspace's.
 	MessagePreview = "message.preview"
 	EmojiChanged   = "emoji.changed"
-	// TabsChanged, CanvasUpdated and ListChanged (a channel's tabs, a canvas
-	// and a list) go to the channel's members.
-	TabsChanged   = "tabs.changed"
-	CanvasUpdated = "canvas.updated"
-	ListChanged   = "list.changed"
+	// TabsChanged, CanvasUpdated, CanvasComments, CanvasPages and ListChanged (a
+	// channel's tabs, a canvas, its comments, a tab's pages and a list) go to
+	// the channel's members.
+	TabsChanged    = "tabs.changed"
+	CanvasUpdated  = "canvas.updated"
+	CanvasComments = "canvas.comments"
+	CanvasPages    = "canvas.pages"
+	ListChanged    = "list.changed"
 	// DocUpdated (a shared document changed; the update inline when small)
 	// and DocPresence (someone's cursor) go to the channel's members, short-lived.
 	DocUpdated  = "doc.updated"

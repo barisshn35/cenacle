@@ -117,7 +117,7 @@ func TestDLPRules(t *testing.T) {
 	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "canvas", "title": "Plan"}, &tab)
 	canvas := "/api/canvases/" + tab.CanvasId.String()
 	var cv api.Canvas
-	s.call(http.MethodPost, canvas+"/editing", ayse, nil, &cv)
+	s.call(http.MethodGet, canvas, ayse, nil, &cv)
 	if status, code := problemCode(t, s, http.MethodPut, canvas, ayse, map[string]any{"body": "pay to " + testCard, "version": cv.Version}); status != http.StatusBadRequest || code != chat.CodeDLPBlocked {
 		t.Errorf("canvas = %d %s", status, code)
 	}
@@ -128,6 +128,17 @@ func TestDLPRules(t *testing.T) {
 	}
 	if n := s.count(`SELECT count(*) FROM dlp_incidents WHERE target = 'canvas' AND action = 'flagged'`); n != 2 {
 		t.Errorf("canvas incidents = %d, want 2 (a new find each)", n)
+	}
+	// Templates (ADR 0069), pages and comments meet the blocking rule too.
+	if status, code := problemCode(t, s, http.MethodPost, "/api/workspaces/"+s.defaultWS+"/canvas-templates", ayse,
+		map[string]any{"name": "Billing", "body": "pay to " + testCard}); status != http.StatusBadRequest || code != chat.CodeDLPBlocked {
+		t.Errorf("template = %d %s", status, code)
+	}
+	if status, code := problemCode(t, s, http.MethodPost, canvas+"/pages", ayse, map[string]any{"title": "P", "body": "pay to " + testCard}); status != http.StatusBadRequest || code != chat.CodeDLPBlocked {
+		t.Errorf("page = %d %s", status, code)
+	}
+	if status, code := problemCode(t, s, http.MethodPost, canvas+"/comments", ayse, map[string]any{"body": "pay to " + testCard}); status != http.StatusBadRequest || code != chat.CodeDLPBlocked {
+		t.Errorf("comment = %d %s", status, code)
 	}
 
 	// Files are read after they are sent: a blocking rule withholds one.
@@ -190,8 +201,8 @@ func TestDLPRules(t *testing.T) {
 	if _, err := s.pool.Exec(ctx, "UPDATE dlp_incidents SET created_at = now() - interval '400 days' WHERE target = 'canvas'"); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := (&chat.DLPIncidentPruner{Queries: q}).Run(ctx); err != nil || n != 3 {
-		t.Errorf("pruned = %d %v (the canvas's: one blocked, two flagged)", n, err)
+	if n, err := (&chat.DLPIncidentPruner{Queries: q}).Run(ctx); err != nil || n != 5 {
+		t.Errorf("pruned = %d %v (the canvas's: one blocked, two flagged; a template's and a page's blocked)", n, err)
 	}
 }
 

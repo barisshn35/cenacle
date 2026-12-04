@@ -77,11 +77,11 @@ SELECT (cenacle_search_query(@query) IS NOT NULL)::boolean;
 
 -- name: SearchCanvases :many
 -- SearchCanvases finds canvases of the user's channels by their text.
-SELECT t.id AS tab_id, t.title, t.channel_id, c.name AS channel_name, c.kind AS channel_kind, c.workspace_id,
-       v.updated_at,
+SELECT t.id AS tab_id, coalesce(v.title, t.title)::text AS title, t.channel_id, c.name AS channel_name, c.kind AS channel_kind, c.workspace_id,
+       v.updated_at, v.id AS canvas_id, (v.root_id IS NOT NULL)::boolean AS is_page,
        left(v.body, 20000)::text AS content_head
 FROM canvases v
-JOIN channel_tabs t ON t.canvas_id = v.id
+JOIN channel_tabs t ON t.canvas_id = coalesce(v.root_id, v.id)
 JOIN channel_members cm ON cm.channel_id = v.channel_id AND cm.user_id = @user_id
 JOIN channels c ON c.id = v.channel_id
 WHERE cenacle_search_vector(v.body) @@ cenacle_search_query(@query) AND NOT c.encrypted

@@ -55,7 +55,7 @@ var channelEvents = map[string]bool{
 	events.ReactionAdded: true, events.ReactionRemoved: true,
 	events.ChannelUpdated: true, events.ChannelMembersChanged: true, events.ThreadUpdated: true,
 	events.PollUpdated: true, events.RunUpdated: true, events.MessagePreview: true,
-	events.TabsChanged: true, events.CanvasUpdated: true, events.ListChanged: true, events.MessageAck: true,
+	events.TabsChanged: true, events.CanvasUpdated: true, events.CanvasComments: true, events.CanvasPages: true, events.ListChanged: true, events.MessageAck: true,
 	events.ConversationRead: true, events.E2EChanged: true, events.DocUpdated: true, events.DocPresence: true,
 }
 

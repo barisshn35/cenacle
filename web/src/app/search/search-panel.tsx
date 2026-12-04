@@ -557,8 +557,8 @@ function ContentResults({ q, workspaceId }: { q: string; workspaceId: string | u
       </p>
     );
   }
-  const open = (channelId: string, tab: string) =>
-    void navigate({ to: '/c/$channelId', params: { channelId }, search: { tab } });
+  const open = (channelId: string, tab: string, page?: string) =>
+    void navigate({ to: '/c/$channelId', params: { channelId }, search: { tab, page } });
   return (
     <>
       <p role="status" className="sr-only">
@@ -571,11 +571,11 @@ function ContentResults({ q, workspaceId }: { q: string; workspaceId: string | u
           </h3>
           <ul className="flex flex-col gap-1" data-testid="search-canvases">
             {canvases.map((c) => (
-              <li key={c.tab_id}>
+              <li key={c.page_id ?? c.tab_id}>
                 <button
                   type="button"
                   className="flex w-full min-h-target flex-col items-start rounded-md px-1 py-1 text-start text-sm hover:bg-muted"
-                  onClick={() => open(c.channel.id, c.tab_id)}
+                  onClick={() => open(c.channel.id, c.tab_id, c.page_id)}
                 >
                   <span className="font-medium">
                     <Marked text={c.title} terms={terms} />

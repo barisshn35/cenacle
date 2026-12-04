@@ -2,6 +2,7 @@
 // The chat server's shared document API (ADR 0058) as a DocTransport.
 import { ApiError, apiFetch } from '../api';
 import {
+  DocNotEmpty,
   NotAllowed,
   SnapshotNeeded,
   UpdatesFolded,
@@ -40,6 +41,7 @@ function known(err: unknown): unknown {
   if (err instanceof ApiError) {
     if (err.problem.code === 'snapshot_needed') return new SnapshotNeeded();
     if (err.problem.code === 'doc_updates_folded') return new UpdatesFolded();
+    if (err.problem.code === 'doc_not_empty') return new DocNotEmpty();
     if (err.status === 403) return new NotAllowed();
   }
   return err;
@@ -81,10 +83,10 @@ export const apiDocTransport: DocTransport = {
     }>(`/api/docs/${id}/updates?after=${after}`);
     return { updates: updatesOf(r.updates), lastSeq: r.last_seq, more: r.more };
   },
-  async postUpdate(id, data) {
+  async postUpdate(id, data, first) {
     const r = await call<{ seq: number }>(
       `/api/docs/${id}/updates`,
-      post({ data: toBase64(data) }),
+      post(first ? { data: toBase64(data), first } : { data: toBase64(data) }),
     );
     return r.seq;
   },

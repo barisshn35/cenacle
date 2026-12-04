@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { fromBase64, toBase64 } from '../src/collab/api-transport';
 import {
+  DocNotEmpty,
   NotAllowed,
   SharedDoc,
   SnapshotNeeded,
@@ -51,9 +52,10 @@ class FakeServer {
         const rest = this.updates.filter((u) => u.seq > after);
         return { updates: rest.slice(0, 2), lastSeq: this.lastSeq, more: rest.length > 2 };
       },
-      postUpdate: async (_id, data) => {
+      postUpdate: async (_id, data, first) => {
         check();
         if (this.readOnly.has(owner())) throw new NotAllowed();
+        if (first && this.lastSeq > 0) throw new DocNotEmpty();
         if (this.updates.length >= this.logLimit) throw new SnapshotNeeded();
         const seq = ++this.lastSeq;
         this.updates.push({ seq, data });
@@ -106,6 +108,29 @@ function client(
 }
 
 describe('SharedDoc', () => {
+  it('fills a blank document once, even when two open it at once', async () => {
+    const server = new FakeServer();
+    const a = client(server);
+    const b = client(server);
+    await Promise.all([a.start(), b.start()]);
+    expect(a.blank && b.blank).toBe(true);
+    const seed = (d: Y.Doc) => d.getText('t').insert(0, '# Plan');
+    const filled = await Promise.all([a.fill(seed), b.fill(seed)]);
+    await settle();
+    expect(filled.filter(Boolean)).toHaveLength(1);
+    expect(a.doc.getText('t').toString()).toBe('# Plan');
+    expect(b.doc.getText('t').toString()).toBe('# Plan');
+    expect(server.updates).toHaveLength(1);
+    // A document already written to is not filled again.
+    const c = client(server);
+    await c.start();
+    expect(c.blank).toBe(false);
+    expect(await c.fill(seed)).toBe(false);
+    a.destroy();
+    b.destroy();
+    c.destroy();
+  });
+
   it('keeps two editors in step, typing at once', async () => {
     const server = new FakeServer();
     const a = client(server);

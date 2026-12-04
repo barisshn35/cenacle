@@ -71,7 +71,7 @@ managed as i18n keys; English is the default language, Turkish has equal quality
 | Form                 | Form                            | Form                                  | `automation.admin.forms`                  | Same questions every time                     |
 | Approve / Reject     | Approve / Reject                | Onayla / Reddet                       | `automation.card.approve`                 | One of the approvers decides                  |
 | Tab                  | Tab                             | Sekme                                 | `collab.tabs.label`                       | A canvas, list or link of a channel           |
-| Canvas               | Canvas                          | Tuval                                 | `collab.tabs.newCanvas`                   | A page of Markdown; one editor at a time      |
+| Canvas               | Canvas                          | Tuval                                 | `collab.tabs.newCanvas`                   | A page of Markdown, written together          |
 | List / Board         | List / Board                    | Liste / Pano                          | `collab.list.board`                       | A board is a list grouped by a column         |
 | Tasks                | Tasks                           | Görevler                              | `home.tasks`                              | Approvals, forms and rows assigned to me      |
 | Retention            | Retention                       | Saklama süresi                        | `compliance.retention.title`              | Days messages are kept, then deleted for good |

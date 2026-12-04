@@ -69,6 +69,9 @@ const WorkflowsPage = lazy(() =>
 const CompliancePage = lazy(() =>
   import('../compliance/compliance-page').then((m) => ({ default: m.CompliancePage })),
 );
+const PagesView = lazy(() =>
+  import('../collab/pages-view').then((m) => ({ default: m.PagesView })),
+);
 const FederationPage = lazy(() =>
   import('../federation/federation-page').then((m) => ({ default: m.FederationPage })),
 );
@@ -76,6 +79,7 @@ const FederationPage = lazy(() =>
 export type HomeView =
   | 'today'
   | 'calendar'
+  | 'pages'
   | 'threads'
   | 'activity'
   | 'saved'
@@ -195,6 +199,7 @@ export function HomeViewPage({ view, mobile = false }: { view: HomeView; mobile?
         {view === 'compliance' && <CompliancePage />}
         {view === 'ask' && <AskPage />}
         {view === 'federation' && <FederationPage />}
+        {view === 'pages' && <PagesView />}
       </Suspense>
     </Shell>
   );

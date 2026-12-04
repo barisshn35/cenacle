@@ -45,12 +45,79 @@ export const canvasQuery = (id: string) =>
     queryFn: () => apiFetch<Canvas>(`/api/canvases/${id}`),
   });
 
-export const startEditing = (id: string) =>
-  apiFetch<Canvas>(`/api/canvases/${id}/editing`, { method: 'POST' });
-export const stopEditing = (id: string) =>
-  apiFetch<void>(`/api/canvases/${id}/editing`, { method: 'DELETE' });
-export const saveCanvas = (id: string, body: string, version: number) =>
-  apiFetch<Canvas>(`/api/canvases/${id}`, json({ body, version }, 'PUT'));
+export type CanvasComment = components['schemas']['CanvasComment'];
+export type CanvasPage = components['schemas']['CanvasPage'];
+export type WorkspacePage = components['schemas']['WorkspacePage'];
+export type CanvasTemplate = components['schemas']['CanvasTemplate'];
+export type CanvasTemplateInput = components['schemas']['CanvasTemplateInput'];
+
+// --- pages and templates (ADR 0069) ---------------------------------------------------
+
+/** The pages of the tab a canvas belongs to. */
+export const pagesQuery = (canvasId: string) =>
+  queryOptions({
+    queryKey: ['canvas-pages', canvasId],
+    queryFn: () =>
+      apiFetch<{ root_id: string; pages: CanvasPage[] }>(`/api/canvases/${canvasId}/pages`),
+  });
+export const createPage = (parentId: string, input: { title: string; body?: string }) =>
+  apiFetch<Canvas>(`/api/canvases/${parentId}/pages`, json(input));
+export const updatePage = (
+  id: string,
+  input: { title?: string; parent_id?: string; position?: number },
+) => apiFetch<Canvas>(`/api/canvases/${id}`, json(input, 'PATCH'));
+export const deletePage = (id: string) =>
+  apiFetch<void>(`/api/canvases/${id}`, { method: 'DELETE' });
+
+export const workspacePagesQuery = (workspaceId: string, q: string) =>
+  queryOptions({
+    queryKey: ['workspace-pages', workspaceId, q],
+    queryFn: () =>
+      apiFetch<{ pages: WorkspacePage[] }>(
+        `/api/workspaces/${workspaceId}/pages${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+      ).then((r) => r.pages),
+  });
+
+export const templatesQuery = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ['canvas-templates', workspaceId],
+    queryFn: () =>
+      apiFetch<{ templates: CanvasTemplate[] }>(
+        `/api/workspaces/${workspaceId}/canvas-templates`,
+      ).then((r) => r.templates),
+    staleTime: 60_000,
+  });
+export const createTemplate = (workspaceId: string, input: CanvasTemplateInput) =>
+  apiFetch<CanvasTemplate>(`/api/workspaces/${workspaceId}/canvas-templates`, json(input));
+export const deleteTemplate = (id: string) =>
+  apiFetch<void>(`/api/canvas-templates/${id}`, { method: 'DELETE' });
+export type DocVersion = components['schemas']['DocVersion'];
+
+export const commentsQuery = (canvasId: string) =>
+  queryOptions({
+    queryKey: ['canvas-comments', canvasId],
+    queryFn: () =>
+      apiFetch<{ comments: CanvasComment[] }>(`/api/canvases/${canvasId}/comments`).then(
+        (r) => r.comments,
+      ),
+  });
+export const createComment = (
+  canvasId: string,
+  input: { body: string; parent_id?: string; quote?: string; anchor?: string },
+) => apiFetch<CanvasComment>(`/api/canvases/${canvasId}/comments`, json(input));
+export const updateComment = (id: string, input: { body?: string; resolved?: boolean }) =>
+  apiFetch<CanvasComment>(`/api/canvas-comments/${id}`, json(input, 'PATCH'));
+export const deleteComment = (id: string) =>
+  apiFetch<void>(`/api/canvas-comments/${id}`, { method: 'DELETE' });
+
+export const versionsQuery = (docId: string) =>
+  queryOptions({
+    queryKey: ['doc-versions', docId],
+    queryFn: () =>
+      apiFetch<{ versions: DocVersion[] }>(`/api/docs/${docId}/versions`).then((r) => r.versions),
+  });
+export const getVersion = (docId: string, versionId: string) =>
+  apiFetch<DocVersion & { text: string }>(`/api/docs/${docId}/versions/${versionId}`);
 
 // --- lists -------------------------------------------------------------------------
 
@@ -90,7 +157,7 @@ export function applyItem(queryClient: QueryClient, item: ListItem) {
 
 // --- realtime ------------------------------------------------------------------------
 
-/** Applies tabs.changed, canvas.updated and list.changed. */
+/** Applies tabs.changed, canvas.updated, canvas.comments and list.changed. */
 export function applyCollabEvent(queryClient: QueryClient, type: string, data: unknown) {
   switch (type) {
     case 'tabs.changed': {
@@ -99,11 +166,19 @@ export function applyCollabEvent(queryClient: QueryClient, type: string, data: u
       return true;
     }
     case 'canvas.updated': {
-      const { canvas } = data as { canvas: Canvas };
-      // can_edit is the reader's own: keep it.
-      queryClient.setQueryData<Canvas>(['canvas', canvas.id], (old) =>
-        old ? { ...canvas, can_edit: old.can_edit } : old,
-      );
+      // Its kept text changed (a snapshot), or its document was replaced.
+      const { canvas_id } = data as { canvas_id: string };
+      void queryClient.invalidateQueries({ queryKey: ['canvas', canvas_id] });
+      return true;
+    }
+    case 'canvas.pages': {
+      void queryClient.invalidateQueries({ queryKey: ['canvas-pages'] });
+      void queryClient.invalidateQueries({ queryKey: ['workspace-pages'] });
+      return true;
+    }
+    case 'canvas.comments': {
+      const { canvas_id } = data as { canvas_id: string };
+      void queryClient.invalidateQueries({ queryKey: ['canvas-comments', canvas_id] });
       return true;
     }
     case 'list.changed': {

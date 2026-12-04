@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Cenacle-TR/cenacle/server/internal/api"
+	"github.com/Cenacle-TR/cenacle/server/internal/chat"
 )
 
 func TestChannelTabs(t *testing.T) {
@@ -79,54 +80,6 @@ func TestChannelTabs(t *testing.T) {
 	central := s.channelID(ayse, "Central")
 	if status, _ := problemCode(t, s, http.MethodPost, "/api/channels/"+central+"/tabs", ayse, map[string]any{"kind": "canvas", "title": "X"}); status != http.StatusForbidden {
 		t.Errorf("tab in an announcement channel = %d", status)
-	}
-}
-
-func TestCanvasTurnsAndVersions(t *testing.T) {
-	s := newStack(t, newShared(t), options{})
-	admin := s.admin()
-	ayse := s.user("sub-ayse", "Ayşe")
-	general := s.general(ayse)
-	var tab api.Tab
-	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "canvas", "title": "Plan"}, &tab)
-	path := "/api/canvases/" + tab.CanvasId.String()
-
-	var cv api.Canvas
-	if res := s.call(http.MethodPost, path+"/editing", ayse, nil, &cv); res.StatusCode != http.StatusOK || cv.EditingBy == nil || cv.EditingBy.DisplayName != "Ayşe" {
-		t.Fatalf("take turn = %d, %+v", res.StatusCode, cv.EditingBy)
-	}
-	status, code := problemCode(t, s, http.MethodPost, path+"/editing", admin, nil)
-	if status != http.StatusConflict || code != "canvas_busy" {
-		t.Errorf("second editor = %d %s", status, code)
-	}
-	if status, code := problemCode(t, s, http.MethodPut, path, admin, map[string]any{"body": "x", "version": cv.Version}); status != http.StatusConflict || code != "canvas_busy" {
-		t.Errorf("save during someone's turn = %d %s", status, code)
-	}
-	var saved api.Canvas
-	if res := s.call(http.MethodPut, path, ayse, map[string]any{"body": "# Plan\n\n- ship", "version": cv.Version}, &saved); res.StatusCode != http.StatusOK {
-		t.Fatalf("save = %d", res.StatusCode)
-	}
-	if saved.Version != cv.Version+1 || saved.EditingBy != nil || saved.UpdatedBy == nil || saved.Title != "Plan" {
-		t.Errorf("saved = %+v", saved)
-	}
-	// Saving ends the turn; an old version is refused.
-	if status, code := problemCode(t, s, http.MethodPut, path, admin, map[string]any{"body": "old", "version": cv.Version}); status != http.StatusConflict || code != "canvas_changed" {
-		t.Errorf("stale save = %d %s", status, code)
-	}
-	if res := s.call(http.MethodPut, path, admin, map[string]any{"body": "new", "version": saved.Version}, &saved); res.StatusCode != http.StatusOK || saved.Body != "new" {
-		t.Errorf("admin save = %d %q", res.StatusCode, saved.Body)
-	}
-	long := strings.Repeat("ş", 50001)
-	if status, _ := problemCode(t, s, http.MethodPut, path, admin, map[string]any{"body": long, "version": saved.Version}); status != http.StatusBadRequest {
-		t.Errorf("too long = %d", status)
-	}
-	// Giving back the turn lets others edit.
-	s.call(http.MethodPost, path+"/editing", ayse, nil, nil)
-	if res := s.call(http.MethodDelete, path+"/editing", ayse, nil, nil); res.StatusCode != http.StatusNoContent {
-		t.Errorf("give back = %d", res.StatusCode)
-	}
-	if res := s.call(http.MethodPost, path+"/editing", admin, nil, nil); res.StatusCode != http.StatusOK {
-		t.Errorf("admin takes turn = %d", res.StatusCode)
 	}
 }
 
@@ -267,7 +220,7 @@ func TestNoReadableWritesInEncryptedChannels(t *testing.T) {
 	}{
 		{"new tab", http.MethodPost, "/api/channels/" + general + "/tabs", map[string]any{"kind": "canvas", "title": "X"}},
 		{"rename tab", http.MethodPatch, "/api/tabs/" + canvas.Id.String(), map[string]any{"title": "PLAINTEXT"}},
-		{"edit canvas", http.MethodPost, cv + "/editing", nil},
+		{"comment on canvas", http.MethodPost, cv + "/comments", map[string]any{"body": "PLAINTEXT"}},
 		{"save canvas", http.MethodPut, cv, map[string]any{"body": "PLAINTEXT", "version": 1}},
 		{"list columns", http.MethodPut, "/api/lists/" + list.ListId.String(), map[string]any{"columns": []any{}}},
 		{"new row", http.MethodPost, "/api/lists/" + list.ListId.String() + "/items", map[string]any{"title": "PLAINTEXT"}},
@@ -295,5 +248,242 @@ func TestNoReadableWritesInEncryptedChannels(t *testing.T) {
 	}
 	if res := s.call(http.MethodDelete, "/api/tabs/"+canvas.Id.String(), ayse, nil, nil); res.StatusCode != http.StatusNoContent {
 		t.Errorf("delete tab = %d", res.StatusCode)
+	}
+}
+
+// Canvases written together (ADR 0068): a shared document per canvas, the
+// first update fills it once, snapshots keep the text, a replace swaps the
+// document, and comments follow the channel's rules.
+func TestCanvasesWrittenTogether(t *testing.T) {
+	s := newStack(t, newShared(t), options{})
+	admin := s.admin()
+	ayse := s.user("sub-ayse", "Ayşe")
+	mert := s.user("sub-mert", "Mert")
+	general := s.general(ayse)
+	s.general(mert)
+	var tab api.Tab
+	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "canvas", "title": "Plan"}, &tab)
+	path := "/api/canvases/" + tab.CanvasId.String()
+	var cv api.Canvas
+	if res := s.call(http.MethodGet, path, ayse, nil, &cv); res.StatusCode != http.StatusOK || cv.Body != "" || !cv.CanEdit {
+		t.Fatalf("canvas = %d %+v", res.StatusCode, cv)
+	}
+	doc := "/api/docs/" + cv.DocId.String()
+
+	// The first update fills the document once; the second editor's is refused.
+	if res := s.call(http.MethodPost, doc+"/updates", ayse, map[string]any{"data": []byte("seed-a"), "first": true}, nil); res.StatusCode != http.StatusOK {
+		t.Fatalf("first update = %d", res.StatusCode)
+	}
+	if status, code := problemCode(t, s, http.MethodPost, doc+"/updates", mert, map[string]any{"data": []byte("seed-m"), "first": true}); status != http.StatusConflict || code != chat.CodeDocNotEmpty {
+		t.Errorf("second first update = %d %s", status, code)
+	}
+	if res := s.call(http.MethodPost, doc+"/updates", mert, map[string]any{"data": []byte("edit-m")}, nil); res.StatusCode != http.StatusOK {
+		t.Fatalf("update = %d", res.StatusCode)
+	}
+	s.call(http.MethodGet, path, ayse, nil, &cv)
+	if cv.UpdatedBy == nil || cv.UpdatedBy.DisplayName != "Mert" {
+		t.Errorf("updated by = %+v", cv.UpdatedBy)
+	}
+	// A snapshot keeps the text for search and AI and raises the version.
+	before := cv.Version
+	if res := s.call(http.MethodPost, doc+"/snapshot", ayse, map[string]any{"seq": 2, "state": []byte("state"), "text": "# Plan\n\nShip the desktop app."}, nil); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("snapshot = %d", res.StatusCode)
+	}
+	s.call(http.MethodGet, path, ayse, nil, &cv)
+	if cv.Body != "# Plan\n\nShip the desktop app." || cv.Version != before+1 {
+		t.Errorf("after snapshot = %+v", cv)
+	}
+
+	// A replace swaps the document; the versions stay with the canvas.
+	if status, code := problemCode(t, s, http.MethodPut, path, admin, map[string]any{"body": "old", "version": before}); status != http.StatusConflict || code != "canvas_changed" {
+		t.Errorf("stale replace = %d %s", status, code)
+	}
+	var replaced api.Canvas
+	if res := s.call(http.MethodPut, path, admin, map[string]any{"body": "new", "version": cv.Version}, &replaced); res.StatusCode != http.StatusOK ||
+		replaced.Body != "new" || replaced.DocId == cv.DocId || replaced.Version != cv.Version+1 {
+		t.Fatalf("replace = %d %+v", res.StatusCode, replaced)
+	}
+	var versions struct{ Versions []api.DocVersion }
+	s.call(http.MethodGet, "/api/docs/"+replaced.DocId.String()+"/versions", ayse, nil, &versions)
+	if len(versions.Versions) != 1 {
+		t.Errorf("versions after replace = %d", len(versions.Versions))
+	}
+	if n := s.count(`SELECT count(*) FROM docs WHERE id = $1`, cv.DocId.String()); n != 0 {
+		t.Errorf("old document kept")
+	}
+	if status, _ := problemCode(t, s, http.MethodPut, path, admin, map[string]any{"body": strings.Repeat("ş", 200001), "version": replaced.Version}); status != http.StatusBadRequest {
+		t.Errorf("too long = %d", status)
+	}
+
+	// Comments: on a passage, replies one level deep, resolved by anyone who posts.
+	comments := path + "/comments"
+	var first api.CanvasComment
+	if res := s.call(http.MethodPost, comments, ayse, map[string]any{"body": "Which quarter?", "quote": "Ship", "anchor": []byte{1, 2, 3}}, &first); res.StatusCode != http.StatusCreated ||
+		first.Quote != "Ship" || first.Anchor == nil || !first.CanEdit {
+		t.Fatalf("comment = %d %+v", res.StatusCode, first)
+	}
+	var reply api.CanvasComment
+	if res := s.call(http.MethodPost, comments, mert, map[string]any{"body": "The third.", "parent_id": first.Id}, &reply); res.StatusCode != http.StatusCreated || reply.ParentId == nil {
+		t.Fatalf("reply = %d", res.StatusCode)
+	}
+	if status, _ := problemCode(t, s, http.MethodPost, comments, mert, map[string]any{"body": "x", "parent_id": reply.Id}); status != http.StatusBadRequest {
+		t.Errorf("reply to a reply = %d", status)
+	}
+	if status, _ := problemCode(t, s, http.MethodPost, comments, mert, map[string]any{"body": "  "}); status != http.StatusBadRequest {
+		t.Errorf("empty comment = %d", status)
+	}
+	one := "/api/canvas-comments/" + first.Id.String()
+	if status, _ := problemCode(t, s, http.MethodPatch, one, mert, map[string]any{"body": "mine now"}); status != http.StatusForbidden {
+		t.Errorf("editing another's comment = %d", status)
+	}
+	var resolved api.CanvasComment
+	if res := s.call(http.MethodPatch, one, mert, map[string]any{"resolved": true}, &resolved); res.StatusCode != http.StatusOK || resolved.ResolvedAt == nil {
+		t.Errorf("resolve = %d %+v", res.StatusCode, resolved)
+	}
+	if status, _ := problemCode(t, s, http.MethodDelete, one, mert, nil); status != http.StatusForbidden {
+		t.Errorf("deleting another's comment = %d", status)
+	}
+	var list struct{ Comments []api.CanvasComment }
+	s.call(http.MethodGet, comments, mert, nil, &list)
+	if len(list.Comments) != 2 || list.Comments[0].Author == nil || list.Comments[0].Author.DisplayName != "Ayşe" || list.Comments[0].ResolvedBy == nil {
+		t.Errorf("comments = %+v", list.Comments)
+	}
+	// A channel manager deletes it, with its replies.
+	if res := s.call(http.MethodDelete, one, admin, nil, nil); res.StatusCode != http.StatusNoContent {
+		t.Errorf("manager delete = %d", res.StatusCode)
+	}
+	s.call(http.MethodGet, comments, mert, nil, &list)
+	if len(list.Comments) != 0 {
+		t.Errorf("replies kept: %+v", list.Comments)
+	}
+
+	// Deleting the tab deletes the canvas, its document and its comments.
+	s.call(http.MethodPost, comments, ayse, map[string]any{"body": "bye"}, nil)
+	if res := s.call(http.MethodDelete, "/api/tabs/"+tab.Id.String(), ayse, nil, nil); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete tab = %d", res.StatusCode)
+	}
+	if n := s.count(`SELECT count(*) FROM docs WHERE id = $1`, replaced.DocId.String()) + s.count(`SELECT count(*) FROM canvas_comments`); n != 0 {
+		t.Errorf("left behind: %d", n)
+	}
+}
+
+// Canvas templates and pages (ADR 0069).
+func TestCanvasTemplatesAndPages(t *testing.T) {
+	s := newStack(t, newShared(t), options{})
+	admin := s.admin()
+	ayse := s.user("sub-ayse", "Ayşe")
+	mert := s.user("sub-mert", "Mert")
+	general := s.general(ayse)
+	s.general(mert)
+
+	// A canvas from a template starts with its text.
+	var tab api.Tab
+	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "canvas", "title": "Wiki", "body": "# Wiki\n\nStart here."}, &tab)
+	root := "/api/canvases/" + tab.CanvasId.String()
+	var cv api.Canvas
+	if s.call(http.MethodGet, root, ayse, nil, &cv); cv.Body != "# Wiki\n\nStart here." || cv.ParentId != nil {
+		t.Fatalf("canvas from a template = %+v", cv)
+	}
+
+	// Pages: five levels deep, renamed and moved within their tab.
+	var a, b, c api.Canvas
+	if res := s.call(http.MethodPost, root+"/pages", mert, map[string]any{"title": "Setup", "body": "Install it."}, &a); res.StatusCode != http.StatusCreated ||
+		a.Title != "Setup" || a.ParentId == nil || *a.ParentId != *tab.CanvasId || a.Body != "Install it." || a.CanDelete == nil || !*a.CanDelete {
+		t.Fatalf("page = %d %+v", res.StatusCode, a)
+	}
+	s.call(http.MethodPost, "/api/canvases/"+a.Id.String()+"/pages", ayse, map[string]any{"title": "Linux"}, &b)
+	parent := b.Id.String()
+	for i := 3; i <= 5; i++ {
+		var p api.Canvas
+		if res := s.call(http.MethodPost, "/api/canvases/"+parent+"/pages", ayse, map[string]any{"title": "Level"}, &p); res.StatusCode != http.StatusCreated {
+			t.Fatalf("level %d = %d", i, res.StatusCode)
+		}
+		parent = p.Id.String()
+	}
+	if status, code := problemCode(t, s, http.MethodPost, "/api/canvases/"+parent+"/pages", ayse, map[string]any{"title": "Too deep"}); status != http.StatusConflict || code != chat.CodePagesFull {
+		t.Errorf("sixth level = %d %s", status, code)
+	}
+	s.call(http.MethodPost, root+"/pages", ayse, map[string]any{"title": "FAQ"}, &c)
+	var pages struct {
+		RootID string `json:"root_id"`
+		Pages  []api.CanvasPage
+	}
+	s.call(http.MethodGet, "/api/canvases/"+b.Id.String()+"/pages", mert, nil, &pages)
+	if pages.RootID != tab.CanvasId.String() || len(pages.Pages) != 6 {
+		t.Fatalf("pages = %+v", pages)
+	}
+	// Moving a page under itself or below the depth limit is refused.
+	if status, _ := problemCode(t, s, http.MethodPatch, "/api/canvases/"+a.Id.String(), ayse, map[string]any{"parent_id": b.Id}); status != http.StatusBadRequest {
+		t.Errorf("move under itself = %d", status)
+	}
+	if status, code := problemCode(t, s, http.MethodPatch, "/api/canvases/"+a.Id.String(), ayse, map[string]any{"parent_id": c.Id}); status != http.StatusConflict || code != chat.CodePagesFull {
+		t.Errorf("move too deep = %d %s", status, code)
+	}
+	var moved api.Canvas
+	if res := s.call(http.MethodPatch, "/api/canvases/"+c.Id.String(), ayse, map[string]any{"parent_id": a.Id, "title": "Questions", "position": 0.5}, &moved); res.StatusCode != http.StatusOK ||
+		moved.Title != "Questions" || *moved.ParentId != a.Id {
+		t.Errorf("move = %d %+v", res.StatusCode, moved)
+	}
+	if status, _ := problemCode(t, s, http.MethodPatch, root, ayse, map[string]any{"title": "X"}); status != http.StatusBadRequest {
+		t.Errorf("rename a tab's canvas as a page = %d", status)
+	}
+	// Search and the workspace's pages find pages too.
+	var found struct {
+		Canvases []struct {
+			TabID  string  `json:"tab_id"`
+			PageID *string `json:"page_id"`
+			Title  string
+		}
+	}
+	s.call(http.MethodGet, "/api/search/content?q=install", ayse, nil, &found)
+	if len(found.Canvases) != 1 || found.Canvases[0].PageID == nil || *found.Canvases[0].PageID != a.Id.String() || found.Canvases[0].Title != "Setup" {
+		t.Errorf("search = %+v", found.Canvases)
+	}
+	var all struct{ Pages []api.WorkspacePage }
+	s.call(http.MethodGet, "/api/workspaces/"+s.defaultWS+"/pages?q=quest", mert, nil, &all)
+	if len(all.Pages) != 1 || all.Pages[0].Title != "Questions" || all.Pages[0].TabId != tab.Id {
+		t.Errorf("workspace pages = %+v", all.Pages)
+	}
+	// Deleting: who added it or managers; the pages below go too.
+	if status, _ := problemCode(t, s, http.MethodDelete, "/api/canvases/"+b.Id.String(), mert, nil); status != http.StatusForbidden {
+		t.Errorf("delete another's page = %d", status)
+	}
+	if res := s.call(http.MethodDelete, "/api/canvases/"+b.Id.String(), admin, nil, nil); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("manager delete = %d", res.StatusCode)
+	}
+	s.call(http.MethodGet, root+"/pages", ayse, nil, &pages)
+	if len(pages.Pages) != 2 {
+		t.Errorf("after delete = %d pages", len(pages.Pages))
+	}
+	if res := s.call(http.MethodDelete, "/api/tabs/"+tab.Id.String(), ayse, nil, nil); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete tab = %d", res.StatusCode)
+	}
+	if n := s.count(`SELECT count(*) FROM canvases`) + s.count(`SELECT count(*) FROM docs`); n != 0 {
+		t.Errorf("left behind: %d", n)
+	}
+
+	// Workspace templates: members add them; authors and admins change them.
+	path := "/api/workspaces/" + s.defaultWS + "/canvas-templates"
+	var tpl api.CanvasTemplate
+	if res := s.call(http.MethodPost, path, mert, map[string]any{"name": "Incident", "description": "After an outage", "body": "## Timeline"}, &tpl); res.StatusCode != http.StatusCreated || !tpl.CanEdit {
+		t.Fatalf("template = %d %+v", res.StatusCode, tpl)
+	}
+	var list struct{ Templates []api.CanvasTemplate }
+	s.call(http.MethodGet, path, ayse, nil, &list)
+	if len(list.Templates) != 1 || list.Templates[0].CanEdit || list.Templates[0].Author.DisplayName != "Mert" {
+		t.Errorf("templates seen by another = %+v", list.Templates)
+	}
+	one := "/api/canvas-templates/" + tpl.Id.String()
+	if status, _ := problemCode(t, s, http.MethodPut, one, ayse, map[string]any{"name": "Mine", "body": "x"}); status != http.StatusForbidden {
+		t.Errorf("change another's template = %d", status)
+	}
+	if res := s.call(http.MethodPut, one, admin, map[string]any{"name": "Incident review", "body": "## Timeline\n\n## Causes"}, &tpl); res.StatusCode != http.StatusOK || tpl.Name != "Incident review" {
+		t.Errorf("admin change = %d", res.StatusCode)
+	}
+	if status, _ := problemCode(t, s, http.MethodPost, path, mert, map[string]any{"name": "", "body": "x"}); status != http.StatusBadRequest {
+		t.Errorf("nameless template = %d", status)
+	}
+	if res := s.call(http.MethodDelete, one, mert, nil, nil); res.StatusCode != http.StatusNoContent {
+		t.Errorf("author delete = %d", res.StatusCode)
 	}
 }

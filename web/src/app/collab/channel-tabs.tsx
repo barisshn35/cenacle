@@ -44,7 +44,17 @@ import { Input } from '@cenacle/ui/components/input';
 import { Label } from '@cenacle/ui/components/label';
 import type { Channel } from '../chat/data';
 import { appsQuery, type App } from '../apps/apps';
-import { createTab, deleteTab, tabsQuery, updateTab, type Tab, type TabInput } from './collab';
+import { TemplatePicker } from './canvas-templates';
+import { templateBody, type TemplateChoice } from './templates';
+import {
+  createTab,
+  deleteTab,
+  tabsQuery,
+  templatesQuery,
+  updateTab,
+  type Tab,
+  type TabInput,
+} from './collab';
 import { Origin } from './origin';
 
 type NewTab = 'canvas' | 'list' | 'tasks' | 'link' | 'app';
@@ -241,8 +251,9 @@ export function ChannelTabs({ channel, active }: { channel: Channel; active?: st
         <TabDialog
           kind={adding}
           onClose={() => setAdding(null)}
-          onSave={async (title, url) => {
-            const tab = await createTab(channel.id, newTabInput(adding, title, url, t));
+          workspaceId={channel.workspace_id}
+          onSave={async (title, url, body) => {
+            const tab = await createTab(channel.id, newTabInput(adding, title, url, t, body));
             await queryClient.invalidateQueries({ queryKey: ['tabs', channel.id] });
             if (tab.kind !== 'link') {
               void navigate({
@@ -313,10 +324,13 @@ function newTabInput(
   title: string,
   url: string,
   t: (key: string) => string,
+  body?: string,
 ): TabInput {
   switch (kind) {
     case 'link':
       return { kind, title, url };
+    case 'canvas':
+      return body ? { kind, title, body } : { kind, title };
     case 'tasks':
       return {
         kind: 'list',
@@ -337,18 +351,27 @@ function TabDialog({
   kind,
   tab,
   initialTitle = '',
+  workspaceId,
   onClose,
   onSave,
 }: {
   kind: NewTab | Tab['kind'];
   tab?: Tab;
   initialTitle?: string;
+  /** A new canvas: the workspace whose templates it may start from. */
+  workspaceId?: string;
   onClose: () => void;
-  onSave: (title: string, url: string) => Promise<unknown>;
+  onSave: (title: string, url: string, body?: string) => Promise<unknown>;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const [title, setTitle] = useState(tab?.title ?? initialTitle);
+  const [template, setTemplate] = useState<TemplateChoice>('blank');
+  const templates = useQuery({
+    ...templatesQuery(workspaceId ?? ''),
+    enabled: kind === 'canvas' && !tab && !!workspaceId,
+  }).data;
+  const picking = kind === 'canvas' && !tab && !!workspaceId;
   const [url, setUrl] = useState(tab?.url ?? 'https://');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -356,14 +379,18 @@ function TabDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={picking ? 'sm:max-w-xl' : 'sm:max-w-md'}>
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             setBusy(true);
             setError(null);
-            onSave(title.trim(), url.trim())
+            onSave(
+              title.trim(),
+              url.trim(),
+              picking ? templateBody(template, templates, t) : undefined,
+            )
               .then(onClose)
               .catch((err: unknown) => setError(err))
               .finally(() => setBusy(false));
@@ -385,6 +412,9 @@ function TabDialog({
               onChange={(e) => setTitle(e.target.value)}
             />
           </div>
+          {picking && (
+            <TemplatePicker workspaceId={workspaceId} value={template} onChange={setTemplate} />
+          )}
           {kind === 'link' && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-url`}>{t('collab.tabs.url')}</Label>

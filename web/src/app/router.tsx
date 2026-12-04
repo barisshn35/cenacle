@@ -79,6 +79,8 @@ export interface ChannelSearch {
   m?: string;
   /** The open tab (a canvas or a list) instead of the messages. */
   tab?: string;
+  /** A page of the open canvas tab (ADR 0069). */
+  page?: string;
 }
 
 const channelRoute = createRoute({
@@ -88,6 +90,7 @@ const channelRoute = createRoute({
     m: typeof s.m === 'string' && /^[0-9a-f-]{36}$/.test(s.m) ? s.m : undefined,
     // A tab's id, or "home": an app's page in the conversation with it.
     tab: typeof s.tab === 'string' && /^([0-9a-f-]{36}|home)$/.test(s.tab) ? s.tab : undefined,
+    page: typeof s.page === 'string' && /^[0-9a-f-]{36}$/.test(s.page) ? s.page : undefined,
   }),
   component: AppShell,
 });
@@ -97,6 +100,7 @@ const channelRoute = createRoute({
 const homeRoutes = (
   [
     'today',
+    'pages',
     'threads',
     'activity',
     'saved',

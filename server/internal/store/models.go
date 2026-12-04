@@ -238,15 +238,44 @@ type CallParticipant struct {
 	HandRaisedAt        pgtype.Timestamptz `json:"hand_raised_at"`
 }
 
+type CanvasComment struct {
+	ID         pgtype.UUID        `json:"id"`
+	CanvasID   pgtype.UUID        `json:"canvas_id"`
+	ParentID   pgtype.UUID        `json:"parent_id"`
+	AuthorID   pgtype.UUID        `json:"author_id"`
+	Body       string             `json:"body"`
+	Quote      string             `json:"quote"`
+	Anchor     []byte             `json:"anchor"`
+	ResolvedBy pgtype.UUID        `json:"resolved_by"`
+	ResolvedAt pgtype.Timestamptz `json:"resolved_at"`
+	CreatedAt  time.Time          `json:"created_at"`
+	EditedAt   pgtype.Timestamptz `json:"edited_at"`
+}
+
+type CanvasTemplate struct {
+	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Body        string      `json:"body"`
+	CreatedBy   pgtype.UUID `json:"created_by"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
 type Canvase struct {
-	ID           pgtype.UUID        `json:"id"`
-	ChannelID    pgtype.UUID        `json:"channel_id"`
-	Body         string             `json:"body"`
-	Version      int32              `json:"version"`
-	UpdatedBy    pgtype.UUID        `json:"updated_by"`
-	UpdatedAt    time.Time          `json:"updated_at"`
-	EditingBy    pgtype.UUID        `json:"editing_by"`
-	EditingUntil pgtype.Timestamptz `json:"editing_until"`
+	ID        pgtype.UUID `json:"id"`
+	ChannelID pgtype.UUID `json:"channel_id"`
+	Body      string      `json:"body"`
+	Version   int32       `json:"version"`
+	UpdatedBy pgtype.UUID `json:"updated_by"`
+	UpdatedAt time.Time   `json:"updated_at"`
+	DocID     pgtype.UUID `json:"doc_id"`
+	ParentID  pgtype.UUID `json:"parent_id"`
+	RootID    pgtype.UUID `json:"root_id"`
+	Title     pgtype.Text `json:"title"`
+	Position  float64     `json:"position"`
+	CreatedBy pgtype.UUID `json:"created_by"`
 }
 
 type Channel struct {
