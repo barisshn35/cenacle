@@ -121,6 +121,7 @@ func FuzzPageMeta(f *testing.F) {
 		`<meta name="description" content="` + strings.Repeat("long ", 2000) + `"><meta property="og:image" content="/img.png">`,
 		`<head><meta property="og:image" content="//evil.example/x.png"><title>a</title><title>b</title>`,
 		"\xff\xfe<title>\xc3\x28</title>", "",
+		`<meta property="og:image" content="https://@">`,
 	} {
 		f.Add([]byte(s))
 	}

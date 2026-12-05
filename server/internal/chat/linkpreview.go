@@ -260,7 +260,8 @@ func pageMeta(page []byte, base *url.URL) linkMeta {
 	m.description = clip(m.description, 1000)
 	m.site = clip(m.site, 200)
 	if m.image != "" {
-		if u, err := base.Parse(strings.TrimSpace(m.image)); err == nil && (u.Scheme == "https" || u.Scheme == "http") {
+		if u, err := base.Parse(strings.TrimSpace(m.image)); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" {
+			u.User = nil
 			m.image = u.String()
 		} else {
 			m.image = ""
