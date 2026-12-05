@@ -8,6 +8,7 @@ import {
   instance,
   mockApi,
   mockMessage,
+  PEOPLE,
   SESSION,
   showActions,
   composerTool,
@@ -280,5 +281,154 @@ test.describe('administration', () => {
     await expect(run).toContainText('1 of 2');
     await run.getByRole('button', { name: /^Open/ }).click();
     await expect(page).toHaveURL(new RegExp(`/c/${GENERAL.id}`));
+  });
+
+  test('a playbook makes a channel per run, reminds of updates and asks for a retrospective', async ({
+    page,
+  }) => {
+    const api = await mockApi(page, { messages: [], admin: true });
+    await page.goto('/playbooks');
+    await page.getByRole('button', { name: 'New playbook' }).click();
+    const editor = page.getByRole('dialog', { name: 'New playbook' });
+    await editor.getByLabel('Name').fill('Incident');
+    await editor.getByLabel('Title of checklist 1').fill('Triage');
+    await editor.getByLabel('Items of checklist 1').fill('Page on-call\nTell support');
+    await editor.getByText('Who and when (optional)').click();
+    await editor
+      .getByLabel('Who does “Page on-call”')
+      .selectOption({ label: PEOPLE[1]!.display_name });
+    await editor.getByLabel('Hours after the start “Page on-call” is due').fill('0.5');
+    const settings = editor.getByTestId('playbook-settings');
+    await settings.getByRole('radio', { name: 'In a new private channel for each run' }).check();
+    await settings.getByRole('checkbox', { name: PEOPLE[1]!.display_name }).check();
+    await settings.getByLabel('Also post updates in').selectOption({ label: `#${GENERAL.name}` });
+    await settings
+      .getByLabel('Remind the owner of a status update')
+      .selectOption({ label: 'Every hour' });
+    await settings.getByLabel('Ask for a retrospective when a run is finished').check();
+    await settings.getByLabel('Retrospective template (Markdown)').fill('## What went well');
+    await settings.getByRole('button', { name: 'Add a metric' }).click();
+    await settings.getByLabel('Name of metric 1').fill('Time to resolve');
+    await settings.getByLabel('Kind of metric 1').selectOption('duration');
+    await settings.getByLabel('Target of metric 1').fill('60');
+    await page.mouse.move(0, 0);
+    await expectNoAxeViolations(page, '[role="dialog"]');
+    await editor.getByRole('button', { name: 'Save playbook' }).click();
+    await expect(page.getByTestId('playbook')).toContainText('Incident');
+    expect(api.playbooks[0]).toMatchObject({
+      checklists: [
+        {
+          title: 'Triage',
+          items: [
+            { title: 'Page on-call', assignee_id: PEOPLE[1]!.id, due_after_minutes: 30 },
+            { title: 'Tell support' },
+          ],
+        },
+      ],
+      settings: {
+        channel: 'private',
+        invite: [PEOPLE[1]!.id],
+        broadcast_channel_id: GENERAL.id,
+        update_every_minutes: 60,
+        retro: true,
+        retro_template: '## What went well',
+        metrics: [{ id: 'metric_1', name: 'Time to resolve', kind: 'duration', target: 60 }],
+      },
+    });
+    // Starting it asks for no channel: one is made for the run.
+    await page.getByRole('button', { name: 'Start run, Incident' }).click();
+    const start = page.getByRole('dialog', { name: /Start/ });
+    await expect(start).toContainText('The run gets a new private channel named after it.');
+    await expect(start.getByLabel('Channel')).toHaveCount(0);
+  });
+
+  test('a run is followed in full: updates, items with who and when, its timeline', async ({
+    page,
+  }) => {
+    await mockApi(page, { messages: [], admin: true });
+    const runId = '01a15e50-cccc-7000-8000-000000000002';
+    const run = {
+      id: runId,
+      playbook_id: '01a15e50-bbbb-7000-8000-000000000001',
+      channel_id: GENERAL.id,
+      name: 'Login slow',
+      owner: { id: SESSION.user.id, display_name: SESSION.user.display_name },
+      status: 'active',
+      summary: '',
+      has_retro: true,
+      next_update_at: new Date(Date.now() - 60_000).toISOString(),
+      checklists: [
+        {
+          title: 'Triage',
+          items: [
+            {
+              title: 'Page on-call',
+              description: '',
+              done_at: null,
+              done_by: null,
+              skipped: false,
+              assignee_id: null,
+              due_at: new Date(Date.now() - 3_600_000).toISOString(),
+            },
+          ],
+        },
+      ],
+      created_at: new Date(Date.now() - 7_200_000).toISOString(),
+      finished_at: null,
+    };
+    await page.route(`**/api/channels/${GENERAL.id}/runs`, (route) =>
+      route.fulfill({ json: { runs: [run] } }),
+    );
+    await page.route(`**/api/runs/${runId}`, (route) => route.fulfill({ json: run }));
+    const events = [
+      {
+        id: '01a15e50-dddd-7000-8000-000000000001',
+        kind: 'started',
+        user: { id: SESSION.user.id, display_name: SESSION.user.display_name },
+        text: 'Incident',
+        created_at: run.created_at,
+      },
+    ];
+    await page.route(`**/api/runs/${runId}/timeline`, (route) =>
+      route.fulfill({ json: { events } }),
+    );
+    let posted: unknown;
+    await page.route(`**/api/runs/${runId}/updates`, (route) => {
+      posted = route.request().postDataJSON();
+      run.summary = (posted as { text: string }).text;
+      return route.fulfill({ json: run });
+    });
+    let changed: unknown;
+    await page.route(`**/api/runs/${runId}/items`, (route) => {
+      changed = route.request().postDataJSON();
+      return route.fulfill({ json: run });
+    });
+    await page.goto(`/c/${GENERAL.id}`);
+    // The channel's details are open beside it on wide screens.
+    const open = page.getByRole('button', { name: 'Open Login slow' });
+    await open.waitFor({ timeout: 5000 }).catch(async () => {
+      await page.getByRole('button', { name: 'Channel details', exact: true }).click();
+    });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Login slow' });
+    await expect(dialog.getByRole('status').filter({ hasText: 'due' })).toHaveText(
+      'A status update is due.',
+    );
+    await expect(dialog.getByTestId('run-item')).toContainText('Late');
+    await expect(dialog.getByTestId('run-timeline')).toContainText(
+      'started the run from “Incident”',
+    );
+    await expect(dialog).toContainText('Written once the run is finished.');
+    await dialog.getByLabel('Write a status update').fill('Rolled back; watching.');
+    await dialog.getByRole('button', { name: 'Post update' }).click();
+    await expect.poll(() => posted).toEqual({ text: 'Rolled back; watching.' });
+    await dialog
+      .getByLabel('Who does “Page on-call”')
+      .selectOption({ label: SESSION.user.display_name });
+    await expect
+      .poll(() => changed)
+      .toEqual({ checklist: 0, item: 0, assignee_id: SESSION.user.id });
+    await page.mouse.move(0, 0);
+    await expectNoAxeViolations(page, '[role="dialog"]');
   });
 });

@@ -64,6 +64,7 @@ type Querier interface {
 	// it. An endpoint moves to another person only once its session has ended.
 	AddPushSubscription(ctx context.Context, arg AddPushSubscriptionParams) (int64, error)
 	AddReaction(ctx context.Context, arg AddReactionParams) (int64, error)
+	AddRunEvent(ctx context.Context, arg AddRunEventParams) error
 	AddWorkspaceMember(ctx context.Context, arg AddWorkspaceMemberParams) (int64, error)
 	AdminListBots(ctx context.Context) ([]AdminListBotsRow, error)
 	// AdminListUsers lists the installation's people by name, after a cursor,
@@ -143,6 +144,9 @@ type Querier interface {
 	// sender) who are away now and have not answered it automatically in this
 	// absence, and notes that they now have.
 	ClaimOutOfOfficeReplies(ctx context.Context, arg ClaimOutOfOfficeRepliesParams) ([]pgtype.UUID, error)
+	// ClaimRunReminders marks active runs whose status update is due and not yet
+	// reminded (in channels that are not archived) as reminded, and returns them.
+	ClaimRunReminders(ctx context.Context, rowLimit int32) ([]PlaybookRun, error)
 	// ClaimSocketDeliveries takes a connected bot's due deliveries for one attempt;
 	// one not acknowledged within a minute is sent again. What the bot may no
 	// longer get, or did not acknowledge after max_attempts, fails.
@@ -291,6 +295,8 @@ type Querier interface {
 	// ---------------------------------------------------------------- reports ---
 	CreateReport(ctx context.Context, arg CreateReportParams) (int64, error)
 	CreateRun(ctx context.Context, arg CreateRunParams) (PlaybookRun, error)
+	// CreateRunChannel makes a run's channel (ADR 0072); no row when the name is taken.
+	CreateRunChannel(ctx context.Context, arg CreateRunChannelParams) (Channel, error)
 	CreateScheduledMessage(ctx context.Context, arg CreateScheduledMessageParams) (ScheduledMessage, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	CreateSlashCommand(ctx context.Context, arg CreateSlashCommandParams) (SlashCommand, error)
@@ -920,6 +926,10 @@ type Querier interface {
 	ListReports(ctx context.Context, arg ListReportsParams) ([]ListReportsRow, error)
 	// ListRuledChannelsOfMember returns a member's channels of a workspace that have access rules.
 	ListRuledChannelsOfMember(ctx context.Context, arg ListRuledChannelsOfMemberParams) ([]Channel, error)
+	ListRunEvents(ctx context.Context, runID pgtype.UUID) ([]ListRunEventsRow, error)
+	// ListRunsWithDueItems lists active runs that have an item past due, for
+	// their assignees to be told (once per item).
+	ListRunsWithDueItems(ctx context.Context, rowLimit int32) ([]PlaybookRun, error)
 	// ListSaved returns the saved messages of a user in channels they belong to,
 	// newest first.
 	ListSaved(ctx context.Context, userID pgtype.UUID) ([]ListSavedRow, error)
@@ -1085,6 +1095,9 @@ type Querier interface {
 	// PeopleSharingChannels is everyone who is in a channel of the workspace with
 	// the person (what a guest may see of a workspace).
 	PeopleSharingChannels(ctx context.Context, arg PeopleSharingChannelsParams) ([]pgtype.UUID, error)
+	// PlaybookRunStats lists a playbook's runs in channels the user is in (the
+	// latest finished ones first) for its numbers.
+	PlaybookRunStats(ctx context.Context, arg PlaybookRunStatsParams) ([]PlaybookRunStatsRow, error)
 	// PruneAIRequests deletes up to row_limit records of AI requests from before the
 	// cut-off (CENACLE_AI_REQUEST_RETENTION), along the primary key like audit events.
 	PruneAIRequests(ctx context.Context, arg PruneAIRequestsParams) (int64, error)
@@ -1380,6 +1393,11 @@ type Querier interface {
 	SetReminderMessage(ctx context.Context, arg SetReminderMessageParams) error
 	SetRsvp(ctx context.Context, arg SetRsvpParams) error
 	SetRunChecklists(ctx context.Context, arg SetRunChecklistsParams) (PlaybookRun, error)
+	SetRunChecklistsAny(ctx context.Context, arg SetRunChecklistsAnyParams) error
+	SetRunOwner(ctx context.Context, arg SetRunOwnerParams) (PlaybookRun, error)
+	SetRunRetro(ctx context.Context, arg SetRunRetroParams) (PlaybookRun, error)
+	// SetRunSummary keeps an update as the run's summary and moves its next reminder on.
+	SetRunSummary(ctx context.Context, arg SetRunSummaryParams) (PlaybookRun, error)
 	SetSavedReminder(ctx context.Context, arg SetSavedReminderParams) error
 	// SetSearchTimeout limits the statements of the current transaction (in
 	// milliseconds); it ends with the transaction.

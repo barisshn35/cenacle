@@ -4851,6 +4851,25 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/playbooks/{playbook_id}/stats': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        playbook_id: string;
+      };
+      cookie?: never;
+    };
+    /** How a playbook's runs went (members of its workspace; runs of channels they are in) */
+    get: operations['getPlaybookStats'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/playbooks/{playbook_id}': {
     parameters: {
       query?: never;
@@ -5054,6 +5073,86 @@ export interface paths {
     head?: never;
     /** Make a member a manager of the group or not */
     patch: operations['setGroupManager'];
+    trace?: never;
+  };
+  '/api/runs/{run_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    /** A run (members of its channel) */
+    get: operations['getRun'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Give a run another owner (its owner and channel managers) */
+    patch: operations['updateRun'];
+    trace?: never;
+  };
+  '/api/runs/{run_id}/updates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Post a status update of an active run (people who can post in its channel)
+     * @description Posted in the run's channel and its broadcast channel in the writer's name; becomes the run's summary.
+     */
+    post: operations['postRunUpdate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/timeline': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    /** What happened in a run, oldest first (up to 500) */
+    get: operations['listRunTimeline'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/retrospective': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Write a finished run's retrospective and metrics (its owner and channel managers) */
+    put: operations['saveRunRetrospective'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/api/runs/{run_id}/items': {
@@ -7591,12 +7690,95 @@ export interface components {
       items: {
         title: string;
         description?: string;
+        /**
+         * Format: uuid
+         * @description Who the item goes to in each run (ADR 0072).
+         */
+        assignee_id?: string;
+        /** @description When it is due, after the run starts. */
+        due_after_minutes?: number;
       }[];
+    };
+    /** @description How a playbook's runs go (ADR 0072). */
+    PlaybookSettings: {
+      /**
+       * @description choose: a channel chosen when the run starts; public, private: a new channel per run.
+       * @enum {string}
+       */
+      channel?: 'choose' | 'public' | 'private';
+      /** @description Who a new run channel gets as members. */
+      invite?: string[];
+      /**
+       * Format: uuid
+       * @description A channel that also gets every status update.
+       */
+      broadcast_channel_id?: string;
+      /** @description Remind the owner of a status update this often (0: never; at least 15). */
+      update_every_minutes?: number;
+      /** @description Whether finished runs have a retrospective. */
+      retro?: boolean;
+      retro_template?: string;
+      metrics?: components['schemas']['PlaybookMetric'][];
+    };
+    PlaybookMetric: {
+      id: string;
+      name: string;
+      /**
+       * @description duration: in minutes.
+       * @enum {string}
+       */
+      kind: 'number' | 'duration' | 'amount';
+      /** Format: double */
+      target?: number;
+    };
+    PlaybookStats: {
+      runs: number;
+      active: number;
+      finished: number;
+      /**
+       * Format: double
+       * @description The average time from start to finish of finished runs.
+       */
+      average_minutes?: number;
+      metrics: components['schemas']['PlaybookMetricStats'][];
+    };
+    PlaybookMetricStats: {
+      id: string;
+      name: string;
+      /** @enum {string} */
+      kind: 'number' | 'duration' | 'amount';
+      /** Format: double */
+      target?: number;
+      /** Format: double */
+      average?: number;
+      /** @description How many of the last 50 finished runs have a value. */
+      count: number;
+    };
+    RunEvent: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      kind:
+        | 'started'
+        | 'update'
+        | 'item_done'
+        | 'item_undone'
+        | 'item_skipped'
+        | 'item_assigned'
+        | 'item_due'
+        | 'owner'
+        | 'finished'
+        | 'retro';
+      user?: components['schemas']['Author'];
+      text: string;
+      /** Format: date-time */
+      created_at: string;
     };
     PlaybookInput: {
       name: string;
       description?: string;
       checklists: components['schemas']['PlaybookChecklist'][];
+      settings?: components['schemas']['PlaybookSettings'];
     };
     Playbook: components['schemas']['PlaybookInput'] & {
       /** Format: uuid */
@@ -7621,6 +7803,37 @@ export interface components {
       created_at: string;
       /** Format: date-time */
       finished_at: string | null;
+      /** @description The latest status update. */
+      summary?: string;
+      /** Format: date-time */
+      summary_at?: string;
+      /** Format: uuid */
+      broadcast_channel_id?: string;
+      update_every_minutes?: number;
+      /**
+       * Format: date-time
+       * @description When the next status update is due.
+       */
+      next_update_at?: string;
+      /** @description The retrospective (Markdown). */
+      retro?: string;
+      /** Format: date-time */
+      retro_at?: string;
+      /** @description The playbook's template, while the run has no retrospective. */
+      retro_template?: string;
+      /** @description Whether the playbook asks for a retrospective. */
+      has_retro?: boolean;
+      metrics?: components['schemas']['RunMetric'][];
+    };
+    RunMetric: {
+      id: string;
+      name: string;
+      /** @enum {string} */
+      kind: 'number' | 'duration' | 'amount';
+      /** Format: double */
+      target?: number;
+      /** Format: double */
+      value?: number;
     };
     RunChecklist: {
       title: string;
@@ -7636,6 +7849,8 @@ export interface components {
       skipped: boolean;
       /** Format: uuid */
       assignee_id: string | null;
+      /** Format: date-time */
+      due_at?: string | null;
     };
     Problem: {
       type: string;
@@ -18694,6 +18909,31 @@ export interface operations {
       403: components['responses']['Problem'];
     };
   };
+  getPlaybookStats: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        playbook_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The numbers. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlaybookStats'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
   updatePlaybook: {
     parameters: {
       query?: never;
@@ -18759,8 +18999,11 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': {
-          /** Format: uuid */
-          channel_id: string;
+          /**
+           * Format: uuid
+           * @description The run's channel; none when the playbook makes one per run.
+           */
+          channel_id?: string;
           name: string;
         };
       };
@@ -19137,6 +19380,163 @@ export interface operations {
       409: components['responses']['Problem'];
     };
   };
+  getRun: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The run. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Run'];
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  updateRun: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          owner_id: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The run. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Run'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
+  postRunUpdate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          text: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The run. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Run'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+      429: components['responses']['Problem'];
+    };
+  };
+  listRunTimeline: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The timeline. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            events: components['schemas']['RunEvent'][];
+          };
+        };
+      };
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+    };
+  };
+  saveRunRetrospective: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          text: string;
+          /** @description Values by metric id. */
+          metrics?: {
+            [key: string]: number;
+          };
+        };
+      };
+    };
+    responses: {
+      /** @description The run. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Run'];
+        };
+      };
+      400: components['responses']['Problem'];
+      401: components['responses']['Problem'];
+      403: components['responses']['Problem'];
+      404: components['responses']['Problem'];
+      409: components['responses']['Problem'];
+    };
+  };
   updateRunItem: {
     parameters: {
       query?: never;
@@ -19155,6 +19555,13 @@ export interface operations {
           skipped?: boolean;
           /** Format: uuid */
           assignee_id?: string | null;
+          /**
+           * Format: date-time
+           * @description When the item is due.
+           */
+          due_at?: string;
+          /** @description Takes the due time off. */
+          clear_due?: boolean;
         };
       };
     };

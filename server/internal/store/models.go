@@ -1121,19 +1121,39 @@ type Playbook struct {
 	CreatedAt   time.Time          `json:"created_at"`
 	UpdatedAt   time.Time          `json:"updated_at"`
 	ArchivedAt  pgtype.Timestamptz `json:"archived_at"`
+	Settings    []byte             `json:"settings"`
 }
 
 type PlaybookRun struct {
-	ID          pgtype.UUID        `json:"id"`
-	PlaybookID  pgtype.UUID        `json:"playbook_id"`
-	WorkspaceID pgtype.UUID        `json:"workspace_id"`
-	ChannelID   pgtype.UUID        `json:"channel_id"`
-	Name        string             `json:"name"`
-	OwnerID     pgtype.UUID        `json:"owner_id"`
-	Checklists  []byte             `json:"checklists"`
-	Status      string             `json:"status"`
-	CreatedAt   time.Time          `json:"created_at"`
-	FinishedAt  pgtype.Timestamptz `json:"finished_at"`
+	ID                 pgtype.UUID        `json:"id"`
+	PlaybookID         pgtype.UUID        `json:"playbook_id"`
+	WorkspaceID        pgtype.UUID        `json:"workspace_id"`
+	ChannelID          pgtype.UUID        `json:"channel_id"`
+	Name               string             `json:"name"`
+	OwnerID            pgtype.UUID        `json:"owner_id"`
+	Checklists         []byte             `json:"checklists"`
+	Status             string             `json:"status"`
+	CreatedAt          time.Time          `json:"created_at"`
+	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	Summary            string             `json:"summary"`
+	SummaryAt          pgtype.Timestamptz `json:"summary_at"`
+	BroadcastChannelID pgtype.UUID        `json:"broadcast_channel_id"`
+	UpdateEveryMinutes int32              `json:"update_every_minutes"`
+	NextUpdateAt       pgtype.Timestamptz `json:"next_update_at"`
+	RemindedAt         pgtype.Timestamptz `json:"reminded_at"`
+	Retro              string             `json:"retro"`
+	RetroAt            pgtype.Timestamptz `json:"retro_at"`
+	Metrics            []byte             `json:"metrics"`
+	Plan               []byte             `json:"plan"`
+}
+
+type PlaybookRunEvent struct {
+	ID        pgtype.UUID `json:"id"`
+	RunID     pgtype.UUID `json:"run_id"`
+	Kind      string      `json:"kind"`
+	UserID    pgtype.UUID `json:"user_id"`
+	Text      string      `json:"text"`
+	CreatedAt time.Time   `json:"created_at"`
 }
 
 type Poll struct {

@@ -3,6 +3,7 @@
 package app_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"github.com/Cenacle-TR/cenacle/server/internal/api"
+	"github.com/Cenacle-TR/cenacle/server/internal/chat"
+	"github.com/Cenacle-TR/cenacle/server/internal/store"
 )
 
 func TestSlowModeAndTimeouts(t *testing.T) {
@@ -544,5 +547,124 @@ func TestPlaybooks(t *testing.T) {
 	}
 	if !started || !finished {
 		t.Errorf("channel messages: started %v finished %v", started, finished)
+	}
+}
+
+// Playbook runs with their own channel, updates, a timeline, reminders and a
+// retrospective (ADR 0072).
+func TestPlaybookRuns(t *testing.T) {
+	s := newStack(t, newShared(t), options{})
+	ctx := context.Background()
+	admin := s.admin()
+	ayse := s.user("sub-ayse", "Ayşe")
+	mert := s.user("sub-mert", "Mert")
+	general := s.general(ayse)
+	s.general(mert)
+	mertID := s.userID(mert)
+	path := "/api/workspaces/" + s.defaultWS + "/playbooks"
+	settings := map[string]any{"channel": "private", "invite": []string{mertID, s.userID(ayse)}, "broadcast_channel_id": general,
+		"update_every_minutes": 30, "retro": true, "retro_template": "## What went well",
+		"metrics": []map[string]any{{"id": "ttr", "name": "Time to resolve", "kind": "duration", "target": 60}}}
+	body := map[string]any{"name": "Incident", "settings": settings, "checklists": []map[string]any{
+		{"title": "Triage", "items": []map[string]any{{"title": "Page on-call", "assignee_id": mertID, "due_after_minutes": 30}, {"title": "Tell support"}}},
+	}}
+	for i, bad := range []map[string]any{{"update_every_minutes": 5}, {"channel": "elsewhere"}, {"retro": true, "metrics": []map[string]any{{"id": "x", "name": "X", "kind": "speed"}}}} {
+		b := map[string]any{"name": "B", "settings": bad, "checklists": body["checklists"]}
+		if status, _ := problemCode(t, s, http.MethodPost, path, admin, b); status != http.StatusBadRequest {
+			t.Errorf("bad settings %d = %d", i, status)
+		}
+	}
+	var pb api.Playbook
+	if res := s.call(http.MethodPost, path, admin, body, &pb); res.StatusCode != http.StatusCreated || pb.Settings == nil {
+		t.Fatalf("playbook = %d", res.StatusCode)
+	}
+	runs := "/api/playbooks/" + pb.Id.String() + "/runs"
+
+	// Each run gets its own private channel, with the people to invite.
+	var run, second api.Run
+	// Members do not create channels here: such a playbook is theirs to run only if they may.
+	if status, _ := problemCode(t, s, http.MethodPost, runs, ayse, map[string]any{"name": "Outage"}); status != http.StatusForbidden {
+		t.Errorf("member makes a run channel = %d", status)
+	}
+	if res := s.call(http.MethodPost, runs, admin, map[string]any{"name": "Outage"}, &run); res.StatusCode != http.StatusCreated {
+		t.Fatalf("run = %d", res.StatusCode)
+	}
+	s.call(http.MethodPost, runs, admin, map[string]any{"name": "Outage"}, &second)
+	if s.count(`SELECT count(*) FROM channels WHERE id = $1 AND name = 'Outage' AND visibility = 'private'`, run.ChannelId.String()) != 1 ||
+		s.count(`SELECT count(*) FROM channels WHERE id = $1 AND name = 'Outage (2)'`, second.ChannelId.String()) != 1 ||
+		s.count(`SELECT count(*) FROM channel_members WHERE channel_id = $1`, run.ChannelId.String()) != 3 {
+		t.Errorf("run channels are not as asked")
+	}
+	item := run.Checklists[0].Items[0]
+	if item.AssigneeId == nil || item.AssigneeId.String() != mertID || item.DueAt == nil || run.HasRetro == nil || !*run.HasRetro || run.NextUpdateAt == nil {
+		t.Errorf("run = %+v item = %+v", run, item)
+	}
+
+	// An update: the run's summary, its channel and the broadcast channel.
+	one := "/api/runs/" + run.Id.String()
+	if res := s.call(http.MethodPost, one+"/updates", mert, map[string]any{"text": "Database back, watching @all"}, &run); res.StatusCode != http.StatusOK ||
+		run.Summary == nil || *run.Summary != "Database back, watching @all" {
+		t.Fatalf("update = %d %+v", res.StatusCode, run.Summary)
+	}
+	if s.botMessages("**Outage**: update by Mert") != 1 {
+		t.Errorf("broadcast copies = %d", s.botMessages("**Outage**: update by Mert"))
+	}
+
+	// Reminders: the owner once per due update; the assignee once per item past due.
+	if _, err := s.pool.Exec(ctx, "UPDATE playbook_runs SET next_update_at = now() - interval '1 minute' WHERE id = $1", run.Id.String()); err != nil {
+		t.Fatal(err)
+	}
+	s.call(http.MethodPatch, one+"/items", ayse, map[string]any{"checklist": 0, "item": 0, "due_at": time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)}, nil)
+	reminders := &chat.RunReminders{DB: s.pool, Queries: store.New(s.pool)}
+	for range 2 {
+		if _, err := reminders.Run(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.botMessages("status update on **Outage** is due") != 1 || s.botMessages("“Page on-call” in **Outage** is past due") != 1 {
+		t.Errorf("reminders: update %d, due %d", s.botMessages("status update on **Outage** is due"), s.botMessages("in **Outage** is past due"))
+	}
+
+	// Owners are people in the run's channel.
+	var outsider = s.user("sub-zeynep", "Zeynep")
+	s.general(outsider)
+	if status, _ := problemCode(t, s, http.MethodPatch, one, admin, map[string]any{"owner_id": s.userID(outsider)}); status != http.StatusBadRequest {
+		t.Errorf("owner outside the channel = %d", status)
+	}
+	if res := s.call(http.MethodPatch, one, admin, map[string]any{"owner_id": mertID}, &run); res.StatusCode != http.StatusOK || run.Owner.DisplayName != "Mert" {
+		t.Errorf("new owner = %d", res.StatusCode)
+	}
+	s.call(http.MethodPatch, one+"/items", mert, map[string]any{"checklist": 0, "item": 0, "done": true}, nil)
+
+	// The retrospective comes after the run.
+	retro := map[string]any{"text": "## What went well\n\nFast paging.", "metrics": map[string]float64{"ttr": 45}}
+	if status, code := problemCode(t, s, http.MethodPut, one+"/retrospective", admin, retro); status != http.StatusConflict || code != "run_active" {
+		t.Errorf("retro of an active run = %d %s", status, code)
+	}
+	s.call(http.MethodPost, one+"/finish", mert, nil, nil)
+	if status, _ := problemCode(t, s, http.MethodPut, one+"/retrospective", admin, map[string]any{"text": "x", "metrics": map[string]float64{"speed": 1}}); status != http.StatusBadRequest {
+		t.Errorf("unknown metric = %d", status)
+	}
+	if status, _ := problemCode(t, s, http.MethodPut, one+"/retrospective", ayse, retro); status != http.StatusForbidden {
+		t.Errorf("retro by a member = %d", status)
+	}
+	if res := s.call(http.MethodPut, one+"/retrospective", admin, retro, &run); res.StatusCode != http.StatusOK || run.Retro == nil || run.RetroAt == nil ||
+		(*run.Metrics)[0].Value == nil || *(*run.Metrics)[0].Value != 45 {
+		t.Fatalf("retro = %d %+v", res.StatusCode, run)
+	}
+	var timeline struct{ Events []api.RunEvent }
+	s.call(http.MethodGet, one+"/timeline", mert, nil, &timeline)
+	kinds := []string{}
+	for _, e := range timeline.Events {
+		kinds = append(kinds, string(e.Kind))
+	}
+	if strings.Join(kinds, ",") != "started,update,item_due,owner,item_done,finished,retro" {
+		t.Errorf("timeline = %v", kinds)
+	}
+	var stats api.PlaybookStats
+	s.call(http.MethodGet, "/api/playbooks/"+pb.Id.String()+"/stats", ayse, nil, &stats)
+	if stats.Runs != 2 || stats.Finished != 1 || stats.Active != 1 || stats.AverageMinutes == nil || len(stats.Metrics) != 1 ||
+		stats.Metrics[0].Count != 1 || *stats.Metrics[0].Average != 45 {
+		t.Errorf("stats = %+v", stats)
 	}
 }

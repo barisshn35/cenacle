@@ -27,6 +27,8 @@ import { channelsQuery } from '../chat/data';
 import { ChannelIcon } from '../chat/channel-icon';
 import { UserAvatar } from '../profile/avatar';
 import { dateLocale } from '../../i18n/time-format';
+import { workspaceMembersQuery } from '../chat/workspaces';
+import { PlaybookStatsDialog, RunDialog } from './playbook-runs';
 import {
   applyRun,
   archivePlaybook,
@@ -60,6 +62,7 @@ export function PlaybooksList() {
   const runsQueryData = useQuery(workspaceRunsQuery(ws.id)).data ?? [];
   const [editing, setEditing] = useState<Playbook | 'new' | null>(null);
   const [starting, setStarting] = useState<Playbook | null>(null);
+  const [stats, setStats] = useState<Playbook | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['playbooks', ws.id] });
   const archive = useMutation({
     mutationFn: (p: Playbook) => archivePlaybook(p.id),
@@ -83,6 +86,14 @@ export function PlaybooksList() {
       >
         <PlayIcon strokeWidth={1.75} />
         {t('community.playbooks.start')}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label={t('community.runs.statsNamed', { name: p.name })}
+        onClick={() => setStats(p)}
+      >
+        {t('community.runs.stats')}
       </Button>
       {ws.admin && (
         <>
@@ -305,6 +316,7 @@ export function PlaybooksList() {
           }}
         />
       )}
+      {stats && <PlaybookStatsDialog playbook={stats} onClose={() => setStats(null)} />}
       {starting && ws.id && (
         <StartRunDialog workspaceId={ws.id} playbook={starting} onClose={() => setStarting(null)} />
       )}
@@ -313,6 +325,30 @@ export function PlaybooksList() {
 }
 
 type Draft = { title: string; items: string };
+/** An item's default assignee and due time (minutes after the run starts), by checklist and title. */
+type ItemMeta = Record<string, { assignee?: string; due?: number }>;
+type MetricDraft = {
+  id: string;
+  name: string;
+  kind: 'number' | 'duration' | 'amount';
+  target: string;
+};
+
+const REMIND_EVERY = [0, 30, 60, 120, 240, 480, 1440] as const;
+
+/** A metric's id from its name, unique among the others. */
+function metricId(name: string, taken: string[]): string {
+  const base =
+    name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 28) || 'metric';
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}_${n}`;
+  return id;
+}
 
 function PlaybookEditor({
   workspaceId,
@@ -333,19 +369,82 @@ function PlaybookEditor({
       items: c.items.map((i) => i.title).join('\n'),
     })) ?? [{ title: '', items: '' }],
   );
+  const [meta, setMeta] = useState<ItemMeta[]>(
+    playbook?.checklists.map((c) =>
+      Object.fromEntries(
+        c.items.map((i) => [i.title, { assignee: i.assignee_id, due: i.due_after_minutes }]),
+      ),
+    ) ?? [{}],
+  );
+  const settings = playbook?.settings ?? {};
+  const [runChannel, setRunChannel] = useState(settings.channel ?? 'choose');
+  const [invite, setInvite] = useState<string[]>(settings.invite ?? []);
+  const [broadcast, setBroadcast] = useState(settings.broadcast_channel_id ?? '');
+  const [every, setEvery] = useState(settings.update_every_minutes ?? 0);
+  const [retro, setRetro] = useState(settings.retro ?? false);
+  const [template, setTemplate] = useState(settings.retro_template ?? '');
+  const [metrics, setMetrics] = useState<MetricDraft[]>(
+    (settings.metrics ?? []).map((m) => ({
+      ...m,
+      target: m.target !== undefined ? String(m.target) : '',
+    })),
+  );
+  const people = (useQuery(workspaceMembersQuery(workspaceId)).data ?? [])
+    .filter((m) => !m.user.is_bot)
+    .map((m) => m.user);
+  const channels = (useQuery(channelsQuery).data ?? []).filter(
+    (c) =>
+      c.workspace_id === workspaceId && c.kind !== 'direct' && c.kind !== 'group' && !c.encrypted,
+  );
+  const itemTitles = (l: Draft) =>
+    l.items
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean);
+  const setItemMeta = (i: number, title: string, p: { assignee?: string; due?: number }) =>
+    setMeta((cur) => {
+      const next = [...cur];
+      next[i] = { ...(next[i] ?? {}), [title]: { ...(next[i]?.[title] ?? {}), ...p } };
+      return next;
+    });
   const save = useMutation({
     mutationFn: () => {
       const body: PlaybookInput = {
         name: name.trim(),
         description: description.trim(),
-        checklists: lists.map((l) => ({
+        checklists: lists.map((l, i) => ({
           title: l.title.trim(),
-          items: l.items
-            .split('\n')
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .map((title) => ({ title })),
+          items: itemTitles(l).map((title) => {
+            const m = meta[i]?.[title];
+            return {
+              title,
+              ...(m?.assignee ? { assignee_id: m.assignee } : {}),
+              ...(m?.due ? { due_after_minutes: m.due } : {}),
+            };
+          }),
         })),
+        settings: {
+          channel: runChannel,
+          ...(runChannel !== 'choose' ? { invite } : {}),
+          ...(broadcast ? { broadcast_channel_id: broadcast } : {}),
+          update_every_minutes: every,
+          retro,
+          ...(retro
+            ? {
+                retro_template: template,
+                metrics: metrics
+                  .filter((m) => m.name.trim())
+                  .map((m) => ({
+                    id: m.id,
+                    name: m.name.trim(),
+                    kind: m.kind,
+                    ...(m.target.trim() && Number.isFinite(Number(m.target))
+                      ? { target: Number(m.target) }
+                      : {}),
+                  })),
+              }
+            : {}),
+        },
       };
       return playbook ? updatePlaybook(playbook.id, body) : createPlaybook(workspaceId, body);
     },
@@ -415,13 +514,64 @@ function PlaybookEditor({
                 }
                 className={areaClass}
               />
+              {itemTitles(l).length > 0 && (
+                <details className="rounded-md border border-border p-2 text-sm">
+                  <summary className="min-h-target cursor-pointer py-1">
+                    {t('community.runs.itemDefaults')}
+                  </summary>
+                  <div className="grid gap-2 pt-2">
+                    {itemTitles(l).map((title) => (
+                      <div
+                        key={title}
+                        className="grid items-center gap-2 sm:grid-cols-[1fr_10rem_7rem]"
+                      >
+                        <span className="truncate">{title}</span>
+                        <select
+                          aria-label={t('community.runs.assignee', { item: title })}
+                          className={selectClass}
+                          value={meta[i]?.[title]?.assignee ?? ''}
+                          onChange={(e) =>
+                            setItemMeta(i, title, { assignee: e.target.value || undefined })
+                          }
+                        >
+                          <option value="">{t('community.runs.nobody')}</option>
+                          {people.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.display_name}
+                            </option>
+                          ))}
+                        </select>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={720}
+                          step="0.5"
+                          aria-label={t('community.runs.dueHours', { item: title })}
+                          placeholder={t('community.runs.hours')}
+                          value={meta[i]?.[title]?.due ? String(meta[i]![title]!.due! / 60) : ''}
+                          onChange={(e) =>
+                            setItemMeta(i, title, {
+                              due: e.target.value
+                                ? Math.round(Number(e.target.value) * 60) || undefined
+                                : undefined,
+                            })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
               {lists.length > 1 && (
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
                   className="self-start"
-                  onClick={() => setLists(lists.filter((_, j) => j !== i))}
+                  onClick={() => {
+                    setLists(lists.filter((_, j) => j !== i));
+                    setMeta(meta.filter((_, j) => j !== i));
+                  }}
                 >
                   <Trash2Icon strokeWidth={1.75} />
                   {t('community.playbooks.removeChecklist')}
@@ -435,12 +585,203 @@ function PlaybookEditor({
               size="sm"
               variant="outline"
               className="self-start"
-              onClick={() => setLists([...lists, { title: '', items: '' }])}
+              onClick={() => {
+                setLists([...lists, { title: '', items: '' }]);
+                setMeta([...meta, {}]);
+              }}
             >
               <PlusIcon strokeWidth={1.75} />
               {t('community.playbooks.addChecklist')}
             </Button>
           )}
+          <fieldset
+            className="flex flex-col gap-3 rounded-lg border p-3"
+            data-testid="playbook-settings"
+          >
+            <legend className="px-1 text-sm font-medium">{t('community.runs.settings')}</legend>
+            <fieldset className="grid gap-1">
+              <legend className="mb-1 text-sm">{t('community.runs.where')}</legend>
+              {(['choose', 'private', 'public'] as const).map((v) => (
+                <label key={v} className="flex min-h-target items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="run-channel"
+                    className="size-4 accent-primary"
+                    checked={runChannel === v}
+                    onChange={() => setRunChannel(v)}
+                  />
+                  {t(`community.runs.channel_${v}`)}
+                </label>
+              ))}
+            </fieldset>
+            {runChannel !== 'choose' && (
+              <fieldset className="grid gap-1">
+                <legend className="mb-1 text-sm">{t('community.runs.invite')}</legend>
+                <div className="max-h-36 overflow-y-auto rounded-lg border p-2">
+                  {people.map((u) => (
+                    <label key={u.id} className="flex min-h-target items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        checked={invite.includes(u.id)}
+                        disabled={!invite.includes(u.id) && invite.length >= 50}
+                        onChange={(e) =>
+                          setInvite((cur) =>
+                            e.target.checked ? [...cur, u.id] : cur.filter((x) => x !== u.id),
+                          )
+                        }
+                      />
+                      {u.display_name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-1">
+                <Label htmlFor={`${ids.name}-broadcast`}>{t('community.runs.broadcast')}</Label>
+                <select
+                  id={`${ids.name}-broadcast`}
+                  className={selectClass}
+                  value={broadcast}
+                  onChange={(e) => setBroadcast(e.target.value)}
+                >
+                  <option value="">{t('community.runs.noBroadcast')}</option>
+                  {channels.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      #{c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor={`${ids.name}-every`}>{t('community.runs.remind')}</Label>
+                <select
+                  id={`${ids.name}-every`}
+                  className={selectClass}
+                  value={every}
+                  onChange={(e) => setEvery(Number(e.target.value))}
+                >
+                  {REMIND_EVERY.map((m) => (
+                    <option key={m} value={m}>
+                      {m === 0
+                        ? t('community.runs.never')
+                        : m < 60
+                          ? t('community.runs.everyMinutes', { count: m })
+                          : t('community.runs.everyHours', { count: m / 60 })}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <label className="flex min-h-target items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={retro}
+                onChange={(e) => setRetro(e.target.checked)}
+              />
+              {t('community.runs.retroToggle')}
+            </label>
+            {retro && (
+              <>
+                <div className="grid gap-1">
+                  <Label htmlFor={`${ids.name}-template`}>{t('community.runs.template')}</Label>
+                  <textarea
+                    id={`${ids.name}-template`}
+                    rows={4}
+                    maxLength={20000}
+                    value={template}
+                    onChange={(e) => setTemplate(e.target.value)}
+                    className={areaClass}
+                  />
+                </div>
+                <fieldset className="grid gap-2">
+                  <legend className="mb-1 text-sm">{t('community.runs.metrics')}</legend>
+                  {metrics.map((m, i) => (
+                    <div
+                      key={i}
+                      className="grid items-center gap-2 sm:grid-cols-[1fr_8rem_6rem_auto]"
+                    >
+                      <Input
+                        aria-label={t('community.runs.metricName', { n: i + 1 })}
+                        value={m.name}
+                        maxLength={80}
+                        onChange={(e) =>
+                          setMetrics((cur) =>
+                            cur.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)),
+                          )
+                        }
+                      />
+                      <select
+                        aria-label={t('community.runs.metricKind', { n: i + 1 })}
+                        className={selectClass}
+                        value={m.kind}
+                        onChange={(e) =>
+                          setMetrics((cur) =>
+                            cur.map((x, j) =>
+                              j === i ? { ...x, kind: e.target.value as MetricDraft['kind'] } : x,
+                            ),
+                          )
+                        }
+                      >
+                        {(['number', 'duration', 'amount'] as const).map((k) => (
+                          <option key={k} value={k}>
+                            {t(`community.runs.kind_${k}`)}
+                          </option>
+                        ))}
+                      </select>
+                      <Input
+                        aria-label={t('community.runs.metricTarget', { n: i + 1 })}
+                        inputMode="decimal"
+                        placeholder={t('community.runs.targetPlaceholder')}
+                        value={m.target}
+                        onChange={(e) =>
+                          setMetrics((cur) =>
+                            cur.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)),
+                          )
+                        }
+                      />
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={t('community.runs.removeMetric', { n: i + 1 })}
+                        onClick={() => setMetrics((cur) => cur.filter((_, j) => j !== i))}
+                      >
+                        <Trash2Icon strokeWidth={1.75} />
+                      </Button>
+                    </div>
+                  ))}
+                  {metrics.length < 4 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="self-start"
+                      onClick={() =>
+                        setMetrics((cur) => [
+                          ...cur,
+                          {
+                            id: metricId(
+                              `metric ${cur.length + 1}`,
+                              cur.map((x) => x.id),
+                            ),
+                            name: '',
+                            kind: 'number',
+                            target: '',
+                          },
+                        ])
+                      }
+                    >
+                      <PlusIcon strokeWidth={1.75} />
+                      {t('community.runs.addMetric')}
+                    </Button>
+                  )}
+                </fieldset>
+              </>
+            )}
+          </fieldset>
           <DialogFooter>
             <Button type="submit" disabled={save.isPending || !name.trim()}>
               {t('community.playbooks.save')}
@@ -471,8 +812,10 @@ function StartRunDialog({
   );
   const [name, setName] = useState(playbook.name);
   const [channel, setChannel] = useState(channels[0]?.id ?? '');
+  // The playbook may make a channel for each run.
+  const own = playbook.settings?.channel === 'public' || playbook.settings?.channel === 'private';
   const start = useMutation({
-    mutationFn: () => startRun(playbook.id, channel, name.trim()),
+    mutationFn: () => startRun(playbook.id, own ? null : channel, name.trim()),
     onSuccess: (run) => {
       applyRun(queryClient, run);
       void queryClient.invalidateQueries({ queryKey: ['runs', run.channel_id] });
@@ -495,7 +838,7 @@ function StartRunDialog({
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (name.trim() && channel) start.mutate();
+            if (name.trim() && (own || channel)) start.mutate();
           }}
         >
           <div className="grid gap-1">
@@ -507,23 +850,29 @@ function StartRunDialog({
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <div className="grid gap-1">
-            <Label htmlFor={ids.channel}>{t('community.playbooks.channel')}</Label>
-            <select
-              id={ids.channel}
-              className={selectClass}
-              value={channel}
-              onChange={(e) => setChannel(e.target.value)}
-            >
-              {channels.map((c) => (
-                <option key={c.id} value={c.id}>
-                  #{c.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {own ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t(`community.runs.ownChannel_${playbook.settings?.channel}`)}
+            </p>
+          ) : (
+            <div className="grid gap-1">
+              <Label htmlFor={ids.channel}>{t('community.playbooks.channel')}</Label>
+              <select
+                id={ids.channel}
+                className={selectClass}
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
+              >
+                {channels.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    #{c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <DialogFooter>
-            <Button type="submit" disabled={start.isPending || !name.trim() || !channel}>
+            <Button type="submit" disabled={start.isPending || !name.trim() || (!own && !channel)}>
               {t('community.playbooks.start')}
             </Button>
           </DialogFooter>
@@ -537,6 +886,8 @@ function StartRunDialog({
 export function RunsSection({ channelId, canPost }: { channelId: string; canPost: boolean }) {
   const { t } = useTranslation();
   const runs = useQuery(channelRunsQuery(channelId));
+  const channel = useQuery(channelsQuery).data?.find((c) => c.id === channelId);
+  const [opened, setOpened] = useState<string | null>(null);
   const list = runs.data ?? [];
   if (list.length === 0) return null;
   return (
@@ -545,13 +896,20 @@ export function RunsSection({ channelId, canPost }: { channelId: string; canPost
         {t('community.playbooks.runs')}
       </h3>
       {list.map((r) => (
-        <RunCard key={r.id} run={r} canPost={canPost} />
+        <RunCard key={r.id} run={r} canPost={canPost} onOpen={() => setOpened(r.id)} />
       ))}
+      {opened && (
+        <RunDialog
+          runId={opened}
+          channel={{ id: channelId, can_post: canPost, can_manage: channel?.can_manage ?? false }}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </section>
   );
 }
 
-function RunCard({ run, canPost }: { run: Run; canPost: boolean }) {
+function RunCard({ run, canPost, onOpen }: { run: Run; canPost: boolean; onOpen: () => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(run.status === 'active');
@@ -618,17 +976,29 @@ function RunCard({ run, canPost }: { run: Run; canPost: boolean }) {
               ))}
             </fieldset>
           ))}
-          {active && canPost && (
+          {run.summary && (
+            <p className="line-clamp-2 text-xs text-muted-foreground">{run.summary}</p>
+          )}
+          <div className="flex flex-wrap gap-1.5">
             <Button
               size="sm"
               variant="outline"
-              className="self-start"
-              disabled={finish.isPending}
-              onClick={() => finish.mutate()}
+              aria-label={t('community.runs.openNamed', { name: run.name })}
+              onClick={onOpen}
             >
-              {t('community.playbooks.finish')}
+              {t('community.runs.open')}
             </Button>
-          )}
+            {active && canPost && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={finish.isPending}
+                onClick={() => finish.mutate()}
+              >
+                {t('community.playbooks.finish')}
+              </Button>
+            )}
+          </div>
         </>
       )}
     </div>

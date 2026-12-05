@@ -284,6 +284,16 @@ type MeetingsArgs struct{}
 // Kind implements river.JobArgs.
 func (MeetingsArgs) Kind() string { return "meetings" }
 
+// RunRemindersArgs tells playbook runs' owners of due status updates and
+// assignees of items past due (ADR 0072).
+type RunRemindersArgs struct{}
+
+// Kind implements river.JobArgs.
+func (RunRemindersArgs) Kind() string { return "run_reminders" }
+
+// RunRemindersInterval is how often due status updates and items are looked for.
+var RunRemindersInterval = time.Minute
+
 // PruneDocVersionsArgs deletes old versions of shared documents.
 type PruneDocVersionsArgs struct{}
 
@@ -439,6 +449,8 @@ type Deps struct {
 	Email Runner
 	// Reminders is optional (reminders of urgent messages).
 	Reminders Runner
+	// RunReminders is optional (playbook runs' updates and items, ADR 0072).
+	RunReminders Runner
 	// Meetings is optional (meeting reminders and e-mails).
 	Meetings Runner
 	// Semantic is optional (the index of semantic search).
@@ -522,6 +534,10 @@ func NewClient(pool *pgxpool.Pool, d Deps) (*river.Client[pgx.Tx], error) {
 	if d.Feeds != nil {
 		river.AddWorker(workers, &runnerWorker[ReadFeedsArgs]{r: d.Feeds, what: "feed items posted", log: d.Log})
 		jobs = append(jobs, periodic(FeedsInterval, ReadFeedsArgs{}))
+	}
+	if d.RunReminders != nil {
+		river.AddWorker(workers, &runnerWorker[RunRemindersArgs]{r: d.RunReminders, what: "run reminders sent", log: d.Log})
+		jobs = append(jobs, periodic(RunRemindersInterval, RunRemindersArgs{}))
 	}
 	if d.Reminders != nil {
 		river.AddWorker(workers, &runnerWorker[SendRemindersArgs]{r: d.Reminders, what: "reminders sent", log: d.Log})

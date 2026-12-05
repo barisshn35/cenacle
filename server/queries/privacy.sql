@@ -200,6 +200,7 @@ UNION ALL SELECT 'edited_canvas', to_jsonb(c) FROM canvases c WHERE c.updated_by
 UNION ALL SELECT 'created_canvas_template', to_jsonb(k) FROM canvas_templates k WHERE k.created_by = @user_id
 UNION ALL SELECT 'list_row_comment', to_jsonb(k) FROM list_item_comments k WHERE k.author_id = @user_id
 UNION ALL SELECT 'created_list_view', to_jsonb(v) FROM list_views v WHERE v.created_by = @user_id
+UNION ALL SELECT 'playbook_run_event', to_jsonb(e) FROM playbook_run_events e WHERE e.user_id = @user_id
 UNION ALL SELECT 'canvas_comment', to_jsonb(k) - 'anchor' FROM canvas_comments k WHERE k.author_id = @user_id
 UNION ALL SELECT 'shared_document_version', to_jsonb(v) - 'state' FROM doc_versions v WHERE v.created_by = @user_id
 UNION ALL SELECT 'dlp_incident', to_jsonb(i) FROM dlp_incidents i WHERE i.user_id = @user_id

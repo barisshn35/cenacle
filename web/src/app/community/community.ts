@@ -17,6 +17,9 @@ export type Terms = components['schemas']['Terms'];
 export type Playbook = components['schemas']['Playbook'];
 export type PlaybookInput = components['schemas']['PlaybookInput'];
 export type Run = components['schemas']['Run'];
+export type RunEvent = components['schemas']['RunEvent'];
+export type PlaybookSettings = components['schemas']['PlaybookSettings'];
+export type PlaybookStats = components['schemas']['PlaybookStats'];
 
 const json = (body: unknown, method: string): RequestInit => ({
   method,
@@ -183,8 +186,36 @@ export const updatePlaybook = (id: string, p: PlaybookInput) =>
 export const archivePlaybook = (id: string) =>
   apiFetch<void>(`/api/playbooks/${id}`, { method: 'DELETE' });
 
-export const startRun = (playbookId: string, channelId: string, name: string) =>
-  apiFetch<Run>(`/api/playbooks/${playbookId}/runs`, json({ channel_id: channelId, name }, 'POST'));
+export const startRun = (playbookId: string, channelId: string | null, name: string) =>
+  apiFetch<Run>(
+    `/api/playbooks/${playbookId}/runs`,
+    json(channelId ? { channel_id: channelId, name } : { name }, 'POST'),
+  );
+
+// --- runs with updates, a timeline and a retrospective (ADR 0072) -------------------
+
+export const runQuery = (runId: string) =>
+  queryOptions({
+    queryKey: ['run', runId],
+    queryFn: () => apiFetch<Run>(`/api/runs/${runId}`),
+  });
+export const runTimelineQuery = (runId: string) =>
+  queryOptions({
+    queryKey: ['run-timeline', runId],
+    queryFn: () =>
+      apiFetch<{ events: RunEvent[] }>(`/api/runs/${runId}/timeline`).then((r) => r.events),
+  });
+export const postRunUpdate = (runId: string, text: string) =>
+  apiFetch<Run>(`/api/runs/${runId}/updates`, json({ text }, 'POST'));
+export const setRunOwner = (runId: string, ownerId: string) =>
+  apiFetch<Run>(`/api/runs/${runId}`, json({ owner_id: ownerId }, 'PATCH'));
+export const saveRetrospective = (runId: string, text: string, metrics: Record<string, number>) =>
+  apiFetch<Run>(`/api/runs/${runId}/retrospective`, json({ text, metrics }, 'PUT'));
+export const playbookStatsQuery = (playbookId: string) =>
+  queryOptions({
+    queryKey: ['playbook-stats', playbookId],
+    queryFn: () => apiFetch<PlaybookStats>(`/api/playbooks/${playbookId}/stats`),
+  });
 export const channelRunsQuery = (channelId: string) =>
   queryOptions({
     queryKey: ['runs', channelId],
@@ -206,6 +237,8 @@ export const updateRunItem = (
     done?: boolean;
     skipped?: boolean;
     assignee_id?: string | null;
+    due_at?: string;
+    clear_due?: boolean;
   },
 ) => apiFetch<Run>(`/api/runs/${runId}/items`, json(change, 'PATCH'));
 export const finishRun = (runId: string) =>
@@ -220,6 +253,8 @@ export function applyRun(queryClient: QueryClient, run: Run): void {
         : [run, ...list]
       : list,
   );
+  queryClient.setQueryData<Run>(['run', run.id], (old) => (old ? run : old));
+  void queryClient.invalidateQueries({ queryKey: ['run-timeline', run.id] });
   // The workspace's list of runs in progress follows on its next look.
   void queryClient.invalidateQueries({ queryKey: ['runs', 'workspace'] });
 }

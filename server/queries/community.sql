@@ -225,12 +225,12 @@ ORDER BY lower(p.name);
 SELECT * FROM playbooks WHERE id = @id AND archived_at IS NULL;
 
 -- name: CreatePlaybook :one
-INSERT INTO playbooks (workspace_id, name, description, checklists, created_by)
-VALUES (@workspace_id, @name, @description, @checklists, @created_by)
+INSERT INTO playbooks (workspace_id, name, description, checklists, created_by, settings)
+VALUES (@workspace_id, @name, @description, @checklists, @created_by, @settings)
 RETURNING *;
 
 -- name: UpdatePlaybook :one
-UPDATE playbooks SET name = @name, description = @description, checklists = @checklists, updated_at = now()
+UPDATE playbooks SET name = @name, description = @description, checklists = @checklists, settings = @settings, updated_at = now()
 WHERE id = @id AND archived_at IS NULL
 RETURNING *;
 
@@ -241,9 +241,74 @@ UPDATE playbooks SET archived_at = now() WHERE id = @id AND archived_at IS NULL;
 SELECT count(*)::int FROM playbook_runs WHERE playbook_id = @playbook_id AND status = 'active';
 
 -- name: CreateRun :one
-INSERT INTO playbook_runs (playbook_id, workspace_id, channel_id, name, owner_id, checklists)
-VALUES (@playbook_id, @workspace_id, @channel_id, @name, @owner_id, @checklists)
+INSERT INTO playbook_runs (playbook_id, workspace_id, channel_id, name, owner_id, checklists,
+    broadcast_channel_id, update_every_minutes, next_update_at, plan)
+VALUES (@playbook_id, @workspace_id, @channel_id, @name, @owner_id, @checklists,
+    sqlc.narg(broadcast_channel_id), @update_every_minutes, sqlc.narg(next_update_at), @plan)
 RETURNING *;
+
+-- name: SetRunSummary :one
+-- SetRunSummary keeps an update as the run's summary and moves its next reminder on.
+UPDATE playbook_runs SET summary = @summary, summary_at = now(),
+    next_update_at = CASE WHEN update_every_minutes > 0 THEN now() + make_interval(mins => update_every_minutes) END
+WHERE id = @id AND status = 'active'
+RETURNING *;
+
+-- name: SetRunOwner :one
+UPDATE playbook_runs SET owner_id = @owner_id WHERE id = @id AND status = 'active' RETURNING *;
+
+-- name: SetRunRetro :one
+UPDATE playbook_runs SET retro = @retro, retro_at = now(), metrics = @metrics WHERE id = @id AND status = 'finished' RETURNING *;
+
+-- name: AddRunEvent :exec
+INSERT INTO playbook_run_events (run_id, kind, user_id, text) VALUES (@run_id, @kind, sqlc.narg(user_id), @text);
+
+-- name: ListRunEvents :many
+SELECT e.*, coalesce(u.display_name, '')::text AS user_name
+FROM playbook_run_events e LEFT JOIN users u ON u.id = e.user_id
+WHERE e.run_id = @run_id
+ORDER BY e.id
+LIMIT 500;
+
+-- name: ClaimRunReminders :many
+-- ClaimRunReminders marks active runs whose status update is due and not yet
+-- reminded (in channels that are not archived) as reminded, and returns them.
+UPDATE playbook_runs r SET reminded_at = now()
+WHERE r.id IN (
+    SELECT x.id FROM playbook_runs x JOIN channels c ON c.id = x.channel_id
+    WHERE x.status = 'active' AND x.next_update_at <= now()
+      AND (x.reminded_at IS NULL OR x.reminded_at < x.next_update_at) AND c.archived_at IS NULL
+    ORDER BY x.next_update_at
+    LIMIT @row_limit
+    FOR UPDATE OF x SKIP LOCKED)
+RETURNING r.*;
+
+-- name: ListRunsWithDueItems :many
+-- ListRunsWithDueItems lists active runs that have an item past due, for
+-- their assignees to be told (once per item).
+SELECT r.* FROM playbook_runs r
+JOIN channels c ON c.id = r.channel_id AND c.archived_at IS NULL
+WHERE r.status = 'active' AND EXISTS (
+    SELECT 1 FROM jsonb_array_elements(r.checklists) l, jsonb_array_elements(l -> 'items') i
+    WHERE i ->> 'due_at' IS NOT NULL AND (i ->> 'due_at')::timestamptz <= now()
+      AND i ->> 'done_at' IS NULL AND NOT coalesce((i ->> 'skipped')::boolean, false)
+      AND NOT coalesce((i ->> 'due_told')::boolean, false) AND i ->> 'assignee_id' IS NOT NULL)
+ORDER BY r.created_at
+LIMIT @row_limit
+FOR UPDATE OF r SKIP LOCKED;
+
+-- name: SetRunChecklistsAny :exec
+UPDATE playbook_runs SET checklists = @checklists WHERE id = @id;
+
+-- name: PlaybookRunStats :many
+-- PlaybookRunStats lists a playbook's runs in channels the user is in (the
+-- latest finished ones first) for its numbers.
+SELECT r.status, r.created_at, r.finished_at, r.metrics
+FROM playbook_runs r
+JOIN channel_members m ON m.channel_id = r.channel_id AND m.user_id = @user_id
+WHERE r.playbook_id = @playbook_id
+ORDER BY r.finished_at DESC NULLS LAST
+LIMIT 1000;
 
 -- name: GetRun :one
 SELECT * FROM playbook_runs WHERE id = @id;
@@ -262,3 +327,10 @@ UPDATE playbook_runs SET checklists = @checklists WHERE id = @id AND status = 'a
 
 -- name: FinishRun :one
 UPDATE playbook_runs SET status = 'finished', finished_at = now() WHERE id = @id AND status = 'active' RETURNING *;
+
+-- name: CreateRunChannel :one
+-- CreateRunChannel makes a run's channel (ADR 0072); no row when the name is taken.
+INSERT INTO channels (workspace_id, name, topic, kind, is_default, visibility, created_by, encrypted, key_check)
+VALUES (@workspace_id, @name, '', 'standard', false, @visibility, @created_by, false, '')
+ON CONFLICT (workspace_id, lower(name)) DO NOTHING
+RETURNING *;

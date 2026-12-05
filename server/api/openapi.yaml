@@ -7359,6 +7359,22 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/playbooks/{playbook_id}/stats:
+    parameters:
+      - { name: playbook_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [playbooks]
+      operationId: getPlaybookStats
+      summary: How a playbook's runs went (members of its workspace; runs of channels they are in)
+      responses:
+        '200':
+          description: The numbers.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaybookStats' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/playbooks/{playbook_id}:
     parameters:
       - { name: playbook_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -7403,9 +7419,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [channel_id, name]
+              required: [name]
               properties:
-                channel_id: { type: string, format: uuid }
+                channel_id: { type: string, format: uuid, description: 'The run''s channel; none when the playbook makes one per run.' }
                 name: { type: string, minLength: 1, maxLength: 120 }
       responses:
         '201':
@@ -7688,6 +7704,128 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /api/runs/{run_id}:
+    parameters:
+      - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [playbooks]
+      operationId: getRun
+      summary: A run (members of its channel)
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [playbooks]
+      operationId: updateRun
+      summary: Give a run another owner (its owner and channel managers)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner_id]
+              properties:
+                owner_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/runs/{run_id}/updates:
+    parameters:
+      - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [playbooks]
+      operationId: postRunUpdate
+      summary: Post a status update of an active run (people who can post in its channel)
+      description: Posted in the run's channel and its broadcast channel in the writer's name; becomes the run's summary.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /api/runs/{run_id}/timeline:
+    parameters:
+      - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [playbooks]
+      operationId: listRunTimeline
+      summary: What happened in a run, oldest first (up to 500)
+      responses:
+        '200':
+          description: The timeline.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: '#/components/schemas/RunEvent' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/runs/{run_id}/retrospective:
+    parameters:
+      - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [playbooks]
+      operationId: saveRunRetrospective
+      summary: Write a finished run's retrospective and metrics (its owner and channel managers)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 20000 }
+                metrics:
+                  type: object
+                  description: Values by metric id.
+                  additionalProperties: { type: number, format: double }
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Run' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/runs/{run_id}/items:
     parameters:
       - { name: run_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -7708,6 +7846,8 @@ paths:
                 done: { type: boolean }
                 skipped: { type: boolean }
                 assignee_id: { type: string, format: uuid, nullable: true }
+                due_at: { type: string, format: date-time, description: When the item is due. }
+                clear_due: { type: boolean, description: Takes the due time off. }
       responses:
         '200':
           description: The run; the channel's members see `run.updated`.
@@ -10891,6 +11031,64 @@ components:
             properties:
               title: { type: string, minLength: 1, maxLength: 200 }
               description: { type: string, maxLength: 1000 }
+              assignee_id: { type: string, format: uuid, description: 'Who the item goes to in each run (ADR 0072).' }
+              due_after_minutes: { type: integer, minimum: 1, maximum: 43200, description: 'When it is due, after the run starts.' }
+    PlaybookSettings:
+      type: object
+      description: How a playbook's runs go (ADR 0072).
+      properties:
+        channel: { type: string, enum: [choose, public, private], description: 'choose: a channel chosen when the run starts; public, private: a new channel per run.' }
+        invite:
+          type: array
+          maxItems: 50
+          description: Who a new run channel gets as members.
+          items: { type: string, format: uuid }
+        broadcast_channel_id: { type: string, format: uuid, description: 'A channel that also gets every status update.' }
+        update_every_minutes: { type: integer, minimum: 0, maximum: 10080, description: 'Remind the owner of a status update this often (0: never; at least 15).' }
+        retro: { type: boolean, description: Whether finished runs have a retrospective. }
+        retro_template: { type: string, maxLength: 20000 }
+        metrics:
+          type: array
+          maxItems: 4
+          items: { $ref: '#/components/schemas/PlaybookMetric' }
+    PlaybookMetric:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id: { type: string, pattern: '^[a-z0-9_]{1,32}$' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        kind: { type: string, enum: [number, duration, amount], description: 'duration: in minutes.' }
+        target: { type: number, format: double }
+    PlaybookStats:
+      type: object
+      required: [runs, active, finished, metrics]
+      properties:
+        runs: { type: integer }
+        active: { type: integer }
+        finished: { type: integer }
+        average_minutes: { type: number, format: double, description: The average time from start to finish of finished runs. }
+        metrics:
+          type: array
+          items: { $ref: '#/components/schemas/PlaybookMetricStats' }
+    PlaybookMetricStats:
+      type: object
+      required: [id, name, kind, count]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [number, duration, amount] }
+        target: { type: number, format: double }
+        average: { type: number, format: double }
+        count: { type: integer, description: How many of the last 50 finished runs have a value. }
+    RunEvent:
+      type: object
+      required: [id, kind, text, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [started, update, item_done, item_undone, item_skipped, item_assigned, item_due, owner, finished, retro] }
+        user: { $ref: '#/components/schemas/Author' }
+        text: { type: string }
+        created_at: { type: string, format: date-time }
     PlaybookInput:
       type: object
       required: [name, checklists]
@@ -10902,6 +11100,7 @@ components:
           minItems: 1
           maxItems: 20
           items: { $ref: '#/components/schemas/PlaybookChecklist' }
+        settings: { $ref: '#/components/schemas/PlaybookSettings' }
     Playbook:
       allOf:
         - $ref: '#/components/schemas/PlaybookInput'
@@ -10928,6 +11127,27 @@ components:
           items: { $ref: '#/components/schemas/RunChecklist' }
         created_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time, nullable: true }
+        summary: { type: string, description: The latest status update. }
+        summary_at: { type: string, format: date-time }
+        broadcast_channel_id: { type: string, format: uuid }
+        update_every_minutes: { type: integer }
+        next_update_at: { type: string, format: date-time, description: When the next status update is due. }
+        retro: { type: string, description: The retrospective (Markdown). }
+        retro_at: { type: string, format: date-time }
+        retro_template: { type: string, description: 'The playbook''s template, while the run has no retrospective.' }
+        has_retro: { type: boolean, description: Whether the playbook asks for a retrospective. }
+        metrics:
+          type: array
+          items: { $ref: '#/components/schemas/RunMetric' }
+    RunMetric:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [number, duration, amount] }
+        target: { type: number, format: double }
+        value: { type: number, format: double }
     RunChecklist:
       type: object
       required: [title, items]
@@ -10946,6 +11166,7 @@ components:
         done_by: { type: string, format: uuid, nullable: true }
         skipped: { type: boolean }
         assignee_id: { type: string, format: uuid, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
     Problem:
       type: object
       required: [type, title, status, code]

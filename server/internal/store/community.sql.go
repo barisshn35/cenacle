@@ -63,6 +63,27 @@ func (q *Queries) AddPollVotes(ctx context.Context, arg AddPollVotesParams) (int
 	return result.RowsAffected(), nil
 }
 
+const addRunEvent = `-- name: AddRunEvent :exec
+INSERT INTO playbook_run_events (run_id, kind, user_id, text) VALUES ($1, $2, $3, $4)
+`
+
+type AddRunEventParams struct {
+	RunID  pgtype.UUID `json:"run_id"`
+	Kind   string      `json:"kind"`
+	UserID pgtype.UUID `json:"user_id"`
+	Text   string      `json:"text"`
+}
+
+func (q *Queries) AddRunEvent(ctx context.Context, arg AddRunEventParams) error {
+	_, err := q.db.Exec(ctx, addRunEvent,
+		arg.RunID,
+		arg.Kind,
+		arg.UserID,
+		arg.Text,
+	)
+	return err
+}
+
 const archivePlaybook = `-- name: ArchivePlaybook :execrows
 UPDATE playbooks SET archived_at = now() WHERE id = $1 AND archived_at IS NULL
 `
@@ -85,6 +106,61 @@ func (q *Queries) CancelEvent(ctx context.Context, id pgtype.UUID) (int64, error
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const claimRunReminders = `-- name: ClaimRunReminders :many
+UPDATE playbook_runs r SET reminded_at = now()
+WHERE r.id IN (
+    SELECT x.id FROM playbook_runs x JOIN channels c ON c.id = x.channel_id
+    WHERE x.status = 'active' AND x.next_update_at <= now()
+      AND (x.reminded_at IS NULL OR x.reminded_at < x.next_update_at) AND c.archived_at IS NULL
+    ORDER BY x.next_update_at
+    LIMIT $1
+    FOR UPDATE OF x SKIP LOCKED)
+RETURNING r.id, r.playbook_id, r.workspace_id, r.channel_id, r.name, r.owner_id, r.checklists, r.status, r.created_at, r.finished_at, r.summary, r.summary_at, r.broadcast_channel_id, r.update_every_minutes, r.next_update_at, r.reminded_at, r.retro, r.retro_at, r.metrics, r.plan
+`
+
+// ClaimRunReminders marks active runs whose status update is due and not yet
+// reminded (in channels that are not archived) as reminded, and returns them.
+func (q *Queries) ClaimRunReminders(ctx context.Context, rowLimit int32) ([]PlaybookRun, error) {
+	rows, err := q.db.Query(ctx, claimRunReminders, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlaybookRun
+	for rows.Next() {
+		var i PlaybookRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.PlaybookID,
+			&i.WorkspaceID,
+			&i.ChannelID,
+			&i.Name,
+			&i.OwnerID,
+			&i.Checklists,
+			&i.Status,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.Summary,
+			&i.SummaryAt,
+			&i.BroadcastChannelID,
+			&i.UpdateEveryMinutes,
+			&i.NextUpdateAt,
+			&i.RemindedAt,
+			&i.Retro,
+			&i.RetroAt,
+			&i.Metrics,
+			&i.Plan,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const clearPollVotes = `-- name: ClearPollVotes :exec
@@ -252,9 +328,9 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 }
 
 const createPlaybook = `-- name: CreatePlaybook :one
-INSERT INTO playbooks (workspace_id, name, description, checklists, created_by)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, workspace_id, name, description, checklists, created_by, created_at, updated_at, archived_at
+INSERT INTO playbooks (workspace_id, name, description, checklists, created_by, settings)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, workspace_id, name, description, checklists, created_by, created_at, updated_at, archived_at, settings
 `
 
 type CreatePlaybookParams struct {
@@ -263,6 +339,7 @@ type CreatePlaybookParams struct {
 	Description string      `json:"description"`
 	Checklists  []byte      `json:"checklists"`
 	CreatedBy   pgtype.UUID `json:"created_by"`
+	Settings    []byte      `json:"settings"`
 }
 
 func (q *Queries) CreatePlaybook(ctx context.Context, arg CreatePlaybookParams) (Playbook, error) {
@@ -272,6 +349,7 @@ func (q *Queries) CreatePlaybook(ctx context.Context, arg CreatePlaybookParams) 
 		arg.Description,
 		arg.Checklists,
 		arg.CreatedBy,
+		arg.Settings,
 	)
 	var i Playbook
 	err := row.Scan(
@@ -284,6 +362,7 @@ func (q *Queries) CreatePlaybook(ctx context.Context, arg CreatePlaybookParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.Settings,
 	)
 	return i, err
 }
@@ -343,18 +422,24 @@ func (q *Queries) CreateReport(ctx context.Context, arg CreateReportParams) (int
 }
 
 const createRun = `-- name: CreateRun :one
-INSERT INTO playbook_runs (playbook_id, workspace_id, channel_id, name, owner_id, checklists)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at
+INSERT INTO playbook_runs (playbook_id, workspace_id, channel_id, name, owner_id, checklists,
+    broadcast_channel_id, update_every_minutes, next_update_at, plan)
+VALUES ($1, $2, $3, $4, $5, $6,
+    $7, $8, $9, $10)
+RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan
 `
 
 type CreateRunParams struct {
-	PlaybookID  pgtype.UUID `json:"playbook_id"`
-	WorkspaceID pgtype.UUID `json:"workspace_id"`
-	ChannelID   pgtype.UUID `json:"channel_id"`
-	Name        string      `json:"name"`
-	OwnerID     pgtype.UUID `json:"owner_id"`
-	Checklists  []byte      `json:"checklists"`
+	PlaybookID         pgtype.UUID        `json:"playbook_id"`
+	WorkspaceID        pgtype.UUID        `json:"workspace_id"`
+	ChannelID          pgtype.UUID        `json:"channel_id"`
+	Name               string             `json:"name"`
+	OwnerID            pgtype.UUID        `json:"owner_id"`
+	Checklists         []byte             `json:"checklists"`
+	BroadcastChannelID pgtype.UUID        `json:"broadcast_channel_id"`
+	UpdateEveryMinutes int32              `json:"update_every_minutes"`
+	NextUpdateAt       pgtype.Timestamptz `json:"next_update_at"`
+	Plan               []byte             `json:"plan"`
 }
 
 func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (PlaybookRun, error) {
@@ -365,6 +450,10 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (PlaybookR
 		arg.Name,
 		arg.OwnerID,
 		arg.Checklists,
+		arg.BroadcastChannelID,
+		arg.UpdateEveryMinutes,
+		arg.NextUpdateAt,
+		arg.Plan,
 	)
 	var i PlaybookRun
 	err := row.Scan(
@@ -378,6 +467,67 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (PlaybookR
 		&i.Status,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Summary,
+		&i.SummaryAt,
+		&i.BroadcastChannelID,
+		&i.UpdateEveryMinutes,
+		&i.NextUpdateAt,
+		&i.RemindedAt,
+		&i.Retro,
+		&i.RetroAt,
+		&i.Metrics,
+		&i.Plan,
+	)
+	return i, err
+}
+
+const createRunChannel = `-- name: CreateRunChannel :one
+INSERT INTO channels (workspace_id, name, topic, kind, is_default, visibility, created_by, encrypted, key_check)
+VALUES ($1, $2, '', 'standard', false, $3, $4, false, '')
+ON CONFLICT (workspace_id, lower(name)) DO NOTHING
+RETURNING id, name, topic, created_at, kind, is_default, is_mandatory, created_by, visibility, archived_at, category_id, workspace_id, group_managed, forum_tags, slow_mode_seconds, retention_days, classification_id, access_rules, encrypted, key_check, moderation, mls, title
+`
+
+type CreateRunChannelParams struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Name        string      `json:"name"`
+	Visibility  string      `json:"visibility"`
+	CreatedBy   pgtype.UUID `json:"created_by"`
+}
+
+// CreateRunChannel makes a run's channel (ADR 0072); no row when the name is taken.
+func (q *Queries) CreateRunChannel(ctx context.Context, arg CreateRunChannelParams) (Channel, error) {
+	row := q.db.QueryRow(ctx, createRunChannel,
+		arg.WorkspaceID,
+		arg.Name,
+		arg.Visibility,
+		arg.CreatedBy,
+	)
+	var i Channel
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Topic,
+		&i.CreatedAt,
+		&i.Kind,
+		&i.IsDefault,
+		&i.IsMandatory,
+		&i.CreatedBy,
+		&i.Visibility,
+		&i.ArchivedAt,
+		&i.CategoryID,
+		&i.WorkspaceID,
+		&i.GroupManaged,
+		&i.ForumTags,
+		&i.SlowModeSeconds,
+		&i.RetentionDays,
+		&i.ClassificationID,
+		&i.AccessRules,
+		&i.Encrypted,
+		&i.KeyCheck,
+		&i.Moderation,
+		&i.Mls,
+		&i.Title,
 	)
 	return i, err
 }
@@ -440,7 +590,7 @@ func (q *Queries) DeleteRsvp(ctx context.Context, arg DeleteRsvpParams) error {
 }
 
 const finishRun = `-- name: FinishRun :one
-UPDATE playbook_runs SET status = 'finished', finished_at = now() WHERE id = $1 AND status = 'active' RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at
+UPDATE playbook_runs SET status = 'finished', finished_at = now() WHERE id = $1 AND status = 'active' RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan
 `
 
 func (q *Queries) FinishRun(ctx context.Context, id pgtype.UUID) (PlaybookRun, error) {
@@ -457,6 +607,16 @@ func (q *Queries) FinishRun(ctx context.Context, id pgtype.UUID) (PlaybookRun, e
 		&i.Status,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Summary,
+		&i.SummaryAt,
+		&i.BroadcastChannelID,
+		&i.UpdateEveryMinutes,
+		&i.NextUpdateAt,
+		&i.RemindedAt,
+		&i.Retro,
+		&i.RetroAt,
+		&i.Metrics,
+		&i.Plan,
 	)
 	return i, err
 }
@@ -558,7 +718,7 @@ func (q *Queries) GetMemberTimeout(ctx context.Context, arg GetMemberTimeoutPara
 }
 
 const getPlaybook = `-- name: GetPlaybook :one
-SELECT id, workspace_id, name, description, checklists, created_by, created_at, updated_at, archived_at FROM playbooks WHERE id = $1 AND archived_at IS NULL
+SELECT id, workspace_id, name, description, checklists, created_by, created_at, updated_at, archived_at, settings FROM playbooks WHERE id = $1 AND archived_at IS NULL
 `
 
 func (q *Queries) GetPlaybook(ctx context.Context, id pgtype.UUID) (Playbook, error) {
@@ -574,6 +734,7 @@ func (q *Queries) GetPlaybook(ctx context.Context, id pgtype.UUID) (Playbook, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.Settings,
 	)
 	return i, err
 }
@@ -641,7 +802,7 @@ func (q *Queries) GetRsvp(ctx context.Context, arg GetRsvpParams) (EventRsvp, er
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at FROM playbook_runs WHERE id = $1
+SELECT id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan FROM playbook_runs WHERE id = $1
 `
 
 func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (PlaybookRun, error) {
@@ -658,6 +819,16 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (PlaybookRun, erro
 		&i.Status,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Summary,
+		&i.SummaryAt,
+		&i.BroadcastChannelID,
+		&i.UpdateEveryMinutes,
+		&i.NextUpdateAt,
+		&i.RemindedAt,
+		&i.Retro,
+		&i.RetroAt,
+		&i.Metrics,
+		&i.Plan,
 	)
 	return i, err
 }
@@ -718,7 +889,7 @@ func (q *Queries) ListAutomodRules(ctx context.Context, workspaceID pgtype.UUID)
 }
 
 const listChannelRuns = `-- name: ListChannelRuns :many
-SELECT id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at FROM playbook_runs WHERE channel_id = $1 ORDER BY created_at DESC LIMIT 50
+SELECT id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan FROM playbook_runs WHERE channel_id = $1 ORDER BY created_at DESC LIMIT 50
 `
 
 func (q *Queries) ListChannelRuns(ctx context.Context, channelID pgtype.UUID) ([]PlaybookRun, error) {
@@ -741,6 +912,16 @@ func (q *Queries) ListChannelRuns(ctx context.Context, channelID pgtype.UUID) ([
 			&i.Status,
 			&i.CreatedAt,
 			&i.FinishedAt,
+			&i.Summary,
+			&i.SummaryAt,
+			&i.BroadcastChannelID,
+			&i.UpdateEveryMinutes,
+			&i.NextUpdateAt,
+			&i.RemindedAt,
+			&i.Retro,
+			&i.RetroAt,
+			&i.Metrics,
+			&i.Plan,
 		); err != nil {
 			return nil, err
 		}
@@ -916,7 +1097,7 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Event
 
 const listPlaybooks = `-- name: ListPlaybooks :many
 
-SELECT p.id, p.workspace_id, p.name, p.description, p.checklists, p.created_by, p.created_at, p.updated_at, p.archived_at,
+SELECT p.id, p.workspace_id, p.name, p.description, p.checklists, p.created_by, p.created_at, p.updated_at, p.archived_at, p.settings,
        (SELECT count(*) FROM playbook_runs r WHERE r.playbook_id = p.id AND r.status = 'active')::int AS runs_active
 FROM playbooks p
 WHERE p.workspace_id = $1 AND p.archived_at IS NULL
@@ -933,6 +1114,7 @@ type ListPlaybooksRow struct {
 	CreatedAt   time.Time          `json:"created_at"`
 	UpdatedAt   time.Time          `json:"updated_at"`
 	ArchivedAt  pgtype.Timestamptz `json:"archived_at"`
+	Settings    []byte             `json:"settings"`
 	RunsActive  int32              `json:"runs_active"`
 }
 
@@ -956,6 +1138,7 @@ func (q *Queries) ListPlaybooks(ctx context.Context, workspaceID pgtype.UUID) ([
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ArchivedAt,
+			&i.Settings,
 			&i.RunsActive,
 		); err != nil {
 			return nil, err
@@ -1161,8 +1344,110 @@ func (q *Queries) ListReports(ctx context.Context, arg ListReportsParams) ([]Lis
 	return items, nil
 }
 
+const listRunEvents = `-- name: ListRunEvents :many
+SELECT e.id, e.run_id, e.kind, e.user_id, e.text, e.created_at, coalesce(u.display_name, '')::text AS user_name
+FROM playbook_run_events e LEFT JOIN users u ON u.id = e.user_id
+WHERE e.run_id = $1
+ORDER BY e.id
+LIMIT 500
+`
+
+type ListRunEventsRow struct {
+	ID        pgtype.UUID `json:"id"`
+	RunID     pgtype.UUID `json:"run_id"`
+	Kind      string      `json:"kind"`
+	UserID    pgtype.UUID `json:"user_id"`
+	Text      string      `json:"text"`
+	CreatedAt time.Time   `json:"created_at"`
+	UserName  string      `json:"user_name"`
+}
+
+func (q *Queries) ListRunEvents(ctx context.Context, runID pgtype.UUID) ([]ListRunEventsRow, error) {
+	rows, err := q.db.Query(ctx, listRunEvents, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRunEventsRow
+	for rows.Next() {
+		var i ListRunEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.Kind,
+			&i.UserID,
+			&i.Text,
+			&i.CreatedAt,
+			&i.UserName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRunsWithDueItems = `-- name: ListRunsWithDueItems :many
+SELECT r.id, r.playbook_id, r.workspace_id, r.channel_id, r.name, r.owner_id, r.checklists, r.status, r.created_at, r.finished_at, r.summary, r.summary_at, r.broadcast_channel_id, r.update_every_minutes, r.next_update_at, r.reminded_at, r.retro, r.retro_at, r.metrics, r.plan FROM playbook_runs r
+JOIN channels c ON c.id = r.channel_id AND c.archived_at IS NULL
+WHERE r.status = 'active' AND EXISTS (
+    SELECT 1 FROM jsonb_array_elements(r.checklists) l, jsonb_array_elements(l -> 'items') i
+    WHERE i ->> 'due_at' IS NOT NULL AND (i ->> 'due_at')::timestamptz <= now()
+      AND i ->> 'done_at' IS NULL AND NOT coalesce((i ->> 'skipped')::boolean, false)
+      AND NOT coalesce((i ->> 'due_told')::boolean, false) AND i ->> 'assignee_id' IS NOT NULL)
+ORDER BY r.created_at
+LIMIT $1
+FOR UPDATE OF r SKIP LOCKED
+`
+
+// ListRunsWithDueItems lists active runs that have an item past due, for
+// their assignees to be told (once per item).
+func (q *Queries) ListRunsWithDueItems(ctx context.Context, rowLimit int32) ([]PlaybookRun, error) {
+	rows, err := q.db.Query(ctx, listRunsWithDueItems, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlaybookRun
+	for rows.Next() {
+		var i PlaybookRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.PlaybookID,
+			&i.WorkspaceID,
+			&i.ChannelID,
+			&i.Name,
+			&i.OwnerID,
+			&i.Checklists,
+			&i.Status,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.Summary,
+			&i.SummaryAt,
+			&i.BroadcastChannelID,
+			&i.UpdateEveryMinutes,
+			&i.NextUpdateAt,
+			&i.RemindedAt,
+			&i.Retro,
+			&i.RetroAt,
+			&i.Metrics,
+			&i.Plan,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkspaceActiveRuns = `-- name: ListWorkspaceActiveRuns :many
-SELECT r.id, r.playbook_id, r.workspace_id, r.channel_id, r.name, r.owner_id, r.checklists, r.status, r.created_at, r.finished_at FROM playbook_runs r
+SELECT r.id, r.playbook_id, r.workspace_id, r.channel_id, r.name, r.owner_id, r.checklists, r.status, r.created_at, r.finished_at, r.summary, r.summary_at, r.broadcast_channel_id, r.update_every_minutes, r.next_update_at, r.reminded_at, r.retro, r.retro_at, r.metrics, r.plan FROM playbook_runs r
 JOIN channel_members m ON m.channel_id = r.channel_id AND m.user_id = $1
 WHERE r.workspace_id = $2 AND r.status = 'active'
 ORDER BY r.created_at DESC LIMIT 100
@@ -1193,6 +1478,64 @@ func (q *Queries) ListWorkspaceActiveRuns(ctx context.Context, arg ListWorkspace
 			&i.Status,
 			&i.CreatedAt,
 			&i.FinishedAt,
+			&i.Summary,
+			&i.SummaryAt,
+			&i.BroadcastChannelID,
+			&i.UpdateEveryMinutes,
+			&i.NextUpdateAt,
+			&i.RemindedAt,
+			&i.Retro,
+			&i.RetroAt,
+			&i.Metrics,
+			&i.Plan,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const playbookRunStats = `-- name: PlaybookRunStats :many
+SELECT r.status, r.created_at, r.finished_at, r.metrics
+FROM playbook_runs r
+JOIN channel_members m ON m.channel_id = r.channel_id AND m.user_id = $1
+WHERE r.playbook_id = $2
+ORDER BY r.finished_at DESC NULLS LAST
+LIMIT 1000
+`
+
+type PlaybookRunStatsParams struct {
+	UserID     pgtype.UUID `json:"user_id"`
+	PlaybookID pgtype.UUID `json:"playbook_id"`
+}
+
+type PlaybookRunStatsRow struct {
+	Status     string             `json:"status"`
+	CreatedAt  time.Time          `json:"created_at"`
+	FinishedAt pgtype.Timestamptz `json:"finished_at"`
+	Metrics    []byte             `json:"metrics"`
+}
+
+// PlaybookRunStats lists a playbook's runs in channels the user is in (the
+// latest finished ones first) for its numbers.
+func (q *Queries) PlaybookRunStats(ctx context.Context, arg PlaybookRunStatsParams) ([]PlaybookRunStatsRow, error) {
+	rows, err := q.db.Query(ctx, playbookRunStats, arg.UserID, arg.PlaybookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlaybookRunStatsRow
+	for rows.Next() {
+		var i PlaybookRunStatsRow
+		if err := rows.Scan(
+			&i.Status,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.Metrics,
 		); err != nil {
 			return nil, err
 		}
@@ -1344,7 +1687,7 @@ func (q *Queries) SetRsvp(ctx context.Context, arg SetRsvpParams) error {
 }
 
 const setRunChecklists = `-- name: SetRunChecklists :one
-UPDATE playbook_runs SET checklists = $1 WHERE id = $2 AND status = 'active' RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at
+UPDATE playbook_runs SET checklists = $1 WHERE id = $2 AND status = 'active' RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan
 `
 
 type SetRunChecklistsParams struct {
@@ -1366,6 +1709,146 @@ func (q *Queries) SetRunChecklists(ctx context.Context, arg SetRunChecklistsPara
 		&i.Status,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Summary,
+		&i.SummaryAt,
+		&i.BroadcastChannelID,
+		&i.UpdateEveryMinutes,
+		&i.NextUpdateAt,
+		&i.RemindedAt,
+		&i.Retro,
+		&i.RetroAt,
+		&i.Metrics,
+		&i.Plan,
+	)
+	return i, err
+}
+
+const setRunChecklistsAny = `-- name: SetRunChecklistsAny :exec
+UPDATE playbook_runs SET checklists = $1 WHERE id = $2
+`
+
+type SetRunChecklistsAnyParams struct {
+	Checklists []byte      `json:"checklists"`
+	ID         pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) SetRunChecklistsAny(ctx context.Context, arg SetRunChecklistsAnyParams) error {
+	_, err := q.db.Exec(ctx, setRunChecklistsAny, arg.Checklists, arg.ID)
+	return err
+}
+
+const setRunOwner = `-- name: SetRunOwner :one
+UPDATE playbook_runs SET owner_id = $1 WHERE id = $2 AND status = 'active' RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan
+`
+
+type SetRunOwnerParams struct {
+	OwnerID pgtype.UUID `json:"owner_id"`
+	ID      pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) SetRunOwner(ctx context.Context, arg SetRunOwnerParams) (PlaybookRun, error) {
+	row := q.db.QueryRow(ctx, setRunOwner, arg.OwnerID, arg.ID)
+	var i PlaybookRun
+	err := row.Scan(
+		&i.ID,
+		&i.PlaybookID,
+		&i.WorkspaceID,
+		&i.ChannelID,
+		&i.Name,
+		&i.OwnerID,
+		&i.Checklists,
+		&i.Status,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.Summary,
+		&i.SummaryAt,
+		&i.BroadcastChannelID,
+		&i.UpdateEveryMinutes,
+		&i.NextUpdateAt,
+		&i.RemindedAt,
+		&i.Retro,
+		&i.RetroAt,
+		&i.Metrics,
+		&i.Plan,
+	)
+	return i, err
+}
+
+const setRunRetro = `-- name: SetRunRetro :one
+UPDATE playbook_runs SET retro = $1, retro_at = now(), metrics = $2 WHERE id = $3 AND status = 'finished' RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan
+`
+
+type SetRunRetroParams struct {
+	Retro   string      `json:"retro"`
+	Metrics []byte      `json:"metrics"`
+	ID      pgtype.UUID `json:"id"`
+}
+
+func (q *Queries) SetRunRetro(ctx context.Context, arg SetRunRetroParams) (PlaybookRun, error) {
+	row := q.db.QueryRow(ctx, setRunRetro, arg.Retro, arg.Metrics, arg.ID)
+	var i PlaybookRun
+	err := row.Scan(
+		&i.ID,
+		&i.PlaybookID,
+		&i.WorkspaceID,
+		&i.ChannelID,
+		&i.Name,
+		&i.OwnerID,
+		&i.Checklists,
+		&i.Status,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.Summary,
+		&i.SummaryAt,
+		&i.BroadcastChannelID,
+		&i.UpdateEveryMinutes,
+		&i.NextUpdateAt,
+		&i.RemindedAt,
+		&i.Retro,
+		&i.RetroAt,
+		&i.Metrics,
+		&i.Plan,
+	)
+	return i, err
+}
+
+const setRunSummary = `-- name: SetRunSummary :one
+UPDATE playbook_runs SET summary = $1, summary_at = now(),
+    next_update_at = CASE WHEN update_every_minutes > 0 THEN now() + make_interval(mins => update_every_minutes) END
+WHERE id = $2 AND status = 'active'
+RETURNING id, playbook_id, workspace_id, channel_id, name, owner_id, checklists, status, created_at, finished_at, summary, summary_at, broadcast_channel_id, update_every_minutes, next_update_at, reminded_at, retro, retro_at, metrics, plan
+`
+
+type SetRunSummaryParams struct {
+	Summary string      `json:"summary"`
+	ID      pgtype.UUID `json:"id"`
+}
+
+// SetRunSummary keeps an update as the run's summary and moves its next reminder on.
+func (q *Queries) SetRunSummary(ctx context.Context, arg SetRunSummaryParams) (PlaybookRun, error) {
+	row := q.db.QueryRow(ctx, setRunSummary, arg.Summary, arg.ID)
+	var i PlaybookRun
+	err := row.Scan(
+		&i.ID,
+		&i.PlaybookID,
+		&i.WorkspaceID,
+		&i.ChannelID,
+		&i.Name,
+		&i.OwnerID,
+		&i.Checklists,
+		&i.Status,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.Summary,
+		&i.SummaryAt,
+		&i.BroadcastChannelID,
+		&i.UpdateEveryMinutes,
+		&i.NextUpdateAt,
+		&i.RemindedAt,
+		&i.Retro,
+		&i.RetroAt,
+		&i.Metrics,
+		&i.Plan,
 	)
 	return i, err
 }
@@ -1506,15 +1989,16 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 }
 
 const updatePlaybook = `-- name: UpdatePlaybook :one
-UPDATE playbooks SET name = $1, description = $2, checklists = $3, updated_at = now()
-WHERE id = $4 AND archived_at IS NULL
-RETURNING id, workspace_id, name, description, checklists, created_by, created_at, updated_at, archived_at
+UPDATE playbooks SET name = $1, description = $2, checklists = $3, settings = $4, updated_at = now()
+WHERE id = $5 AND archived_at IS NULL
+RETURNING id, workspace_id, name, description, checklists, created_by, created_at, updated_at, archived_at, settings
 `
 
 type UpdatePlaybookParams struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Checklists  []byte      `json:"checklists"`
+	Settings    []byte      `json:"settings"`
 	ID          pgtype.UUID `json:"id"`
 }
 
@@ -1523,6 +2007,7 @@ func (q *Queries) UpdatePlaybook(ctx context.Context, arg UpdatePlaybookParams) 
 		arg.Name,
 		arg.Description,
 		arg.Checklists,
+		arg.Settings,
 		arg.ID,
 	)
 	var i Playbook
@@ -1536,6 +2021,7 @@ func (q *Queries) UpdatePlaybook(ctx context.Context, arg UpdatePlaybookParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ArchivedAt,
+		&i.Settings,
 	)
 	return i, err
 }

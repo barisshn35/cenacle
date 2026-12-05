@@ -1929,6 +1929,69 @@ func (e NotificationPrefsMeetingsRemindMinutes) Valid() bool {
 	}
 }
 
+// Defines values for PlaybookMetricKind.
+const (
+	PlaybookMetricKindAmount   PlaybookMetricKind = "amount"
+	PlaybookMetricKindDuration PlaybookMetricKind = "duration"
+	PlaybookMetricKindNumber   PlaybookMetricKind = "number"
+)
+
+// Valid indicates whether the value is a known member of the PlaybookMetricKind enum.
+func (e PlaybookMetricKind) Valid() bool {
+	switch e {
+	case PlaybookMetricKindAmount:
+		return true
+	case PlaybookMetricKindDuration:
+		return true
+	case PlaybookMetricKindNumber:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaybookMetricStatsKind.
+const (
+	PlaybookMetricStatsKindAmount   PlaybookMetricStatsKind = "amount"
+	PlaybookMetricStatsKindDuration PlaybookMetricStatsKind = "duration"
+	PlaybookMetricStatsKindNumber   PlaybookMetricStatsKind = "number"
+)
+
+// Valid indicates whether the value is a known member of the PlaybookMetricStatsKind enum.
+func (e PlaybookMetricStatsKind) Valid() bool {
+	switch e {
+	case PlaybookMetricStatsKindAmount:
+		return true
+	case PlaybookMetricStatsKindDuration:
+		return true
+	case PlaybookMetricStatsKindNumber:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaybookSettingsChannel.
+const (
+	PlaybookSettingsChannelChoose  PlaybookSettingsChannel = "choose"
+	PlaybookSettingsChannelPrivate PlaybookSettingsChannel = "private"
+	PlaybookSettingsChannelPublic  PlaybookSettingsChannel = "public"
+)
+
+// Valid indicates whether the value is a known member of the PlaybookSettingsChannel enum.
+func (e PlaybookSettingsChannel) Valid() bool {
+	switch e {
+	case PlaybookSettingsChannelChoose:
+		return true
+	case PlaybookSettingsChannelPrivate:
+		return true
+	case PlaybookSettingsChannelPublic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PresenceStatus.
 const (
 	PresenceStatusAway   PresenceStatus = "away"
@@ -2007,6 +2070,69 @@ func (e RunStatus) Valid() bool {
 	case RunStatusActive:
 		return true
 	case RunStatusFinished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunEventKind.
+const (
+	RunEventKindFinished     RunEventKind = "finished"
+	RunEventKindItemAssigned RunEventKind = "item_assigned"
+	RunEventKindItemDone     RunEventKind = "item_done"
+	RunEventKindItemDue      RunEventKind = "item_due"
+	RunEventKindItemSkipped  RunEventKind = "item_skipped"
+	RunEventKindItemUndone   RunEventKind = "item_undone"
+	RunEventKindOwner        RunEventKind = "owner"
+	RunEventKindRetro        RunEventKind = "retro"
+	RunEventKindStarted      RunEventKind = "started"
+	RunEventKindUpdate       RunEventKind = "update"
+)
+
+// Valid indicates whether the value is a known member of the RunEventKind enum.
+func (e RunEventKind) Valid() bool {
+	switch e {
+	case RunEventKindFinished:
+		return true
+	case RunEventKindItemAssigned:
+		return true
+	case RunEventKindItemDone:
+		return true
+	case RunEventKindItemDue:
+		return true
+	case RunEventKindItemSkipped:
+		return true
+	case RunEventKindItemUndone:
+		return true
+	case RunEventKindOwner:
+		return true
+	case RunEventKindRetro:
+		return true
+	case RunEventKindStarted:
+		return true
+	case RunEventKindUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunMetricKind.
+const (
+	RunMetricKindAmount   RunMetricKind = "amount"
+	RunMetricKindDuration RunMetricKind = "duration"
+	RunMetricKindNumber   RunMetricKind = "number"
+)
+
+// Valid indicates whether the value is a known member of the RunMetricKind enum.
+func (e RunMetricKind) Valid() bool {
+	switch e {
+	case RunMetricKindAmount:
+		return true
+	case RunMetricKindDuration:
+		return true
+	case RunMetricKindNumber:
 		return true
 	default:
 		return false
@@ -5763,14 +5889,22 @@ type Playbook struct {
 	Id          openapi_types.UUID  `json:"id"`
 	Name        string              `json:"name"`
 	RunsActive  int                 `json:"runs_active"`
-	UpdatedAt   time.Time           `json:"updated_at"`
+
+	// Settings How a playbook's runs go (ADR 0072).
+	Settings  *PlaybookSettings `json:"settings,omitempty"`
+	UpdatedAt time.Time         `json:"updated_at"`
 }
 
 // PlaybookChecklist defines model for PlaybookChecklist.
 type PlaybookChecklist struct {
 	Items []struct {
-		Description *string `json:"description,omitempty"`
-		Title       string  `json:"title"`
+		// AssigneeId Who the item goes to in each run (ADR 0072).
+		AssigneeId  *openapi_types.UUID `json:"assignee_id,omitempty"`
+		Description *string             `json:"description,omitempty"`
+
+		// DueAfterMinutes When it is due, after the run starts.
+		DueAfterMinutes *int   `json:"due_after_minutes,omitempty"`
+		Title           string `json:"title"`
 	} `json:"items"`
 	Title string `json:"title"`
 }
@@ -5780,6 +5914,71 @@ type PlaybookInput struct {
 	Checklists  []PlaybookChecklist `json:"checklists"`
 	Description *string             `json:"description,omitempty"`
 	Name        string              `json:"name"`
+
+	// Settings How a playbook's runs go (ADR 0072).
+	Settings *PlaybookSettings `json:"settings,omitempty"`
+}
+
+// PlaybookMetric defines model for PlaybookMetric.
+type PlaybookMetric struct {
+	Id string `json:"id"`
+
+	// Kind duration: in minutes.
+	Kind   PlaybookMetricKind `json:"kind"`
+	Name   string             `json:"name"`
+	Target *float64           `json:"target,omitempty"`
+}
+
+// PlaybookMetricKind duration: in minutes.
+type PlaybookMetricKind string
+
+// PlaybookMetricStats defines model for PlaybookMetricStats.
+type PlaybookMetricStats struct {
+	Average *float64 `json:"average,omitempty"`
+
+	// Count How many of the last 50 finished runs have a value.
+	Count  int                     `json:"count"`
+	Id     string                  `json:"id"`
+	Kind   PlaybookMetricStatsKind `json:"kind"`
+	Name   string                  `json:"name"`
+	Target *float64                `json:"target,omitempty"`
+}
+
+// PlaybookMetricStatsKind defines model for PlaybookMetricStats.Kind.
+type PlaybookMetricStatsKind string
+
+// PlaybookSettings How a playbook's runs go (ADR 0072).
+type PlaybookSettings struct {
+	// BroadcastChannelId A channel that also gets every status update.
+	BroadcastChannelId *openapi_types.UUID `json:"broadcast_channel_id,omitempty"`
+
+	// Channel choose: a channel chosen when the run starts; public, private: a new channel per run.
+	Channel *PlaybookSettingsChannel `json:"channel,omitempty"`
+
+	// Invite Who a new run channel gets as members.
+	Invite  *[]openapi_types.UUID `json:"invite,omitempty"`
+	Metrics *[]PlaybookMetric     `json:"metrics,omitempty"`
+
+	// Retro Whether finished runs have a retrospective.
+	Retro         *bool   `json:"retro,omitempty"`
+	RetroTemplate *string `json:"retro_template,omitempty"`
+
+	// UpdateEveryMinutes Remind the owner of a status update this often (0: never; at least 15).
+	UpdateEveryMinutes *int `json:"update_every_minutes,omitempty"`
+}
+
+// PlaybookSettingsChannel choose: a channel chosen when the run starts; public, private: a new channel per run.
+type PlaybookSettingsChannel string
+
+// PlaybookStats defines model for PlaybookStats.
+type PlaybookStats struct {
+	Active int `json:"active"`
+
+	// AverageMinutes The average time from start to finish of finished runs.
+	AverageMinutes *float64              `json:"average_minutes,omitempty"`
+	Finished       int                   `json:"finished"`
+	Metrics        []PlaybookMetricStats `json:"metrics"`
+	Runs           int                   `json:"runs"`
 }
 
 // Poll defines model for Poll.
@@ -5906,15 +6105,35 @@ type ReportStatus string
 
 // Run defines model for Run.
 type Run struct {
-	ChannelId  openapi_types.UUID  `json:"channel_id"`
-	Checklists []RunChecklist      `json:"checklists"`
-	CreatedAt  time.Time           `json:"created_at"`
-	FinishedAt *time.Time          `json:"finished_at"`
-	Id         openapi_types.UUID  `json:"id"`
-	Name       string              `json:"name"`
-	Owner      *Author             `json:"owner"`
-	PlaybookId *openapi_types.UUID `json:"playbook_id"`
-	Status     RunStatus           `json:"status"`
+	BroadcastChannelId *openapi_types.UUID `json:"broadcast_channel_id,omitempty"`
+	ChannelId          openapi_types.UUID  `json:"channel_id"`
+	Checklists         []RunChecklist      `json:"checklists"`
+	CreatedAt          time.Time           `json:"created_at"`
+	FinishedAt         *time.Time          `json:"finished_at"`
+
+	// HasRetro Whether the playbook asks for a retrospective.
+	HasRetro *bool              `json:"has_retro,omitempty"`
+	Id       openapi_types.UUID `json:"id"`
+	Metrics  *[]RunMetric       `json:"metrics,omitempty"`
+	Name     string             `json:"name"`
+
+	// NextUpdateAt When the next status update is due.
+	NextUpdateAt *time.Time          `json:"next_update_at,omitempty"`
+	Owner        *Author             `json:"owner"`
+	PlaybookId   *openapi_types.UUID `json:"playbook_id"`
+
+	// Retro The retrospective (Markdown).
+	Retro   *string    `json:"retro,omitempty"`
+	RetroAt *time.Time `json:"retro_at,omitempty"`
+
+	// RetroTemplate The playbook's template, while the run has no retrospective.
+	RetroTemplate *string   `json:"retro_template,omitempty"`
+	Status        RunStatus `json:"status"`
+
+	// Summary The latest status update.
+	Summary            *string    `json:"summary,omitempty"`
+	SummaryAt          *time.Time `json:"summary_at,omitempty"`
+	UpdateEveryMinutes *int       `json:"update_every_minutes,omitempty"`
 }
 
 // RunStatus defines model for Run.Status.
@@ -5926,15 +6145,40 @@ type RunChecklist struct {
 	Title string    `json:"title"`
 }
 
+// RunEvent defines model for RunEvent.
+type RunEvent struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      RunEventKind       `json:"kind"`
+	Text      string             `json:"text"`
+	User      *Author            `json:"user,omitempty"`
+}
+
+// RunEventKind defines model for RunEvent.Kind.
+type RunEventKind string
+
 // RunItem defines model for RunItem.
 type RunItem struct {
 	AssigneeId  *openapi_types.UUID `json:"assignee_id"`
 	Description string              `json:"description"`
 	DoneAt      *time.Time          `json:"done_at"`
 	DoneBy      *openapi_types.UUID `json:"done_by"`
+	DueAt       *time.Time          `json:"due_at,omitempty"`
 	Skipped     bool                `json:"skipped"`
 	Title       string              `json:"title"`
 }
+
+// RunMetric defines model for RunMetric.
+type RunMetric struct {
+	Id     string        `json:"id"`
+	Kind   RunMetricKind `json:"kind"`
+	Name   string        `json:"name"`
+	Target *float64      `json:"target,omitempty"`
+	Value  *float64      `json:"value,omitempty"`
+}
+
+// RunMetricKind defines model for RunMetric.Kind.
+type RunMetricKind string
 
 // SavedItem defines model for SavedItem.
 type SavedItem struct {
@@ -7409,8 +7653,9 @@ type GetPictureParams struct {
 
 // StartRunJSONBody defines parameters for StartRun.
 type StartRunJSONBody struct {
-	ChannelId openapi_types.UUID `json:"channel_id"`
-	Name      string             `json:"name"`
+	// ChannelId The run's channel; none when the playbook makes one per run.
+	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
+	Name      string              `json:"name"`
 }
 
 // SetPresenceJSONBody defines parameters for SetPresence.
@@ -7435,13 +7680,36 @@ type ResolveReportJSONBody struct {
 // ResolveReportJSONBodyAction defines parameters for ResolveReport.
 type ResolveReportJSONBodyAction string
 
+// UpdateRunJSONBody defines parameters for UpdateRun.
+type UpdateRunJSONBody struct {
+	OwnerId openapi_types.UUID `json:"owner_id"`
+}
+
 // UpdateRunItemJSONBody defines parameters for UpdateRunItem.
 type UpdateRunItemJSONBody struct {
 	AssigneeId *openapi_types.UUID `json:"assignee_id,omitempty"`
 	Checklist  int                 `json:"checklist"`
-	Done       *bool               `json:"done,omitempty"`
-	Item       int                 `json:"item"`
-	Skipped    *bool               `json:"skipped,omitempty"`
+
+	// ClearDue Takes the due time off.
+	ClearDue *bool `json:"clear_due,omitempty"`
+	Done     *bool `json:"done,omitempty"`
+
+	// DueAt When the item is due.
+	DueAt   *time.Time `json:"due_at,omitempty"`
+	Item    int        `json:"item"`
+	Skipped *bool      `json:"skipped,omitempty"`
+}
+
+// SaveRunRetrospectiveJSONBody defines parameters for SaveRunRetrospective.
+type SaveRunRetrospectiveJSONBody struct {
+	// Metrics Values by metric id.
+	Metrics *map[string]float64 `json:"metrics,omitempty"`
+	Text    string              `json:"text"`
+}
+
+// PostRunUpdateJSONBody defines parameters for PostRunUpdate.
+type PostRunUpdateJSONBody struct {
+	Text string `json:"text"`
 }
 
 // SearchContentParams defines parameters for SearchContent.
@@ -8161,8 +8429,17 @@ type SetPresenceJSONRequestBody SetPresenceJSONBody
 // ResolveReportJSONRequestBody defines body for ResolveReport for application/json ContentType.
 type ResolveReportJSONRequestBody ResolveReportJSONBody
 
+// UpdateRunJSONRequestBody defines body for UpdateRun for application/json ContentType.
+type UpdateRunJSONRequestBody UpdateRunJSONBody
+
 // UpdateRunItemJSONRequestBody defines body for UpdateRunItem for application/json ContentType.
 type UpdateRunItemJSONRequestBody UpdateRunItemJSONBody
+
+// SaveRunRetrospectiveJSONRequestBody defines body for SaveRunRetrospective for application/json ContentType.
+type SaveRunRetrospectiveJSONRequestBody SaveRunRetrospectiveJSONBody
+
+// PostRunUpdateJSONRequestBody defines body for PostRunUpdate for application/json ContentType.
+type PostRunUpdateJSONRequestBody PostRunUpdateJSONBody
 
 // EndAllSessionsJSONRequestBody defines body for EndAllSessions for application/json ContentType.
 type EndAllSessionsJSONRequestBody EndAllSessionsJSONBody
@@ -9317,6 +9594,9 @@ type ServerInterface interface {
 	// StartRun Start a run of a playbook in a channel you can post in
 	// (POST /api/playbooks/{playbook_id}/runs)
 	StartRun(w http.ResponseWriter, r *http.Request, playbookId openapi_types.UUID)
+	// GetPlaybookStats How a playbook's runs went (members of its workspace; runs of channels they are in)
+	// (GET /api/playbooks/{playbook_id}/stats)
+	GetPlaybookStats(w http.ResponseWriter, r *http.Request, playbookId openapi_types.UUID)
 	// SetPresence Set your own status
 	// (PUT /api/presence)
 	SetPresence(w http.ResponseWriter, r *http.Request)
@@ -9326,12 +9606,27 @@ type ServerInterface interface {
 	// ResolveReport Resolve a report (dismiss it, delete the message, or time its author out)
 	// (POST /api/reports/{report_id}/resolve)
 	ResolveReport(w http.ResponseWriter, r *http.Request, reportId openapi_types.UUID)
+	// GetRun A run (members of its channel)
+	// (GET /api/runs/{run_id})
+	GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// UpdateRun Give a run another owner (its owner and channel managers)
+	// (PATCH /api/runs/{run_id})
+	UpdateRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// FinishRun Finish a run (its owner or a channel manager); the channel is told
 	// (POST /api/runs/{run_id}/finish)
 	FinishRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// UpdateRunItem Check, skip or assign a checklist item of an active run
 	// (PATCH /api/runs/{run_id}/items)
 	UpdateRunItem(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// SaveRunRetrospective Write a finished run's retrospective and metrics (its owner and channel managers)
+	// (PUT /api/runs/{run_id}/retrospective)
+	SaveRunRetrospective(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ListRunTimeline What happened in a run, oldest first (up to 500)
+	// (GET /api/runs/{run_id}/timeline)
+	ListRunTimeline(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// PostRunUpdate Post a status update of an active run (people who can post in its channel)
+	// (POST /api/runs/{run_id}/updates)
+	PostRunUpdate(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// ListScheduled Your scheduled messages and reminders that are still to come
 	// (GET /api/scheduled)
 	ListScheduled(w http.ResponseWriter, r *http.Request)
@@ -11594,6 +11889,12 @@ func (_ Unimplemented) StartRun(w http.ResponseWriter, r *http.Request, playbook
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetPlaybookStats How a playbook's runs went (members of its workspace; runs of channels they are in)
+// (GET /api/playbooks/{playbook_id}/stats)
+func (_ Unimplemented) GetPlaybookStats(w http.ResponseWriter, r *http.Request, playbookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SetPresence Set your own status
 // (PUT /api/presence)
 func (_ Unimplemented) SetPresence(w http.ResponseWriter, r *http.Request) {
@@ -11612,6 +11913,18 @@ func (_ Unimplemented) ResolveReport(w http.ResponseWriter, r *http.Request, rep
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetRun A run (members of its channel)
+// (GET /api/runs/{run_id})
+func (_ Unimplemented) GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateRun Give a run another owner (its owner and channel managers)
+// (PATCH /api/runs/{run_id})
+func (_ Unimplemented) UpdateRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // FinishRun Finish a run (its owner or a channel manager); the channel is told
 // (POST /api/runs/{run_id}/finish)
 func (_ Unimplemented) FinishRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
@@ -11621,6 +11934,24 @@ func (_ Unimplemented) FinishRun(w http.ResponseWriter, r *http.Request, runId o
 // UpdateRunItem Check, skip or assign a checklist item of an active run
 // (PATCH /api/runs/{run_id}/items)
 func (_ Unimplemented) UpdateRunItem(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveRunRetrospective Write a finished run's retrospective and metrics (its owner and channel managers)
+// (PUT /api/runs/{run_id}/retrospective)
+func (_ Unimplemented) SaveRunRetrospective(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRunTimeline What happened in a run, oldest first (up to 500)
+// (GET /api/runs/{run_id}/timeline)
+func (_ Unimplemented) ListRunTimeline(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostRunUpdate Post a status update of an active run (people who can post in its channel)
+// (POST /api/runs/{run_id}/updates)
+func (_ Unimplemented) PostRunUpdate(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20546,6 +20877,32 @@ func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetPlaybookStats operation middleware
+func (siw *ServerInterfaceWrapper) GetPlaybookStats(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "playbook_id" -------------
+	var playbookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "playbook_id", chi.URLParam(r, "playbook_id"), &playbookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "playbook_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlaybookStats(w, r, playbookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetPresence operation middleware
 func (siw *ServerInterfaceWrapper) SetPresence(w http.ResponseWriter, r *http.Request) {
 
@@ -20619,6 +20976,58 @@ func (siw *ServerInterfaceWrapper) ResolveReport(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetRun operation middleware
+func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", chi.URLParam(r, "run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRun operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", chi.URLParam(r, "run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FinishRun operation middleware
 func (siw *ServerInterfaceWrapper) FinishRun(w http.ResponseWriter, r *http.Request) {
 
@@ -20662,6 +21071,84 @@ func (siw *ServerInterfaceWrapper) UpdateRunItem(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateRunItem(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveRunRetrospective operation middleware
+func (siw *ServerInterfaceWrapper) SaveRunRetrospective(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", chi.URLParam(r, "run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveRunRetrospective(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRunTimeline operation middleware
+func (siw *ServerInterfaceWrapper) ListRunTimeline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", chi.URLParam(r, "run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRunTimeline(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostRunUpdate operation middleware
+func (siw *ServerInterfaceWrapper) PostRunUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "run_id" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "run_id", chi.URLParam(r, "run_id"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostRunUpdate(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25279,6 +25766,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/workspaces/{workspace_id}/playbooks", wrapper.CreatePlaybook)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/playbooks/{playbook_id}/stats", wrapper.GetPlaybookStats)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/playbooks/{playbook_id}", wrapper.ArchivePlaybook)
 	})
 	r.Group(func(r chi.Router) {
@@ -25322,6 +25812,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/mention-groups/{group_id}/members/{user_id}", wrapper.SetGroupManager)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/runs/{run_id}", wrapper.GetRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/runs/{run_id}", wrapper.UpdateRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/runs/{run_id}/updates", wrapper.PostRunUpdate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/runs/{run_id}/timeline", wrapper.ListRunTimeline)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/runs/{run_id}/retrospective", wrapper.SaveRunRetrospective)
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/runs/{run_id}/items", wrapper.UpdateRunItem)

@@ -10,6 +10,16 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Playbook runs in full (ADR 0072): a playbook can make a new public or private channel for
+  each run (with people to invite), copy status updates to a broadcast channel and remind
+  the owner when an update is due; items get a default assignee and a due time, and people
+  past due are told once. A run keeps a timeline, its status updates (the latest is its
+  summary), an owner who can be changed, and after it finishes a retrospective with up to
+  four metrics; a playbook shows its runs' numbers. `Playbook.settings`, item
+  `assignee_id`/`due_after_minutes`, `GET`/`PATCH /api/runs/{id}`,
+  `POST /api/runs/{id}/updates`, `GET /api/runs/{id}/timeline`,
+  `PUT /api/runs/{id}/retrospective`, `GET /api/playbooks/{id}/stats`, run item `due_at`,
+  job `run_reminders`. Migration 00098.
 - Workflow branches, list and form triggers, more steps and templates (ADR 0071): a
   **Go on by a condition** step (equals, contains, empty, greater, …) goes on at a later
   step, **Stop** ends the run, and a rejected approval followed by a condition goes on.

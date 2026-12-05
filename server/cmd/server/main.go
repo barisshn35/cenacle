@@ -288,6 +288,7 @@ func serve(signals context.Context, cfg config.Config, log *slog.Logger) error {
 		}
 	}
 	deps.Reminders = &chat.Reminders{DB: pool, Queries: queries, Log: log}
+	deps.RunReminders = &chat.RunReminders{DB: pool, Queries: queries, Log: log}
 	deps.Feeds = &chat.FeedReader{DB: pool, Queries: queries, Egress: egressClient, Log: log}
 	deps.Federation = &chat.FederationSender{DB: pool, Queries: queries, Egress: egressClient, Log: log}
 	// PDFs are read by a child process of this binary: the PDF library can

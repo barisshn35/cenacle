@@ -3,6 +3,7 @@
 package chat
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -32,6 +33,16 @@ type runItem struct {
 	DoneBy      *string    `json:"done_by"`
 	Skipped     bool       `json:"skipped"`
 	AssigneeID  *string    `json:"assignee_id"`
+	DueAt       *time.Time `json:"due_at"`
+	// DueTold: the assignee was told the item is past due (ADR 0072).
+	DueTold bool `json:"due_told,omitempty"`
+}
+
+// runPlan is what a run copied from its playbook for its retrospective.
+type runPlan struct {
+	Retro         bool                 `json:"retro"`
+	RetroTemplate string               `json:"retro_template"`
+	Metrics       []api.PlaybookMetric `json:"metrics"`
 }
 
 type runChecklist struct {
@@ -58,6 +69,9 @@ func cleanChecklists(in []api.PlaybookChecklist) ([]api.PlaybookChecklist, strin
 			if it.Title == "" || utf8.RuneCountInString(it.Title) > 200 {
 				return nil, "An item's title has 1 to 200 characters."
 			}
+			if it.DueAfterMinutes != nil && (*it.DueAfterMinutes < 1 || *it.DueAfterMinutes > 43200) {
+				return nil, "An item is due 1 minute to 30 days after the run starts."
+			}
 			if it.Description != nil {
 				d := strings.TrimSpace(*it.Description)
 				if utf8.RuneCountInString(d) > 1000 {
@@ -76,12 +90,38 @@ func playbookAPI(p store.Playbook, active int32) api.Playbook {
 	out := api.Playbook{Id: uuid(p.ID), Name: p.Name, Description: p.Description, UpdatedAt: p.UpdatedAt,
 		RunsActive: int(active), Checklists: []api.PlaybookChecklist{}}
 	_ = json.Unmarshal(p.Checklists, &out.Checklists)
+	settings := api.PlaybookSettings{}
+	if json.Unmarshal(p.Settings, &settings) == nil {
+		out.Settings = &settings
+	}
 	return out
 }
 
 func runAPI(r store.PlaybookRun, owner string) api.Run {
 	out := api.Run{Id: uuid(r.ID), ChannelId: uuid(r.ChannelID), Name: r.Name, Status: api.RunStatus(r.Status),
-		CreatedAt: r.CreatedAt, FinishedAt: timePtr(r.FinishedAt)}
+		CreatedAt: r.CreatedAt, FinishedAt: timePtr(r.FinishedAt), Summary: &r.Summary, SummaryAt: timePtr(r.SummaryAt),
+		BroadcastChannelId: uuidPtr(r.BroadcastChannelID), NextUpdateAt: timePtr(r.NextUpdateAt)}
+	every := int(r.UpdateEveryMinutes)
+	out.UpdateEveryMinutes = &every
+	var plan runPlan
+	_ = json.Unmarshal(r.Plan, &plan)
+	out.HasRetro = &plan.Retro
+	if plan.Retro {
+		out.Retro, out.RetroAt = &r.Retro, timePtr(r.RetroAt)
+		if !r.RetroAt.Valid {
+			out.RetroTemplate = &plan.RetroTemplate
+		}
+		values := map[string]float64{}
+		_ = json.Unmarshal(r.Metrics, &values)
+		metrics := make([]api.RunMetric, len(plan.Metrics))
+		for i, m := range plan.Metrics {
+			metrics[i] = api.RunMetric{Id: m.Id, Name: m.Name, Kind: api.RunMetricKind(m.Kind), Target: m.Target}
+			if v, ok := values[m.Id]; ok {
+				metrics[i].Value = &v
+			}
+		}
+		out.Metrics = &metrics
+	}
 	if r.PlaybookID.Valid {
 		out.PlaybookId = ptr(uuid(r.PlaybookID))
 	}
@@ -120,23 +160,44 @@ func (h *Handlers) ListPlaybooks(w http.ResponseWriter, r *http.Request, workspa
 	httpx.WriteJSON(w, http.StatusOK, map[string][]api.Playbook{"playbooks": out})
 }
 
-func playbookInput(in api.PlaybookInput) (name, description string, checklists []byte, problem string) {
+// playbookInput checks a playbook as sent: its checklists, the people its
+// items go to and its settings (ADR 0072).
+func (h *Handlers) playbookInput(ctx context.Context, ws pgtype.UUID, in api.PlaybookInput) (name, description string, checklists, settings []byte, problem string, err error) {
 	name = strings.TrimSpace(in.Name)
 	if name == "" || utf8.RuneCountInString(name) > 120 {
-		return "", "", nil, "A playbook's name has 1 to 120 characters."
+		return "", "", nil, nil, "A playbook's name has 1 to 120 characters.", nil
 	}
 	if in.Description != nil {
 		description = strings.TrimSpace(*in.Description)
 	}
 	if utf8.RuneCountInString(description) > 4000 {
-		return "", "", nil, "The description is longer than 4000 characters."
+		return "", "", nil, nil, "The description is longer than 4000 characters.", nil
 	}
 	lists, problem := cleanChecklists(in.Checklists)
 	if problem != "" {
-		return "", "", nil, problem
+		return "", "", nil, nil, problem, nil
+	}
+	member := func(id openapi_types.UUID) (bool, error) {
+		role, err := h.Queries.GetWorkspaceRole(ctx, store.GetWorkspaceRoleParams{WorkspaceID: ws, UserID: pgUUID(id)})
+		return role != "", err
+	}
+	for _, l := range lists {
+		for _, it := range l.Items {
+			if it.AssigneeId == nil {
+				continue
+			}
+			if ok, err := member(*it.AssigneeId); err != nil || !ok {
+				return "", "", nil, nil, "An item goes to someone who is not in the workspace.", err
+			}
+		}
+	}
+	set, problem, err := h.cleanPlaybookSettings(ctx, ws, in.Settings, member)
+	if problem != "" || err != nil {
+		return "", "", nil, nil, problem, err
 	}
 	checklists, _ = json.Marshal(lists)
-	return name, description, checklists, ""
+	settings, _ = json.Marshal(set)
+	return name, description, checklists, settings, "", nil
 }
 
 // CreatePlaybook implements api.ServerInterface.
@@ -149,13 +210,18 @@ func (h *Handlers) CreatePlaybook(w http.ResponseWriter, r *http.Request, worksp
 	if !decode(w, r, &in) || !h.requireWorkspaceAdmin(w, r, workspaceID, p.User, "Only the workspace's owners and admins write playbooks.") {
 		return
 	}
-	name, description, lists, problem := playbookInput(in)
+	name, description, lists, settings, problem, err := h.playbookInput(r.Context(), pgUUID(workspaceID), in)
+	if err != nil {
+		h.unavailable(w, r, "check playbook", err)
+		return
+	}
 	if problem != "" {
 		badRequest(w, r, problem)
 		return
 	}
 	pb, err := h.Queries.CreatePlaybook(r.Context(), store.CreatePlaybookParams{
 		WorkspaceID: pgUUID(workspaceID), Name: name, Description: description, Checklists: lists, CreatedBy: p.User.ID,
+		Settings: settings,
 	})
 	if err != nil {
 		h.unavailable(w, r, "create playbook", err)
@@ -193,12 +259,16 @@ func (h *Handlers) UpdatePlaybook(w http.ResponseWriter, r *http.Request, playbo
 	if !ok {
 		return
 	}
-	name, description, lists, problem := playbookInput(in)
+	name, description, lists, settings, problem, err := h.playbookInput(r.Context(), pb.WorkspaceID, in)
+	if err != nil {
+		h.unavailable(w, r, "check playbook", err)
+		return
+	}
 	if problem != "" {
 		badRequest(w, r, problem)
 		return
 	}
-	pb, err := h.Queries.UpdatePlaybook(r.Context(), store.UpdatePlaybookParams{ID: pb.ID, Name: name, Description: description, Checklists: lists})
+	pb, err = h.Queries.UpdatePlaybook(r.Context(), store.UpdatePlaybookParams{ID: pb.ID, Name: name, Description: description, Checklists: lists, Settings: settings})
 	if err != nil {
 		h.unavailable(w, r, "update playbook", err)
 		return
@@ -234,81 +304,6 @@ func (h *Handlers) ArchivePlaybook(w http.ResponseWriter, r *http.Request, playb
 type RunEvent struct {
 	ChannelID string  `json:"channel_id"`
 	Run       api.Run `json:"run"`
-}
-
-// StartRun implements api.ServerInterface.
-func (h *Handlers) StartRun(w http.ResponseWriter, r *http.Request, playbookID openapi_types.UUID) {
-	p, ok := auth.RequirePrincipal(w, r, h.Cookies)
-	if !ok {
-		return
-	}
-	var in api.StartRunJSONBody
-	if !decode(w, r, &in) {
-		return
-	}
-	name := strings.TrimSpace(in.Name)
-	if name == "" || utf8.RuneCountInString(name) > 120 {
-		badRequest(w, r, "A run's name has 1 to 120 characters.")
-		return
-	}
-	pb, err := h.Queries.GetPlaybook(r.Context(), pgUUID(playbookID))
-	if isNoRows(err) {
-		httpx.WriteProblem(w, r, httpx.Problem{Status: http.StatusNotFound, Code: httpx.CodeNotFound, Detail: "No such playbook."})
-		return
-	}
-	if err != nil {
-		h.unavailable(w, r, "get playbook", err)
-		return
-	}
-	c, role, ok := h.memberChannel(w, r, in.ChannelId, p.User)
-	if !ok {
-		return
-	}
-	if c.WorkspaceID != pb.WorkspaceID || !canPost(c, role) {
-		forbidden(w, r, httpx.CodeForbidden, "Start runs in channels of the playbook's workspace you can post in.")
-		return
-	}
-	if !serverReadable(w, r, c) { // the run's name is kept as the server reads it
-		return
-	}
-	// The run's notice is written in the caller's name: it follows their posting rules.
-	body := fmt.Sprintf("▶️ Started **%s** (playbook “%s”).", name, pb.Name)
-	notice, ok := h.postingAllowed(w, r, c, role, p.User, body, postOptions{})
-	if !ok {
-		return
-	}
-	var lists []api.PlaybookChecklist
-	_ = json.Unmarshal(pb.Checklists, &lists)
-	runLists := make([]runChecklist, len(lists))
-	for i, l := range lists {
-		runLists[i] = runChecklist{Title: l.Title, Items: make([]runItem, len(l.Items))}
-		for j, it := range l.Items {
-			runLists[i].Items[j] = runItem{Title: it.Title}
-			if it.Description != nil {
-				runLists[i].Items[j].Description = *it.Description
-			}
-		}
-	}
-	raw, _ := json.Marshal(runLists)
-	var run store.PlaybookRun
-	err = h.inTx(r.Context(), func(q *store.Queries) error {
-		var err error
-		run, err = q.CreateRun(r.Context(), store.CreateRunParams{
-			PlaybookID: pb.ID, WorkspaceID: pb.WorkspaceID, ChannelID: c.ID, Name: name, OwnerID: p.User.ID, Checklists: raw,
-		})
-		if err != nil {
-			return err
-		}
-		if err := postNotice(r.Context(), q, c, p.User, body, "run-"+uuid(run.ID).String(), notice); err != nil {
-			return err
-		}
-		return emit(r.Context(), q, events.RunUpdated, RunEvent{ChannelID: uuid(c.ID).String(), Run: runAPI(run, p.User.DisplayName)})
-	})
-	if err != nil {
-		h.unavailable(w, r, "start run", err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusCreated, runAPI(run, p.User.DisplayName))
 }
 
 func (h *Handlers) ownerName(r *http.Request, run store.PlaybookRun) string {
@@ -428,23 +423,55 @@ func (h *Handlers) UpdateRunItem(w http.ResponseWriter, r *http.Request, runID o
 		return
 	}
 	item := &lists[in.Checklist].Items[in.Item]
+	// What changed, for the run's timeline (ADR 0072).
+	type change struct{ kind, text string }
+	var changes []change
 	if in.Done != nil {
-		if *in.Done {
+		if *in.Done && item.DoneAt == nil {
 			now, by := time.Now().UTC(), uuid(p.User.ID).String()
 			item.DoneAt, item.DoneBy, item.Skipped = &now, &by, false
-		} else {
+			changes = append(changes, change{"item_done", item.Title})
+		} else if !*in.Done && item.DoneAt != nil {
 			item.DoneAt, item.DoneBy = nil, nil
+			changes = append(changes, change{"item_undone", item.Title})
 		}
 	}
-	if in.Skipped != nil {
+	if in.Skipped != nil && *in.Skipped != item.Skipped {
 		item.Skipped = *in.Skipped
 		if item.Skipped {
 			item.DoneAt, item.DoneBy = nil, nil
+			changes = append(changes, change{"item_skipped", item.Title})
 		}
 	}
 	if in.AssigneeId != nil {
+		u, err := h.Queries.GetUser(r.Context(), pgUUID(*in.AssigneeId))
+		if err != nil && !isNoRows(err) {
+			h.unavailable(w, r, "get user", err)
+			return
+		}
+		// Only people of the run's channel: they are told about the item.
+		member := ""
+		if err == nil && !u.IsBot {
+			if member, err = h.Queries.GetMemberRole(r.Context(), store.GetMemberRoleParams{ChannelID: c.ID, UserID: u.ID}); err != nil && !isNoRows(err) {
+				h.unavailable(w, r, "get membership", err)
+				return
+			}
+		}
+		if member == "" {
+			badRequest(w, r, "An item goes to a person in the run's channel.")
+			return
+		}
 		a := in.AssigneeId.String()
-		item.AssigneeID = &a
+		item.AssigneeID, item.DueTold = &a, false
+		changes = append(changes, change{"item_assigned", item.Title + " → " + u.DisplayName})
+	}
+	if in.DueAt != nil {
+		due := in.DueAt.UTC()
+		item.DueAt, item.DueTold = &due, false
+		changes = append(changes, change{"item_due", item.Title})
+	} else if in.ClearDue != nil && *in.ClearDue {
+		item.DueAt, item.DueTold = nil, false
+		changes = append(changes, change{"item_due", item.Title})
 	}
 	raw, _ := json.Marshal(lists)
 	var updated store.PlaybookRun
@@ -452,6 +479,11 @@ func (h *Handlers) UpdateRunItem(w http.ResponseWriter, r *http.Request, runID o
 		var err error
 		if updated, err = q.SetRunChecklists(r.Context(), store.SetRunChecklistsParams{ID: run.ID, Checklists: raw}); err != nil {
 			return err
+		}
+		for _, ch := range changes {
+			if err := addRunEvent(r.Context(), q, run.ID, ch.kind, p.User.ID, ch.text); err != nil {
+				return err
+			}
 		}
 		return emit(r.Context(), q, events.RunUpdated, RunEvent{ChannelID: uuid(c.ID).String(), Run: runAPI(updated, h.ownerName(r, updated))})
 	})
@@ -491,6 +523,9 @@ func (h *Handlers) FinishRun(w http.ResponseWriter, r *http.Request, runID opena
 	err := h.inTx(r.Context(), func(q *store.Queries) error {
 		var err error
 		if finished, err = q.FinishRun(r.Context(), run.ID); err != nil {
+			return err
+		}
+		if err := addRunEvent(r.Context(), q, run.ID, "finished", p.User.ID, ""); err != nil {
 			return err
 		}
 		if err := postNotice(r.Context(), q, c, p.User, body, "run-done-"+uuid(run.ID).String(), notice); err != nil {
