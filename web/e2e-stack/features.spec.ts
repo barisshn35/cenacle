@@ -235,6 +235,8 @@ test('an assistant reads over MCP and leaves a draft the person sends', async ({
   try {
     await api(deniz, 'PUT', '/api/admin/assistants', { enabled: true });
     const m = await ids(mert);
+    // Another workspace may have a General too: write in the one the assistant reads.
+    await mert.goto(`/c/${m.general}`);
     await mert.getByLabel('Message General').fill('The launch moves to Thursday.');
     await mert.keyboard.press('Enter');
 

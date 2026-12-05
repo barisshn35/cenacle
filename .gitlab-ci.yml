@@ -181,7 +181,7 @@ test-e2e:
     CENACLE_S3_SECRET_KEY: $CI_S3_SECRET_KEY
   before_script:
     - ci/services.sh stop
-    - ci/services.sh postgres-idp:5432 postgres-chat:5433 valkey garage ldap
+    - ci/services.sh postgres-idp:5432 postgres-chat:5433 valkey garage ldap mailpit
   script:
     - *pnpm-install
     - pnpm --filter @cenacle/web exec playwright install chromium

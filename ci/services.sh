@@ -5,7 +5,7 @@
 # healthy. CI jobs share the network of the CI Docker engine, so a published
 # port is reachable at 127.0.0.1 as on a developer's machine.
 #
-#   ci/services.sh postgres-chat[:port] postgres-idp[:port] valkey garage ldap
+#   ci/services.sh postgres-chat[:port] postgres-idp[:port] valkey garage ldap mailpit
 #   ci/services.sh stop          # removes CI services (left over by a job that died, too)
 set -eu
 cd "$(dirname "$0")/.."
@@ -16,6 +16,7 @@ label="cenacle-ci-job=$job"
 PG_IMAGE=cenacle-ci-postgres:local
 VALKEY_IMAGE=valkey/valkey:9.0.6-alpine@sha256:187679e3bd4036959631e3f03983ab2ba503ab21e6fd0454d508e909db2ee989
 AZURITE_IMAGE=mcr.microsoft.com/azure-storage/azurite:3.35.0
+MAILPIT_IMAGE=axllent/mailpit:v1.31.6@sha256:23fe39e81bde596a918000b3135c0f85dc8bb4c9ea6be274b051143f3e300387
 PASSWORD=ci-only-password
 
 wait_healthy() {
@@ -76,6 +77,13 @@ for service in "$@"; do
       docker run -d --name "ci-$job-ldap" --label "$label" -p "127.0.0.1:${port:-13389}:3389" \
         -e LDAP_ADMIN_PASSWORD="${IDP_TEST_LDAP_PASSWORD:-$PASSWORD}" cenacle-ci-ldap >/dev/null
       wait_healthy "ci-$job-ldap"
+      ;;
+    mailpit)
+      # SMTP on 11025 and its API on 18025, as in the development stack (meeting e-mails are read there).
+      docker run -d --name "ci-$job-mailpit" --label "$label" -p 127.0.0.1:11025:1025 -p 127.0.0.1:18025:8025 \
+        -e MP_DISABLE_VERSION_CHECK=true --health-cmd "/mailpit readyz" --health-interval 2s --health-timeout 3s --health-retries 45 \
+        "$MAILPIT_IMAGE" >/dev/null
+      wait_healthy "ci-$job-mailpit"
       ;;
     *)
       echo "unknown service: $service" >&2
