@@ -23,7 +23,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/channel-dark.png" />
-    <img src="docs/screenshots/channel-light.png" alt="A Cenacle channel with a conversation, a thread and the channel details" width="100%" />
+    <img src="docs/screenshots/channel-light.png" alt="A Cenacle channel: its title above the conversation and its summary beside it" width="100%" />
   </picture>
 </p>
 
@@ -106,23 +106,28 @@ no telemetry, no CDN, no license key and no edition with the good parts removed.
     <td width="33%" valign="top">
       <h4>Talk</h4>
       Public, private and announcement channels in categories · direct and group
-      conversations · threads · Markdown with code highlighting · mentions, reactions,
-      custom emoji · voice messages · polls · forums · events · message priority and
-      acknowledgements · read receipts (off unless enabled) · link previews · forwarding
+      conversations · threads · voice and video calls with screen sharing, captions and
+      recording on Cenacle's own media server · meetings with invitations and a calendar ·
+      Markdown with code highlighting · mentions, reactions, custom emoji · voice messages ·
+      polls · forums · message priority and acknowledgements · read receipts (off unless
+      enabled) · link previews · forwarding · drafts that follow you between devices
     </td>
     <td width="33%" valign="top">
       <h4>Work</h4>
-      Files with previews and virus scanning · canvases, lists, boards and tasks as channel
-      tabs · workflows, forms and approvals · playbooks · scheduled messages and reminders ·
-      search across messages, files and canvases · notifications with sounds, muting and
-      quiet hours · web push and e-mail
+      Files with previews (video, audio, PDF, optionally Office) and virus scanning ·
+      canvases written together, with pages, templates, comments and history · lists with
+      views, boards and tasks as channel tabs · workflows with branches, forms and approvals ·
+      playbooks with runs and retrospectives · scheduled messages and reminders · search by
+      words and by meaning · notifications with sounds, muting and quiet hours · web push
+      and e-mail
     </td>
     <td width="33%" valign="top">
       <h4>Connect</h4>
-      Bots with scoped tokens · incoming webhooks · slash commands · signed event
-      subscriptions · interactive messages and dialogs · bot SDKs · Jira, GitLab, GitHub and
-      Alertmanager built in · federation between Cenacle servers · optional AI with a model
-      you host
+      Bots with scoped tokens, socket mode and their own pages · incoming webhooks · slash
+      commands · signed event subscriptions · interactive messages and dialogs · bot SDKs ·
+      OAuth 2.0 apps and personal access tokens · Jira, GitLab, GitHub and Alertmanager built
+      in · federation between Cenacle servers · optional AI and AI agents with a model you
+      host, asked for consent first
     </td>
   </tr>
   <tr>
@@ -149,9 +154,9 @@ no telemetry, no CDN, no license key and no edition with the good parts removed.
 </table>
 
 **Desktop:** a native app for Windows (packaged for the Microsoft Store too) and Linux that
-signs in inside its own window, keeps its session in the system keychain and updates from
-your server ([guide](docs/install/desktop.md)). Next: voice and video calls come with 1.0,
-the mobile apps with 1.1; a macOS app later.
+signs in inside its own window, keeps up to ten servers with their sessions in the system
+keychain and updates from your server ([guide](docs/install/desktop.md)). Next: the mobile
+apps with 1.1; a macOS app later.
 
 ## Measured, not promised
 
@@ -212,6 +217,7 @@ flowchart LR
   subgraph Services
     S[Chat server<br/>Go]
     I[Cenacle ID<br/>Node.js, OIDC]
+    M[Media server<br/>Go, Pion]
   end
   subgraph Data
     PGC[(PostgreSQL<br/>chat)]
@@ -225,6 +231,9 @@ flowchart LR
   D -- HTTPS --> P
   P -- "/api, /ws" --> S
   P -- "ID host" --> I
+  W -. "calls (WebRTC)" .-> M
+  D -. "calls (WebRTC)" .-> M
+  S <-- "signed tokens" --> M
   S -- "OIDC code + PKCE" --> I
   S --> PGC
   S --> V
@@ -236,6 +245,9 @@ flowchart LR
 - **Chat server** (`server/`): Go, PostgreSQL 18, Valkey 9, a spec-first
   [OpenAPI](server/api/openapi.yaml) API with problem details for every error, live events
   over WebSocket, a transactional outbox and background jobs on River.
+- **Media server** (`server/cmd/media`): Cenacle's own selective forwarding unit for calls,
+  written in Go on Pion; the chat server admits people with short-lived signed tokens, and no outside
+  STUN or TURN service is used.
 - **Cenacle ID** (`idp/`): Node.js and TypeScript on `node-oidc-provider`, Argon2id
   passwords, WebAuthn passkeys, directories and federation, an admin console.
 - **Web and design system** (`web/`, `packages/ui`): React 19, TanStack, Tailwind CSS v4

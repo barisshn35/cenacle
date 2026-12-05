@@ -375,6 +375,15 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Fixed
 
+- In the channel panel, a channel manager saw the other members' names cut to a few letters
+  by the role menu beside them.
+- The privacy page (`docs/privacy.md`) still said calls are never recorded or written out;
+  it now describes recordings and call notes (both allowed per workspace and shown to
+  everyone), and lists meetings and their e-mails, the calendar address, out of office,
+  search by meaning, live captions, Office previews, tokens, GIFs and DLP incidents.
+- The empty Threads view repeated the sentence its heading already says.
+- A guest's app asked for the workspace's apps on every view and was refused each time
+  (an error in the browser console); guests are no longer asked.
 - A view across channels (Calendar, Today, Threads, Saved, Tasks) opened in a window about
   770 to 890 pixels wide, such as an iPad held upright, kept an empty details panel beside
   it and had half the width.

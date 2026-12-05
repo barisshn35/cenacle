@@ -51,6 +51,15 @@ server is run is up to its operator.
 | Audit log: who changed what, with the address (IP)                                                                                                                                                                               | security and accountability for administrators    | `CENACLE_AUDIT_RETENTION` (default: kept)                                                                               |
 | AI requests: kind and size only, never their text                                                                                                                                                                                | limits and accountability (only with AI)          | `CENACLE_AI_REQUEST_RETENTION` (default: kept)                                                                          |
 | The answer to the AI notice, with its time and model                                                                                                                                                                             | no AI request without consent                     | until changed or the person is erased                                                                                   |
+| Meetings: title, times, place, agenda, invitees and their answers; the e-mails waiting to go out                                                                                                                                 | planning meetings and inviting people             | until the meeting is deleted; the record of an e-mail for 7 days                                                        |
+| A private calendar subscription address (only a hash of its token)                                                                                                                                                               | letting calendar programs read one's meetings     | until the person replaces or removes it                                                                                 |
+| Out of office: first day away, day back, the automatic reply's words; which direct conversations got the reply                                                                                                                   | telling people who write that the person is away  | until the person clears it; the list of conversations until the next absence is set                                     |
+| Call recordings (only where a workspace allows them, started by someone in the call and shown to everyone)                                                                                                                       | a record of the call                              | as a file in the call's channel                                                                                         |
+| Call notes: what each person said while notes were on, with who said it and when (only where a workspace allows them, shown to everyone)                                                                                         | the call's notes                                  | as long as the call's record (deleted with its channel); a person's lines go when they are erased                       |
+| Vectors of messages (only for search by meaning: workspaces with AI and an embedding model)                                                                                                                                      | finding messages by meaning                       | until the message is edited or deleted, or AI is turned off in the workspace                                            |
+| Personal access tokens, assistant tokens and the apps a person allowed: names, scopes, last use, hashes of the secrets                                                                                                           | the person's scripts, assistants and apps         | until revoked or expired                                                                                                |
+| GIFs a person uploaded (only they see them) and the stickers they saved                                                                                                                                                          | the GIF and sticker pickers                       | until removed                                                                                                           |
+| Content policy (DLP) incidents: the rule, what happened, where and who; never the matched text                                                                                                                                   | compliance review by administrators               | until the workspace is deleted; after an erasure they belong to no one                                                  |
 | Link previews: title, description and picture of public pages                                                                                                                                                                    | previews in messages                              | `CENACLE_LINK_PREVIEW_RETENTION` (default: kept)                                                                        |
 
 Drafts are also kept on the device (the browser's or app's storage); an administrator can keep
@@ -78,6 +87,18 @@ Only what the operator sets up, and what channel managers and administrators con
   Summaries of and questions about a canvas or a shared file send the model its text, and a
   workflow's AI step what the step's text holds, the run's variables included (ADR 0067). A run
   someone started asks only with their consent; scheduled and webhook runs ask as the workspace.
+- **Search by meaning** (`CENACLE_AI_EMBEDDING_MODEL`): the server sends the text of messages
+  (at most 2000 characters each) of workspaces with AI on to the model server, and a person's
+  query when they search by meaning, after they accepted the AI notice (ADR 0055).
+- **Live captions** (`CENACLE_CAPTIONS_URL`): while captions are on in a call, each speaker's
+  speech goes from the chat server to the operator's speech to text service on an internal
+  network; the text goes to the call. Neither is kept unless call notes are on.
+- **Office previews** (`CENACLE_OFFICE_PREVIEW_URL`): Office and OpenDocument files go to the
+  operator's converter on an internal network, once, to make their PDF copy (ADR 0064).
+- **Meeting e-mails**: invitations, changes and cancellations go to invitees with a verified
+  address, with a calendar file, through the operator's mail server; a person can turn them
+  off. A private calendar subscription address works without signing in, by design, and shows
+  meeting titles, times and places, not agendas.
 - **Link previews** (`CENACLE_LINK_PREVIEWS`): the server, not the person's browser, fetches
   public pages linked in messages and the picture they name (`og:image`), and keeps a copy;
   those sites see the server's address.
@@ -134,8 +155,12 @@ as long as the host's log rotation keeps them.
 ## For operators
 
 **Calls (optional, off by default).** Call media passes through the organization's
-SFU, which can read it; calls are unavailable in encrypted/MLS channels. No media,
-recording, transcript or screen content is stored. Metadata records call/channel
+SFU, which can read it; calls are unavailable in encrypted/MLS channels. The server
+stores no media or screen content. A recording exists only where a workspace allows
+it and someone in the call starts it, with a mark everyone sees: the recorder's app
+records and posts it in the channel as a file (ADR 0053). Live captions are not
+stored; only where a workspace allows call notes and someone turns them on, with a
+mark everyone sees, is what is said kept as the call's notes (ADR 0052). Metadata records call/channel
 IDs, initiator, participant identity, session binding while active, state and times.
 Active session bindings are cleared on leaving. Admission credentials last 60 seconds
 and are single-use; optional TURN credentials last ten minutes. Tokens, SDP, ICE and
