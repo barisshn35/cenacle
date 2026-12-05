@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { apiFetch, type components } from '@cenacle/core/api';
+import { workspacesQuery } from '../chat/workspaces';
 
 export type App = components['schemas']['App'];
 export type AppView = components['schemas']['AppView'];
@@ -24,6 +25,18 @@ export const appsQuery = (workspaceId: string | undefined) =>
     staleTime: 5 * 60_000,
     retry: false,
   });
+
+/** The workspace's apps for members; guests are not asked for them (the server refuses). */
+export function useApps(workspaceId: string | undefined, enabled = true): App[] {
+  const role = useQuery(workspacesQuery).data?.find((w) => w.id === workspaceId)?.role;
+  const query = appsQuery(workspaceId);
+  return (
+    useQuery({
+      ...query,
+      enabled: query.enabled !== false && enabled && !!role && role !== 'guest',
+    }).data ?? []
+  );
+}
 
 export const runAppMessageAction = (
   m: { id: string; channel_id: string },

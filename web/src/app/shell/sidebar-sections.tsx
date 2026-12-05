@@ -70,7 +70,7 @@ import { may } from '../chat/workspaces';
 import { CategoriesDialog } from '../chat/categories-dialog';
 import { ChannelDirectory } from '../chat/channel-directory';
 import { AppDirectory } from '../apps/app-directory';
-import { appsQuery } from '../apps/apps';
+import { useApps } from '../apps/apps';
 import { ChannelIcon } from '../chat/channel-icon';
 import { CreateChannelDialog } from '../chat/create-channel-dialog';
 import {
@@ -170,8 +170,7 @@ export function SidebarSections() {
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const queryClient = useQueryClient();
   useWorkspacePresence(workspaceId);
-  // Guests are not shown the apps (the request is refused).
-  const apps = useQuery(appsQuery(workspaceId)).data ?? [];
+  const apps = useApps(workspaceId);
   if (!workspaceId) return null;
 
   const list = (channels.data ?? []).filter((c) => c.workspace_id === workspaceId);

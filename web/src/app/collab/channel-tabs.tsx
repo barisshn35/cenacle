@@ -43,7 +43,7 @@ import { InlineError } from '@cenacle/ui/components/error-state';
 import { Input } from '@cenacle/ui/components/input';
 import { Label } from '@cenacle/ui/components/label';
 import type { Channel } from '../chat/data';
-import { appsQuery, type App } from '../apps/apps';
+import { useApps, type App } from '../apps/apps';
 import { TemplatePicker } from './canvas-templates';
 import { templateBody, type TemplateChoice } from './templates';
 import {
@@ -73,7 +73,7 @@ export const HOME_TAB = 'home';
 export function ChannelTabs({ channel, active }: { channel: Channel; active?: string }) {
   const { t } = useTranslation();
   const tabs = useQuery(tabsQuery(channel.id)).data ?? [];
-  const apps = useQuery({ ...appsQuery(channel.workspace_id), enabled: !channel.encrypted }).data;
+  const apps = useApps(channel.workspace_id, !channel.encrypted);
   // Apps with a page can be tabs; a conversation with one has its home.
   const pageApps = (apps ?? []).filter((a) => a.views);
   const homeApp =

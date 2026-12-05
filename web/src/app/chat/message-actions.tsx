@@ -73,7 +73,7 @@ import { useMentionPicker } from './mention-picker';
 import { useEditing, useMessagePermissions } from './message-state';
 import { useMarkUnread } from './mark-unread';
 import { startPicking } from './message-select';
-import { appsQuery, runAppMessageAction } from '../apps/apps';
+import { runAppMessageAction, useApps } from '../apps/apps';
 import { showResult } from './interactions-state';
 
 /**
@@ -172,13 +172,8 @@ export function MessageActions({
   });
 
   // Apps' message actions: never in encrypted channels or on burn-on-read messages.
-  const apps = useQuery({
-    ...appsQuery(channel.workspace_id),
-    enabled: !burn && !channel.encrypted,
-  });
-  const appActions = (apps.data ?? []).flatMap((app) =>
-    app.message_actions.map((action) => ({ app, action })),
-  );
+  const apps = useApps(channel.workspace_id, !burn && !channel.encrypted);
+  const appActions = apps.flatMap((app) => app.message_actions.map((action) => ({ app, action })));
   const runApp = useMutation({
     mutationFn: (v: { botId: string; actionId: string }) =>
       runAppMessageAction(message, v.botId, v.actionId),
