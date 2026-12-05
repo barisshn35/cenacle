@@ -2,7 +2,7 @@ module github.com/Cenacle-TR/cenacle/deploy/caddy
 
 go 1.26.0
 
-toolchain go1.26.10
+toolchain go1.26.11
 
 require github.com/caddyserver/caddy/v2 v2.11.7
 

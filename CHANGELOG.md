@@ -293,6 +293,8 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
   again; 0.99.5's update step had made them depend on the day of the build.
 - `github.com/klauspost/compress` 1.20.3 (GO-2026-6865; Cenacle does not call the affected
   code).
+- Go 1.26.11 for the chat server, the media server, the proxy and the backup tool
+  (GO-2026-6859 in `net/http`, which the chat server reaches).
 
 ### Changed
 

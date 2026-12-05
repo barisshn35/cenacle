@@ -17,7 +17,7 @@ workflow:
       variables:
         # Release pipelines run in a CI image built afresh for them (ci-image);
         # bump with CI_IMAGE below.
-        CI_IMAGE: cenacle-ci:3-release
+        CI_IMAGE: cenacle-ci:4-release
   auto_cancel:
     on_new_commit: interruptible
 
@@ -25,7 +25,7 @@ stages: [prepare, lint, test, licenses, build]
 
 variables:
   # Bump when ci/image/Dockerfile changes; the prepare stage builds it once.
-  CI_IMAGE: cenacle-ci:3
+  CI_IMAGE: cenacle-ci:4
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
   TRIVY_IMAGE: aquasec/trivy:0.76.0@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222
   BINFMT_IMAGE: tonistiigi/binfmt:qemu-v10.0.4@sha256:8f58e6214f4cc9dc83ce8f5acad1ece508eb6b20e696a8c1e9f274481982c541

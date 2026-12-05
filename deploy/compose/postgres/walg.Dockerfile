@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # PostgreSQL (the same Alpine image as the stack, with pgvector) with WAL-G (Apache-2.0) for
 # continuous archiving. WAL-G is built from source as a static binary.
-FROM --platform=$BUILDPLATFORM golang:1.26.10-alpine3.24@sha256:27f2d3b83cfc5803c8078f8e730af0f7c431bf067afaec8f60a36fb763187cba AS walg
+FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine3.24@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS walg
 ARG WALG_VERSION=v3.0.9
 RUN apk add --no-cache git
 RUN git clone --depth 1 --branch "$WALG_VERSION" https://github.com/wal-g/wal-g /src
