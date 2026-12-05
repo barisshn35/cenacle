@@ -10,6 +10,13 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Added
 
+- Workflow branches, list and form triggers, more steps and templates (ADR 0071): a
+  **Go on by a condition** step (equals, contains, empty, greater, …) goes on at a later
+  step, **Stop** ends the run, and a rejected approval followed by a condition goes on.
+  Workflows start when a list row is added or marked done, or a form is filled in. New
+  steps add a list row, change the row that started the run, or add someone to a channel.
+  **New workflow** starts from templates. Workflow step kinds `branch`, `stop`, `list_row`,
+  `update_row`, `add_to_channel`; trigger kinds `list_row`, `form_submitted`. Migration 00097.
 - List views, row comments and form rows (ADR 0070): a list keeps up to 20 named views
   shared by the channel (table, board, calendar by a date column, or gallery of cards), each
   with filters (is, is not, contains, empty, before or after a date or today, is me) and a

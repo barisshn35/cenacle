@@ -667,6 +667,56 @@ func (q *Queries) ListFormSubmissions(ctx context.Context, arg ListFormSubmissio
 	return items, nil
 }
 
+const listFormWorkflows = `-- name: ListFormWorkflows :many
+SELECT id, workspace_id, name, description, enabled, trigger, trigger_kind, channel_id, steps, next_run_at, webhook_hash, secret, created_by, created_at, updated_at, archived_at FROM workflows
+WHERE workspace_id = $1 AND trigger_kind = 'form_submitted' AND archived_at IS NULL AND enabled
+  AND (channel_id IS NULL OR channel_id = $2)
+`
+
+type ListFormWorkflowsParams struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	ChannelID   pgtype.UUID `json:"channel_id"`
+}
+
+// ListFormWorkflows returns the enabled workflows that watch forms filled in
+// a channel, or anywhere in the workspace (ADR 0071).
+func (q *Queries) ListFormWorkflows(ctx context.Context, arg ListFormWorkflowsParams) ([]Workflow, error) {
+	rows, err := q.db.Query(ctx, listFormWorkflows, arg.WorkspaceID, arg.ChannelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Workflow
+	for rows.Next() {
+		var i Workflow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Name,
+			&i.Description,
+			&i.Enabled,
+			&i.Trigger,
+			&i.TriggerKind,
+			&i.ChannelID,
+			&i.Steps,
+			&i.NextRunAt,
+			&i.WebhookHash,
+			&i.Secret,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ArchivedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listForms = `-- name: ListForms :many
 SELECT id, workspace_id, name, description, fields, created_by, created_at, updated_at, archived_at, list_target FROM forms WHERE workspace_id = $1 AND archived_at IS NULL ORDER BY lower(name)
 `

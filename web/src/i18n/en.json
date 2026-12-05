@@ -2252,7 +2252,9 @@
       "reaction": "A reaction is added",
       "keyword": "A message contains a keyword",
       "schedule": "On a schedule",
-      "webhook": "A webhook is called"
+      "webhook": "A webhook is called",
+      "list_row": "A list row is added or marked done",
+      "form_submitted": "A form is filled in"
     },
     "steps": {
       "message": "Post in a channel",
@@ -2261,7 +2263,12 @@
       "approval": "Ask for approval",
       "delay": "Wait",
       "http": "Send to a web address",
-      "ai": "Ask AI"
+      "ai": "Ask AI",
+      "branch": "Go on by a condition",
+      "stop": "Stop",
+      "list_row": "Add a list row",
+      "update_row": "Change the row",
+      "add_to_channel": "Add to a channel"
     },
     "every": {
       "day": "Every day",
@@ -2378,7 +2385,67 @@
         "fields": "Fields"
       },
       "instruction": "What the AI should do",
-      "aiHint": "Later steps use the answer as {{variable}}. Runs someone starts ask as them and need their consent to AI; scheduled and web address runs ask as the workspace."
+      "aiHint": "Later steps use the answer as {{variable}}. Runs someone starts ask as them and need their consent to AI; scheduled and web address runs ask as the workspace.",
+      "list": "List",
+      "chooseList": "Choose a list",
+      "when": "When",
+      "rowAdded": "A row is added",
+      "rowDone": "A row is marked done",
+      "values": "Values (variables allowed)",
+      "ifValue": "If",
+      "ifOp": "Condition",
+      "ifRight": "Value",
+      "then": "Then go on at",
+      "otherwise": "Otherwise go on at",
+      "chooseStep": "Choose a later step",
+      "nextStep": "The next step",
+      "stopHint": "The run ends here; steps after it run only when a branch goes on at them.",
+      "rowTitle": "Row title",
+      "updateRowHint": "Changes the row that started the workflow: choose a list row trigger first.",
+      "addTo": "Channel",
+      "whoToAdd": "Who",
+      "template": "Start from",
+      "templateHint": "A template fills in this form; nothing is saved until you save.",
+      "blank": "A blank workflow"
+    },
+    "ops": {
+      "equals": "equals",
+      "not_equals": "does not equal",
+      "contains": "contains",
+      "empty": "is empty",
+      "not_empty": "is not empty",
+      "greater": "is greater than",
+      "less": "is less than"
+    },
+    "templates": {
+      "welcome": {
+        "name": "Welcome newcomers",
+        "description": "Greets everyone who joins a channel.",
+        "message": "Welcome {{trigger.user}}! Have a look at the channel's tabs to get started."
+      },
+      "approval": {
+        "name": "Ask for an approval",
+        "description": "Asks for an approval and tells the person the answer.",
+        "request": "{{trigger.user_name}} asks for your approval.",
+        "approved": "Your request was approved by {{approval.by}}.",
+        "rejected": "Your request was not approved: {{approval.comment}}"
+      },
+      "reminder": {
+        "name": "Daily reminder",
+        "description": "Posts a reminder every weekday morning.",
+        "message": "Good morning! What are you working on today?"
+      },
+      "formToList": {
+        "name": "File form answers in a list",
+        "description": "Adds each submission of a form as a row of a list.",
+        "title": "Request from {{trigger.user_name}}",
+        "thanks": "Thanks, your answers are in the list."
+      },
+      "rowDone": {
+        "name": "Tell when a row is done",
+        "description": "Posts in the list's channel when a row is marked done.",
+        "message": "{{row.title}} is done. Thanks {{trigger.user}}!"
+      }
     }
   },
   "collab": {

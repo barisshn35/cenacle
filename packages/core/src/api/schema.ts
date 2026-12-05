@@ -7156,20 +7156,63 @@ export interface components {
     };
     WorkflowTrigger: {
       /** @enum {string} */
-      kind: 'manual' | 'member_joined' | 'reaction' | 'keyword' | 'schedule' | 'webhook';
-      /** Format: uuid */
+      kind:
+        | 'manual'
+        | 'member_joined'
+        | 'reaction'
+        | 'keyword'
+        | 'schedule'
+        | 'webhook'
+        | 'list_row'
+        | 'form_submitted';
+      /**
+       * Format: uuid
+       * @description list_row: the list's channel (set by the server); form_submitted: only submissions there (empty: anywhere).
+       */
       channel_id?: string | null;
       emoji?: string;
       keyword?: string;
       schedule?: components['schemas']['WorkflowSchedule'];
+      /**
+       * Format: uuid
+       * @description list_row: the list (ADR 0071).
+       */
+      list_id?: string;
+      /**
+       * @description list_row: a row is added, or marked done.
+       * @enum {string}
+       */
+      on?: 'added' | 'done';
+      /**
+       * Format: uuid
+       * @description form_submitted: the form.
+       */
+      form_id?: string;
     };
     WorkflowStep: {
       id: string;
       /**
-       * @description ai: asks the server's model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).
+       * @description ai: asks the server's model with text (variables filled in); later steps use the
+       *     answer as {{ai.<step id>}} (ADR 0067). branch: goes on at `then` when its condition
+       *     holds, else at `else` or the next step; stop: ends the run; list_row: adds a row to
+       *     `list_id` (title: text, `values`); update_row: sets `values` of the row that started
+       *     the run; add_to_channel: adds `to` (empty: the person who started it) to
+       *     `channel_id` (ADR 0071).
        * @enum {string}
        */
-      kind: 'message' | 'dm' | 'form' | 'approval' | 'delay' | 'http' | 'ai';
+      kind:
+        | 'message'
+        | 'dm'
+        | 'form'
+        | 'approval'
+        | 'delay'
+        | 'http'
+        | 'ai'
+        | 'branch'
+        | 'stop'
+        | 'list_row'
+        | 'update_row'
+        | 'add_to_channel';
       /**
        * Format: uuid
        * @description message: where; empty: the trigger's channel.
@@ -7184,6 +7227,27 @@ export interface components {
       approvers?: string[];
       minutes?: number;
       url?: string;
+      condition?: components['schemas']['WorkflowCondition'];
+      /** @description branch: the later step to go on at when the condition holds. */
+      then?: string;
+      /** @description branch: the later step to go on at otherwise (empty: the next one). */
+      else?: string;
+      /**
+       * Format: uuid
+       * @description list_row: the list.
+       */
+      list_id?: string;
+      /** @description list_row, update_row: column values by column id, with variables. */
+      values?: {
+        [key: string]: string;
+      };
+    };
+    WorkflowCondition: {
+      /** @description Text with variables, e.g. {{approval.status}}. */
+      left: string;
+      /** @enum {string} */
+      op: 'equals' | 'not_equals' | 'contains' | 'empty' | 'not_empty' | 'greater' | 'less';
+      right?: string;
     };
     WorkflowInput: {
       name: string;

@@ -832,6 +832,9 @@ type Querier interface {
 	// belong to, the latest reply first, with unread replies and mentions.
 	ListFollowedThreads(ctx context.Context, arg ListFollowedThreadsParams) ([]ListFollowedThreadsRow, error)
 	ListFormSubmissions(ctx context.Context, arg ListFormSubmissionsParams) ([]ListFormSubmissionsRow, error)
+	// ListFormWorkflows returns the enabled workflows that watch forms filled in
+	// a channel, or anywhere in the workspace (ADR 0071).
+	ListFormWorkflows(ctx context.Context, arg ListFormWorkflowsParams) ([]Workflow, error)
 	ListForms(ctx context.Context, workspaceID pgtype.UUID) ([]Form, error)
 	// ListGuestLinks returns a channel's links that still work, newest first, with
 	// how many people are in the channel through each.

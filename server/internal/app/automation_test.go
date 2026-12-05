@@ -474,3 +474,97 @@ func TestRemovedApproverLosesTask(t *testing.T) {
 		t.Errorf("the run went on: %d", n)
 	}
 }
+
+// Workflow branches, list and form triggers, and list and channel steps (ADR 0071).
+func TestWorkflowBranchesAndListSteps(t *testing.T) {
+	s := newStack(t, newShared(t), options{})
+	admin := s.admin()
+	ayse := s.user("sub-ayse", "Ayşe")
+	general := s.general(ayse)
+	path := "/api/workspaces/" + s.defaultWS + "/workflows"
+	adminID := s.userID(admin)
+
+	// Branches only go forward; list steps need a list trigger.
+	bad := []any{
+		[]map[string]any{{"id": "a", "kind": "message", "text": "x"}, {"id": "b", "kind": "branch", "condition": map[string]any{"left": "x", "op": "equals"}, "then": "a"}},
+		[]map[string]any{{"id": "a", "kind": "update_row", "values": map[string]string{"status": "done"}}},
+		[]map[string]any{{"id": "a", "kind": "branch", "condition": map[string]any{"left": "x", "op": "nope"}, "then": "b"}, {"id": "b", "kind": "stop"}},
+	}
+	for i, steps := range bad {
+		if status, _ := problemCode(t, s, http.MethodPost, path, admin, map[string]any{"name": "W", "trigger": map[string]any{"kind": "manual"}, "steps": steps}); status != http.StatusBadRequest {
+			t.Errorf("bad steps %d = %d", i, status)
+		}
+	}
+
+	// An approval's rejection goes to the branch after it.
+	var wf api.Workflow
+	if res := s.call(http.MethodPost, path, admin, map[string]any{"name": "Leave", "trigger": map[string]any{"kind": "manual"}, "steps": []map[string]any{
+		{"id": "ask", "kind": "approval", "text": "Leave for {{trigger.user_name}}?", "approvers": []string{adminID}},
+		{"id": "check", "kind": "branch", "condition": map[string]any{"left": "{{approval.status}}", "op": "equals", "right": "APPROVED"}, "then": "yes", "else": "no"},
+		{"id": "yes", "kind": "message", "text": "Leave granted"},
+		{"id": "done", "kind": "stop"},
+		{"id": "no", "kind": "message", "text": "Leave refused"},
+	}}, &wf); res.StatusCode != http.StatusCreated {
+		t.Fatalf("create = %d", res.StatusCode)
+	}
+	var tasks struct{ Tasks []api.Task }
+	for _, approve := range []bool{false, true} {
+		s.call(http.MethodPost, "/api/workflows/"+wf.Id.String()+"/runs", ayse, map[string]any{"channel_id": general}, nil)
+		s.runWorkflows()
+		s.call(http.MethodGet, "/api/workspaces/"+s.defaultWS+"/tasks", admin, nil, &tasks)
+		s.call(http.MethodPost, "/api/tasks/"+tasks.Tasks[0].Id.String()+"/decide", admin, map[string]any{"approve": approve}, nil)
+		s.runWorkflows()
+	}
+	if s.botMessages("Leave refused") != 1 || s.botMessages("Leave granted") != 1 {
+		t.Errorf("refused %d, granted %d", s.botMessages("Leave refused"), s.botMessages("Leave granted"))
+	}
+
+	// A row added to a list starts a workflow that changes it, adds its
+	// author to a channel and says so.
+	var tab api.Tab
+	s.call(http.MethodPost, "/api/channels/"+general+"/tabs", ayse, map[string]any{"kind": "list", "title": "Hires",
+		"columns": []map[string]any{{"id": "status", "name": "Status", "kind": "status"}, {"id": "who", "name": "Who", "kind": "person"}}}, &tab)
+	var room struct{ ID string }
+	s.call(http.MethodPost, "/api/channels", admin, map[string]any{"name": "onboarding", "visibility": "private"}, &room)
+	if res := s.call(http.MethodPost, path, admin, map[string]any{"name": "Hire", "trigger": map[string]any{"kind": "list_row", "list_id": tab.ListId, "on": "added"}, "steps": []map[string]any{
+		{"id": "start", "kind": "update_row", "values": map[string]string{"status": "doing", "who": "{{trigger.user}}"}},
+		{"id": "join", "kind": "add_to_channel", "channel_id": room.ID},
+		{"id": "tell", "kind": "message", "text": "Started {{row.title}}"},
+	}}, &wf); res.StatusCode != http.StatusCreated || wf.Trigger.ChannelId == nil || wf.Trigger.ChannelId.String() != general {
+		t.Fatalf("list workflow = %d %+v", res.StatusCode, wf.Trigger)
+	}
+	var row api.ListItem
+	s.call(http.MethodPost, "/api/lists/"+tab.ListId.String()+"/items", ayse, map[string]any{"title": "Deniz"}, &row)
+	s.runWorkflows()
+	var list api.ItemList
+	s.call(http.MethodGet, "/api/lists/"+tab.ListId.String(), ayse, nil, &list)
+	if list.Items[0].Values["status"] != "doing" || list.Items[0].Values["who"] != s.userID(ayse) {
+		t.Errorf("row after the workflow = %+v", list.Items[0].Values)
+	}
+	if s.count(`SELECT count(*) FROM channel_members WHERE channel_id = $1 AND user_id = $2`, room.ID, s.userID(ayse)) != 1 ||
+		s.botMessages("Started Deniz") != 1 {
+		t.Errorf("not added or not told")
+	}
+	// The workflow's own change is a bot's: it starts nothing again.
+	if n := s.count(`SELECT count(*) FROM workflow_runs WHERE workflow_id = $1`, wf.Id.String()); n != 1 {
+		t.Errorf("runs of the list workflow = %d", n)
+	}
+
+	// A filled form adds a row through a workflow, as the workspace.
+	var form api.Form
+	s.call(http.MethodPost, "/api/workspaces/"+s.defaultWS+"/forms", admin, requestForm(t), &form)
+	if res := s.call(http.MethodPost, path, admin, map[string]any{"name": "File", "trigger": map[string]any{"kind": "form_submitted", "form_id": form.Id}, "steps": []map[string]any{
+		{"id": "file", "kind": "list_row", "list_id": tab.ListId, "text": "{{form.reason}} ({{form.days}} days)", "values": map[string]string{"status": "todo", "who": "{{trigger.user}}"}},
+	}}, nil); res.StatusCode != http.StatusCreated {
+		t.Fatalf("form workflow = %d", res.StatusCode)
+	}
+	s.call(http.MethodPost, "/api/forms/"+form.Id.String()+"/submissions", ayse, map[string]any{
+		"channel_id": general, "values": map[string]any{"reason": "Trip", "days": "2", "agree": "true"},
+	}, nil)
+	s.runWorkflows()
+	s.call(http.MethodGet, "/api/lists/"+tab.ListId.String(), ayse, nil, &list)
+	if len(list.Items) != 2 || list.Items[1].Title != "Trip (2 days)" || list.Items[1].Values["who"] != s.userID(ayse) ||
+		list.Items[1].CreatedBy == nil || list.Items[1].CreatedBy.String() == s.userID(ayse) {
+		t.Errorf("form row = %+v", list.Items)
+	}
+}

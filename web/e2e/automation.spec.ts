@@ -7,6 +7,8 @@ import {
   GENERAL,
   mockApi,
   mockMessage,
+  PEOPLE,
+  RANDOM,
   SESSION,
 } from './helpers';
 
@@ -226,4 +228,99 @@ test('admins build a webhook workflow and see its address once', async ({ page }
   const secrets = page.getByTestId('workflow-secrets');
   await expect(secrets).toContainText('cnw_secret');
   await expect(secrets).toContainText('cns_abc');
+});
+
+test('a template fills a branching workflow; list rows start another', async ({ page }) => {
+  await mockApi(page, { messages: [], admin: true });
+  const saved: Record<string, unknown>[] = [];
+  await page.route(`**/api/workspaces/${DEFAULT_WS}/workflows`, (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { workflows: [] } });
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    saved.push(body);
+    return route.fulfill({
+      status: 201,
+      json: {
+        id: `01a15e50-f0f0-7000-8000-00000000010${saved.length}`,
+        updated_at: '2026-12-05T10:00:00Z',
+        ...body,
+      },
+    });
+  });
+  await page.route(`**/api/workspaces/${DEFAULT_WS}/lists`, (route) =>
+    route.fulfill({
+      json: {
+        lists: [
+          {
+            id: '01a16000-0000-7000-8000-0000000009c2',
+            title: 'Hires',
+            channel_id: GENERAL.id,
+            channel_name: 'General',
+            columns: [{ id: 'status', name: 'Status', kind: 'status' }],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/workflows');
+
+  // The approval template: ask, then tell the answer either way.
+  await page.getByRole('button', { name: 'New workflow' }).click();
+  let editor = page.getByRole('dialog', { name: 'New workflow' });
+  await editor.getByLabel('Start from').selectOption({ label: 'Ask for an approval' });
+  await expect(editor.getByLabel('Name', { exact: true })).toHaveValue('Ask for an approval');
+  const steps = editor.getByTestId('step-editor');
+  await expect(steps).toHaveCount(5);
+  await expect(steps.nth(1).getByLabel('If')).toHaveValue('{{approval.status}}');
+  await expect(steps.nth(1).getByLabel('Then go on at')).toHaveValue('yes');
+  await steps.nth(0).getByRole('checkbox', { name: PEOPLE[1]!.display_name }).check();
+  await page.mouse.move(0, 0);
+  await expectNoAxeViolations(page, '[role="dialog"]');
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => saved.length).toBe(1);
+  expect(saved[0]).toMatchObject({
+    trigger: { kind: 'manual' },
+    steps: [
+      { id: 'ask', kind: 'approval', approvers: [PEOPLE[1]!.id] },
+      {
+        id: 'check',
+        kind: 'branch',
+        then: 'yes',
+        else: 'no',
+        condition: { op: 'equals', right: 'approved' },
+      },
+      { id: 'yes', kind: 'dm' },
+      { id: 'end', kind: 'stop' },
+      { id: 'no', kind: 'dm' },
+    ],
+  });
+
+  // A list row marked done changes nothing but tells; one added is set going.
+  await page.getByRole('button', { name: 'New workflow' }).click();
+  editor = page.getByRole('dialog', { name: 'New workflow' });
+  await editor.getByLabel('Name', { exact: true }).fill('Start hires');
+  await editor.getByLabel('Trigger').selectOption('list_row');
+  await editor.getByLabel('List', { exact: true }).selectOption({ label: 'General › Hires' });
+  await editor
+    .getByTestId('step-editor')
+    .getByRole('button', { name: /Remove/ })
+    .click();
+  await editor.getByLabel('Step to add').selectOption({ label: 'Change the row' });
+  await editor.getByRole('button', { name: 'Add step' }).click();
+  await editor.getByTestId('step-editor').getByLabel('Status').fill('doing');
+  await editor.getByLabel('Step to add').selectOption({ label: 'Add to a channel' });
+  await editor.getByRole('button', { name: 'Add step' }).click();
+  await editor
+    .getByTestId('step-editor')
+    .nth(1)
+    .getByLabel('Channel', { exact: true })
+    .selectOption({ label: '#Random' });
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => saved.length).toBe(2);
+  expect(saved[1]).toMatchObject({
+    trigger: { kind: 'list_row', on: 'added', list_id: '01a16000-0000-7000-8000-0000000009c2' },
+    steps: [
+      { kind: 'update_row', values: { status: 'doing' } },
+      { kind: 'add_to_channel', channel_id: RANDOM.id },
+    ],
+  });
 });

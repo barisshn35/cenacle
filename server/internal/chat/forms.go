@@ -460,7 +460,10 @@ func (h *Handlers) SubmitForm(w http.ResponseWriter, r *http.Request, formID ope
 		if err != nil {
 			return err
 		}
-		return formRow(r.Context(), q, f, vars, p.User.ID)
+		if err := formRow(r.Context(), q, f, vars, p.User); err != nil {
+			return err
+		}
+		return formSubmitted(r.Context(), q, f, c, p.User, vars)
 	})
 	if err != nil {
 		h.unavailable(w, r, "submit form", err)

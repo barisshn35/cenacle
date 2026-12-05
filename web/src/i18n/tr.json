@@ -2252,7 +2252,9 @@
       "reaction": "Bir tepki eklenir",
       "keyword": "Mesajda bir anahtar sözcük geçer",
       "schedule": "Zamanlanmış",
-      "webhook": "Bir webhook çağrılır"
+      "webhook": "Bir webhook çağrılır",
+      "list_row": "Bir liste satırı eklenir ya da bitti işaretlenir",
+      "form_submitted": "Bir form doldurulur"
     },
     "steps": {
       "message": "Kanala yaz",
@@ -2261,7 +2263,12 @@
       "approval": "Onay iste",
       "delay": "Bekle",
       "http": "Bir web adresine gönder",
-      "ai": "Yapay zekâya sor"
+      "ai": "Yapay zekâya sor",
+      "branch": "Koşula göre devam et",
+      "stop": "Dur",
+      "list_row": "Liste satırı ekle",
+      "update_row": "Satırı değiştir",
+      "add_to_channel": "Kanala ekle"
     },
     "every": {
       "day": "Her gün",
@@ -2378,7 +2385,67 @@
         "fields": "Alanlar"
       },
       "instruction": "Yapay zekâ ne yapsın",
-      "aiHint": "Sonraki adımlar yanıtı {{variable}} olarak kullanır. Birinin başlattığı çalıştırmalar onun adına sorar ve onun yapay zekâ onayını gerektirir; zamanlanmış ve web adresinden gelen çalıştırmalar çalışma alanı adına sorar."
+      "aiHint": "Sonraki adımlar yanıtı {{variable}} olarak kullanır. Birinin başlattığı çalıştırmalar onun adına sorar ve onun yapay zekâ onayını gerektirir; zamanlanmış ve web adresinden gelen çalıştırmalar çalışma alanı adına sorar.",
+      "list": "Liste",
+      "chooseList": "Bir liste seçin",
+      "when": "Ne zaman",
+      "rowAdded": "Bir satır eklendiğinde",
+      "rowDone": "Bir satır bitti işaretlendiğinde",
+      "values": "Değerler (değişken kullanılabilir)",
+      "ifValue": "Eğer",
+      "ifOp": "Koşul",
+      "ifRight": "Değer",
+      "then": "Doğruysa devam edilecek adım",
+      "otherwise": "Değilse devam edilecek adım",
+      "chooseStep": "Sonraki bir adım seçin",
+      "nextStep": "Bir sonraki adım",
+      "stopHint": "Çalıştırma burada biter; sonraki adımlar yalnızca bir koşul onlara yönlendirirse çalışır.",
+      "rowTitle": "Satır başlığı",
+      "updateRowHint": "İş akışını başlatan satırı değiştirir: önce liste satırı tetikleyicisini seçin.",
+      "addTo": "Kanal",
+      "whoToAdd": "Kim",
+      "template": "Başlangıç",
+      "templateHint": "Şablon bu formu doldurur; siz kaydedene kadar hiçbir şey kaydedilmez.",
+      "blank": "Boş iş akışı"
+    },
+    "ops": {
+      "equals": "eşittir",
+      "not_equals": "eşit değildir",
+      "contains": "içerir",
+      "empty": "boştur",
+      "not_empty": "boş değildir",
+      "greater": "büyüktür",
+      "less": "küçüktür"
+    },
+    "templates": {
+      "welcome": {
+        "name": "Yeni gelenleri karşıla",
+        "description": "Bir kanala katılan herkese hoş geldin der.",
+        "message": "Hoş geldiniz {{trigger.user}}! Başlamak için kanalın sekmelerine göz atın."
+      },
+      "approval": {
+        "name": "Onay iste",
+        "description": "Onay ister ve sonucu kişiye bildirir.",
+        "request": "{{trigger.user_name}} onayınızı istiyor.",
+        "approved": "İsteğiniz {{approval.by}} tarafından onaylandı.",
+        "rejected": "İsteğiniz onaylanmadı: {{approval.comment}}"
+      },
+      "reminder": {
+        "name": "Günlük hatırlatma",
+        "description": "Her iş günü sabahı bir hatırlatma gönderir.",
+        "message": "Günaydın! Bugün ne üzerinde çalışıyorsunuz?"
+      },
+      "formToList": {
+        "name": "Form yanıtlarını listeye işle",
+        "description": "Bir formun her gönderimini listeye satır olarak ekler.",
+        "title": "{{trigger.user_name}} isteği",
+        "thanks": "Teşekkürler, yanıtlarınız listeye eklendi."
+      },
+      "rowDone": {
+        "name": "Satır bitince haber ver",
+        "description": "Bir satır bitti işaretlendiğinde listenin kanalına yazar.",
+        "message": "{{row.title}} tamamlandı. Teşekkürler {{trigger.user}}!"
+      }
     }
   },
   "collab": {

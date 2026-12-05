@@ -898,7 +898,10 @@ func (h *Handlers) CreateListItem(w http.ResponseWriter, r *http.Request, listID
 		if err != nil {
 			return err
 		}
-		return h.listChanged(r.Context(), q, l)
+		if err := h.listChanged(r.Context(), q, l); err != nil {
+			return err
+		}
+		return listRowTriggered(r.Context(), q, l, item, p.User, "added")
 	})
 	if err != nil {
 		h.unavailable(w, r, "create item", err)
@@ -972,7 +975,18 @@ func (h *Handlers) UpdateListItem(w http.ResponseWriter, r *http.Request, itemID
 		if err := h.saveItem(r.Context(), q, l, it, title, values, position, p.User.ID); err != nil {
 			return err
 		}
-		return h.listChanged(r.Context(), q, l)
+		if err := h.listChanged(r.Context(), q, l); err != nil {
+			return err
+		}
+		// Marked done: the workflows watching for it start (ADR 0071).
+		if _, nowDone, _ := derived(l.columns, values); nowDone && !it.Done {
+			saved, err := q.GetListItem(r.Context(), it.ID)
+			if err != nil {
+				return err
+			}
+			return listRowTriggered(r.Context(), q, l, saved, p.User, "done")
+		}
+		return nil
 	})
 	if isNoRows(err) {
 		badRequest(w, r, "Move the row before a row of the same list.")

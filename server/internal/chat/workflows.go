@@ -63,7 +63,8 @@ const (
 // triggerHasPerson: the trigger names who started the run (forms and
 // direct messages to them are possible).
 func triggerHasPerson(kind string) bool {
-	return kind == TriggerManual || kind == TriggerMemberJoined || kind == TriggerReaction || kind == TriggerKeyword
+	return kind == TriggerManual || kind == TriggerMemberJoined || kind == TriggerReaction || kind == TriggerKeyword ||
+		kind == TriggerListRow || kind == TriggerFormSubmitted
 }
 
 var stepIDRE = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
@@ -121,6 +122,27 @@ func (h *Handlers) cleanTrigger(ctx context.Context, workspace pgtype.UUID, in a
 			return in, channel, "A schedule runs every day, every weekday or every week."
 		}
 		out.Schedule = &s
+	case TriggerListRow:
+		if in.ListId == nil || in.On == nil || (*in.On != api.WorkflowTriggerOnAdded && *in.On != api.WorkflowTriggerOnDone) {
+			return in, channel, "Choose the list, and whether rows added or marked done start the workflow."
+		}
+		l, why, err := workflowList(ctx, h.Queries, workspace, *in.ListId)
+		if err != nil || why != "" {
+			return in, channel, "Choose a list of this workspace's channels."
+		}
+		// The list's channel is where its messages go by default.
+		channel = l.channel.ID
+		id := uuid(channel)
+		out.ChannelId, out.ListId, out.On = &id, in.ListId, in.On
+	case TriggerFormSubmitted:
+		if in.FormId == nil {
+			return in, channel, "Choose the form."
+		}
+		f, err := h.Queries.GetForm(ctx, pgUUID(*in.FormId))
+		if err != nil || f.WorkspaceID != workspace || f.ArchivedAt.Valid {
+			return in, channel, "The form is not a form of this workspace."
+		}
+		out.FormId = in.FormId
 	default:
 		return in, channel, "Unknown trigger."
 	}
@@ -148,6 +170,11 @@ func (h *Handlers) cleanSteps(ctx context.Context, workspace pgtype.UUID, trigge
 	}
 	out := make([]api.WorkflowStep, len(in))
 	aiSteps := 0
+	// Where each step is: branches only go forward (ADR 0071).
+	order := map[string]int{}
+	for i, s := range in {
+		order[s.Id] = i
+	}
 	for i, s := range in {
 		if !stepIDRE.MatchString(s.Id) || seen[s.Id] {
 			return nil, "Each step has a different id of 1 to 32 lowercase letters, digits or _."
@@ -253,6 +280,74 @@ func (h *Handlers) cleanSteps(ctx context.Context, workspace pgtype.UUID, trigge
 				return nil, "Step " + n + ": " + err.Error() + "."
 			}
 			clean.Url = &u
+		case api.WorkflowStepKindBranch:
+			cond, problem := cleanCondition(s.Condition)
+			if problem == "" {
+				problem = branchTargets(s, i, order)
+			}
+			if problem != "" {
+				return nil, "Step " + n + ": " + problem
+			}
+			clean.Condition, clean.Then = cond, s.Then
+			if s.Else != nil && *s.Else != "" {
+				clean.Else = s.Else
+			}
+		case api.WorkflowStepKindStop:
+		case api.WorkflowStepKindListRow:
+			if s.ListId == nil {
+				return nil, "Step " + n + ": choose the list."
+			}
+			l, why, err := workflowList(ctx, h.Queries, workspace, *s.ListId)
+			if err != nil || why != "" {
+				return nil, "Step " + n + ": choose a list of this workspace's channels."
+			}
+			t, ok := text(s)
+			if !ok {
+				return nil, "Step " + n + ": a row's title has 1 to 4000 characters."
+			}
+			values, problem := stepValues(l, s.Values)
+			if problem != "" {
+				return nil, "Step " + n + ": " + problem
+			}
+			clean.Text, clean.ListId, clean.Values = &t, s.ListId, values
+		case api.WorkflowStepKindUpdateRow:
+			if trigger.Kind != TriggerListRow || trigger.ListId == nil {
+				return nil, "Step " + n + ": only workflows started by a list row change it."
+			}
+			l, why, err := workflowList(ctx, h.Queries, workspace, *trigger.ListId)
+			if err != nil || why != "" {
+				return nil, "Step " + n + ": choose a list of this workspace's channels."
+			}
+			values, problem := stepValues(l, s.Values)
+			if problem == "" && values == nil {
+				problem = "choose the values to set."
+			}
+			if problem != "" {
+				return nil, "Step " + n + ": " + problem
+			}
+			clean.Values = values
+		case api.WorkflowStepKindAddToChannel:
+			if s.ChannelId == nil {
+				return nil, "Step " + n + ": choose the channel."
+			}
+			c, err := h.Queries.GetChannel(ctx, pgUUID(*s.ChannelId))
+			if err != nil || c.WorkspaceID != workspace || isConversation(c) || c.ArchivedAt.Valid {
+				return nil, "Step " + n + ": the channel is not a channel of this workspace."
+			}
+			if c.Encrypted || c.GroupManaged {
+				return nil, "Step " + n + ": a workflow cannot add people to an encrypted channel or one that follows directory groups."
+			}
+			clean.ChannelId = s.ChannelId
+			if s.To != nil && *s.To != "" {
+				id, err := guuid.Parse(*s.To)
+				if err != nil || !member(id) {
+					return nil, "Step " + n + ": the person is not a member of this workspace."
+				}
+				to := id.String()
+				clean.To = &to
+			} else if !person {
+				return nil, "Step " + n + ": choose who to add (this trigger has no person)."
+			}
 		default:
 			return nil, "Step " + n + ": unknown kind."
 		}
@@ -1075,6 +1170,39 @@ loop:
 				break loop
 			}
 			vars["ai."+s.Id] = answer
+		case api.WorkflowStepKindBranch:
+			target := deref1(s.Then)
+			if s.Condition == nil || !conditionHolds(*s.Condition, vars) {
+				target = deref1(s.Else)
+			}
+			if at := slices.IndexFunc(steps, func(x api.WorkflowStep) bool { return x.Id == target }); target != "" && at > int(run.Step) {
+				run.Step = int32(at) //nolint:gosec // at most 25 steps
+				continue
+			}
+		case api.WorkflowStepKindStop:
+			run.Step = int32(len(steps)) //nolint:gosec // at most 25 steps
+			continue
+		case api.WorkflowStepKindListRow:
+			if p, err := addRowStep(ctx, q, run, s, vars, bot); err != nil {
+				return run, err
+			} else if p != "" {
+				status, problem = "failed", p
+				break loop
+			}
+		case api.WorkflowStepKindUpdateRow:
+			if p, err := updateRowStep(ctx, q, run, s, vars, bot); err != nil {
+				return run, err
+			} else if p != "" {
+				status, problem = "failed", p
+				break loop
+			}
+		case api.WorkflowStepKindAddToChannel:
+			if p, err := addToChannelStep(ctx, q, run, s, bot); err != nil {
+				return run, err
+			} else if p != "" {
+				status, problem = "failed", p
+				break loop
+			}
 		}
 		run.Step++
 	}
@@ -1289,8 +1417,8 @@ func (h *Handlers) finishTask(w http.ResponseWriter, r *http.Request, t store.Wo
 			}
 			raw, _ := json.Marshal(all)
 			next := "running"
-			if status == "rejected" {
-				// A rejection ends the run.
+			if status == "rejected" && !nextIsBranch(run) {
+				// A rejection ends the run, unless a branch after the approval decides (ADR 0071).
 				next = "done"
 			}
 			if err := q.SaveWorkflowRun(r.Context(), store.SaveWorkflowRunParams{ID: run.ID, Step: run.Step, Status: next,
@@ -1329,6 +1457,13 @@ func (h *Handlers) finishTask(w http.ResponseWriter, r *http.Request, t store.Wo
 }
 
 var errTaskClosed = errors.New("task closed")
+
+// nextIsBranch: the step a waiting run goes on with is a branch.
+func nextIsBranch(run store.WorkflowRun) bool {
+	var steps []api.WorkflowStep
+	_ = json.Unmarshal(run.Steps, &steps)
+	return int(run.Step) < len(steps) && steps[run.Step].Kind == api.WorkflowStepKindBranch
+}
 
 // SubmitTask implements api.ServerInterface.
 func (h *Handlers) SubmitTask(w http.ResponseWriter, r *http.Request, taskID openapi_types.UUID) {
@@ -1373,7 +1508,7 @@ func (h *Handlers) SubmitTask(w http.ResponseWriter, r *http.Request, taskID ope
 		}); err != nil {
 			return err
 		}
-		return formRow(r.Context(), q, f, values, p.User.ID)
+		return formRow(r.Context(), q, f, values, p.User)
 	})
 	if err != nil {
 		h.unavailable(w, r, "save answers", err)

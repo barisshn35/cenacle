@@ -10479,11 +10479,14 @@ components:
       properties:
         kind:
           type: string
-          enum: [manual, member_joined, reaction, keyword, schedule, webhook]
-        channel_id: { type: string, format: uuid, nullable: true }
+          enum: [manual, member_joined, reaction, keyword, schedule, webhook, list_row, form_submitted]
+        channel_id: { type: string, format: uuid, nullable: true, description: 'list_row: the list''s channel (set by the server); form_submitted: only submissions there (empty: anywhere).' }
         emoji: { type: string, maxLength: 64 }
         keyword: { type: string, maxLength: 100 }
         schedule: { $ref: '#/components/schemas/WorkflowSchedule' }
+        list_id: { type: string, format: uuid, description: 'list_row: the list (ADR 0071).' }
+        on: { type: string, enum: [added, done], description: 'list_row: a row is added, or marked done.' }
+        form_id: { type: string, format: uuid, description: 'form_submitted: the form.' }
     WorkflowStep:
       type: object
       required: [id, kind]
@@ -10491,8 +10494,14 @@ components:
         id: { type: string, pattern: '^[a-z0-9_]{1,32}$' }
         kind:
           type: string
-          enum: [message, dm, form, approval, delay, http, ai]
-          description: 'ai: asks the server''s model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).'
+          enum: [message, dm, form, approval, delay, http, ai, branch, stop, list_row, update_row, add_to_channel]
+          description: |
+            ai: asks the server's model with text (variables filled in); later steps use the
+            answer as {{ai.<step id>}} (ADR 0067). branch: goes on at `then` when its condition
+            holds, else at `else` or the next step; stop: ends the run; list_row: adds a row to
+            `list_id` (title: text, `values`); update_row: sets `values` of the row that started
+            the run; add_to_channel: adds `to` (empty: the person who started it) to
+            `channel_id` (ADR 0071).
         channel_id: { type: string, format: uuid, nullable: true, description: 'message: where; empty: the trigger''s channel.' }
         to: { type: string, nullable: true, description: 'dm: a user id; empty: the person who started the run.' }
         text: { type: string, maxLength: 4000, description: 'message, dm: the message; approval: the request; ai: the instruction.' }
@@ -10503,6 +10512,21 @@ components:
           items: { type: string, format: uuid }
         minutes: { type: integer, minimum: 1, maximum: 10080 }
         url: { type: string, maxLength: 2048 }
+        condition: { $ref: '#/components/schemas/WorkflowCondition' }
+        then: { type: string, description: 'branch: the later step to go on at when the condition holds.' }
+        else: { type: string, description: 'branch: the later step to go on at otherwise (empty: the next one).' }
+        list_id: { type: string, format: uuid, description: 'list_row: the list.' }
+        values:
+          type: object
+          description: 'list_row, update_row: column values by column id, with variables.'
+          additionalProperties: { type: string, maxLength: 2000 }
+    WorkflowCondition:
+      type: object
+      required: [left, op]
+      properties:
+        left: { type: string, maxLength: 500, description: 'Text with variables, e.g. {{approval.status}}.' }
+        op: { type: string, enum: [equals, not_equals, contains, empty, not_empty, greater, less] }
+        right: { type: string, maxLength: 500 }
     WorkflowInput:
       type: object
       required: [name, trigger, steps]

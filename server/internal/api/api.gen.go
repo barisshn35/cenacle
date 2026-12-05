@@ -2280,6 +2280,39 @@ func (e WebhookKind) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowConditionOp.
+const (
+	WorkflowConditionOpContains  WorkflowConditionOp = "contains"
+	WorkflowConditionOpEmpty     WorkflowConditionOp = "empty"
+	WorkflowConditionOpEquals    WorkflowConditionOp = "equals"
+	WorkflowConditionOpGreater   WorkflowConditionOp = "greater"
+	WorkflowConditionOpLess      WorkflowConditionOp = "less"
+	WorkflowConditionOpNotEmpty  WorkflowConditionOp = "not_empty"
+	WorkflowConditionOpNotEquals WorkflowConditionOp = "not_equals"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowConditionOp enum.
+func (e WorkflowConditionOp) Valid() bool {
+	switch e {
+	case WorkflowConditionOpContains:
+		return true
+	case WorkflowConditionOpEmpty:
+		return true
+	case WorkflowConditionOpEquals:
+		return true
+	case WorkflowConditionOpGreater:
+		return true
+	case WorkflowConditionOpLess:
+		return true
+	case WorkflowConditionOpNotEmpty:
+		return true
+	case WorkflowConditionOpNotEquals:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkflowRunStatus.
 const (
 	WorkflowRunStatusCancelled WorkflowRunStatus = "cancelled"
@@ -2330,21 +2363,30 @@ func (e WorkflowScheduleEvery) Valid() bool {
 
 // Defines values for WorkflowStepKind.
 const (
-	WorkflowStepKindAi       WorkflowStepKind = "ai"
-	WorkflowStepKindApproval WorkflowStepKind = "approval"
-	WorkflowStepKindDelay    WorkflowStepKind = "delay"
-	WorkflowStepKindDm       WorkflowStepKind = "dm"
-	WorkflowStepKindForm     WorkflowStepKind = "form"
-	WorkflowStepKindHttp     WorkflowStepKind = "http"
-	WorkflowStepKindMessage  WorkflowStepKind = "message"
+	WorkflowStepKindAddToChannel WorkflowStepKind = "add_to_channel"
+	WorkflowStepKindAi           WorkflowStepKind = "ai"
+	WorkflowStepKindApproval     WorkflowStepKind = "approval"
+	WorkflowStepKindBranch       WorkflowStepKind = "branch"
+	WorkflowStepKindDelay        WorkflowStepKind = "delay"
+	WorkflowStepKindDm           WorkflowStepKind = "dm"
+	WorkflowStepKindForm         WorkflowStepKind = "form"
+	WorkflowStepKindHttp         WorkflowStepKind = "http"
+	WorkflowStepKindListRow      WorkflowStepKind = "list_row"
+	WorkflowStepKindMessage      WorkflowStepKind = "message"
+	WorkflowStepKindStop         WorkflowStepKind = "stop"
+	WorkflowStepKindUpdateRow    WorkflowStepKind = "update_row"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowStepKind enum.
 func (e WorkflowStepKind) Valid() bool {
 	switch e {
+	case WorkflowStepKindAddToChannel:
+		return true
 	case WorkflowStepKindAi:
 		return true
 	case WorkflowStepKindApproval:
+		return true
+	case WorkflowStepKindBranch:
 		return true
 	case WorkflowStepKindDelay:
 		return true
@@ -2354,7 +2396,13 @@ func (e WorkflowStepKind) Valid() bool {
 		return true
 	case WorkflowStepKindHttp:
 		return true
+	case WorkflowStepKindListRow:
+		return true
 	case WorkflowStepKindMessage:
+		return true
+	case WorkflowStepKindStop:
+		return true
+	case WorkflowStepKindUpdateRow:
 		return true
 	default:
 		return false
@@ -2363,18 +2411,24 @@ func (e WorkflowStepKind) Valid() bool {
 
 // Defines values for WorkflowTriggerKind.
 const (
-	WorkflowTriggerKindKeyword      WorkflowTriggerKind = "keyword"
-	WorkflowTriggerKindManual       WorkflowTriggerKind = "manual"
-	WorkflowTriggerKindMemberJoined WorkflowTriggerKind = "member_joined"
-	WorkflowTriggerKindReaction     WorkflowTriggerKind = "reaction"
-	WorkflowTriggerKindSchedule     WorkflowTriggerKind = "schedule"
-	WorkflowTriggerKindWebhook      WorkflowTriggerKind = "webhook"
+	WorkflowTriggerKindFormSubmitted WorkflowTriggerKind = "form_submitted"
+	WorkflowTriggerKindKeyword       WorkflowTriggerKind = "keyword"
+	WorkflowTriggerKindListRow       WorkflowTriggerKind = "list_row"
+	WorkflowTriggerKindManual        WorkflowTriggerKind = "manual"
+	WorkflowTriggerKindMemberJoined  WorkflowTriggerKind = "member_joined"
+	WorkflowTriggerKindReaction      WorkflowTriggerKind = "reaction"
+	WorkflowTriggerKindSchedule      WorkflowTriggerKind = "schedule"
+	WorkflowTriggerKindWebhook       WorkflowTriggerKind = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowTriggerKind enum.
 func (e WorkflowTriggerKind) Valid() bool {
 	switch e {
+	case WorkflowTriggerKindFormSubmitted:
+		return true
 	case WorkflowTriggerKindKeyword:
+		return true
+	case WorkflowTriggerKindListRow:
 		return true
 	case WorkflowTriggerKindManual:
 		return true
@@ -2385,6 +2439,24 @@ func (e WorkflowTriggerKind) Valid() bool {
 	case WorkflowTriggerKindSchedule:
 		return true
 	case WorkflowTriggerKindWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowTriggerOn.
+const (
+	WorkflowTriggerOnAdded WorkflowTriggerOn = "added"
+	WorkflowTriggerOnDone  WorkflowTriggerOn = "done"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowTriggerOn enum.
+func (e WorkflowTriggerOn) Valid() bool {
+	switch e {
+	case WorkflowTriggerOnAdded:
+		return true
+	case WorkflowTriggerOnDone:
 		return true
 	default:
 		return false
@@ -6285,6 +6357,17 @@ type Workflow struct {
 	WebhookUrl *string `json:"webhook_url,omitempty"`
 }
 
+// WorkflowCondition defines model for WorkflowCondition.
+type WorkflowCondition struct {
+	// Left Text with variables, e.g. {{approval.status}}.
+	Left  string              `json:"left"`
+	Op    WorkflowConditionOp `json:"op"`
+	Right *string             `json:"right,omitempty"`
+}
+
+// WorkflowConditionOp defines model for WorkflowCondition.Op.
+type WorkflowConditionOp string
+
 // WorkflowInput defines model for WorkflowInput.
 type WorkflowInput struct {
 	Description *string         `json:"description,omitempty"`
@@ -6340,35 +6423,71 @@ type WorkflowStep struct {
 
 	// ChannelId message: where; empty: the trigger's channel.
 	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
-	FormId    *openapi_types.UUID `json:"form_id,omitempty"`
-	Id        string              `json:"id"`
+	Condition *WorkflowCondition  `json:"condition,omitempty"`
 
-	// Kind ai: asks the server's model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).
-	Kind    WorkflowStepKind `json:"kind"`
-	Minutes *int             `json:"minutes,omitempty"`
+	// Else branch: the later step to go on at otherwise (empty: the next one).
+	Else   *string             `json:"else,omitempty"`
+	FormId *openapi_types.UUID `json:"form_id,omitempty"`
+	Id     string              `json:"id"`
+
+	// Kind ai: asks the server's model with text (variables filled in); later steps use the
+	// answer as {{ai.<step id>}} (ADR 0067). branch: goes on at `then` when its condition
+	// holds, else at `else` or the next step; stop: ends the run; list_row: adds a row to
+	// `list_id` (title: text, `values`); update_row: sets `values` of the row that started
+	// the run; add_to_channel: adds `to` (empty: the person who started it) to
+	// `channel_id` (ADR 0071).
+	Kind WorkflowStepKind `json:"kind"`
+
+	// ListId list_row: the list.
+	ListId  *openapi_types.UUID `json:"list_id,omitempty"`
+	Minutes *int                `json:"minutes,omitempty"`
 
 	// Text message, dm: the message; approval: the request; ai: the instruction.
 	Text *string `json:"text,omitempty"`
 
+	// Then branch: the later step to go on at when the condition holds.
+	Then *string `json:"then,omitempty"`
+
 	// To dm: a user id; empty: the person who started the run.
 	To  *string `json:"to,omitempty"`
 	Url *string `json:"url,omitempty"`
+
+	// Values list_row, update_row: column values by column id, with variables.
+	Values *map[string]string `json:"values,omitempty"`
 }
 
-// WorkflowStepKind ai: asks the server's model with text (variables filled in); later steps use the answer as {{ai.<step id>}} (ADR 0067).
+// WorkflowStepKind ai: asks the server's model with text (variables filled in); later steps use the
+// answer as {{ai.<step id>}} (ADR 0067). branch: goes on at `then` when its condition
+// holds, else at `else` or the next step; stop: ends the run; list_row: adds a row to
+// `list_id` (title: text, `values`); update_row: sets `values` of the row that started
+// the run; add_to_channel: adds `to` (empty: the person who started it) to
+// `channel_id` (ADR 0071).
 type WorkflowStepKind string
 
 // WorkflowTrigger defines model for WorkflowTrigger.
 type WorkflowTrigger struct {
+	// ChannelId list_row: the list's channel (set by the server); form_submitted: only submissions there (empty: anywhere).
 	ChannelId *openapi_types.UUID `json:"channel_id,omitempty"`
 	Emoji     *string             `json:"emoji,omitempty"`
-	Keyword   *string             `json:"keyword,omitempty"`
-	Kind      WorkflowTriggerKind `json:"kind"`
-	Schedule  *WorkflowSchedule   `json:"schedule,omitempty"`
+
+	// FormId form_submitted: the form.
+	FormId  *openapi_types.UUID `json:"form_id,omitempty"`
+	Keyword *string             `json:"keyword,omitempty"`
+	Kind    WorkflowTriggerKind `json:"kind"`
+
+	// ListId list_row: the list (ADR 0071).
+	ListId *openapi_types.UUID `json:"list_id,omitempty"`
+
+	// On list_row: a row is added, or marked done.
+	On       *WorkflowTriggerOn `json:"on,omitempty"`
+	Schedule *WorkflowSchedule  `json:"schedule,omitempty"`
 }
 
 // WorkflowTriggerKind defines model for WorkflowTrigger.Kind.
 type WorkflowTriggerKind string
+
+// WorkflowTriggerOn list_row: a row is added, or marked done.
+type WorkflowTriggerOn string
 
 // Workspace defines model for Workspace.
 type Workspace struct {

@@ -485,7 +485,7 @@ func deref2(p *map[string]string) map[string]string {
 // formRow adds the row a submitted form asks for to its list, as the
 // submitter; answers that do not fit their column are left out. vars are
 // the answers as workflow variables (form.<id> without the prefix).
-func formRow(ctx context.Context, q store.Querier, f store.Form, vars map[string]string, by pgtype.UUID) error {
+func formRow(ctx context.Context, q *store.Queries, f store.Form, vars map[string]string, by store.User) error {
 	if len(f.ListTarget) == 0 {
 		return nil
 	}
@@ -507,7 +507,11 @@ func formRow(ctx context.Context, q store.Querier, f store.Form, vars map[string
 	if n, err := q.CountListItems(ctx, l.ID); err != nil || n >= MaxListItems {
 		return err
 	}
-	ref := listRef{list: l, channel: c}
+	tab, err := q.GetTabByList(ctx, l.ID)
+	if err != nil {
+		return err
+	}
+	ref := listRef{list: l, channel: c, tab: tab}
 	_ = json.Unmarshal(l.Columns, &ref.columns)
 	title := strings.TrimSpace(vars[target.Title])
 	if utf8.RuneCountInString(title) > 500 {
@@ -529,9 +533,13 @@ func formRow(ctx context.Context, q store.Querier, f store.Form, vars map[string
 	}
 	raw, _ := json.Marshal(values)
 	assignees, done, due := derived(ref.columns, values)
-	if _, err := q.CreateListItem(ctx, store.CreateListItemParams{ListID: l.ID, Title: title, Values: raw,
-		Assignees: assignees, Done: done, Due: due, CreatedBy: by}); err != nil {
+	it, err := q.CreateListItem(ctx, store.CreateListItemParams{ListID: l.ID, Title: title, Values: raw,
+		Assignees: assignees, Done: done, Due: due, CreatedBy: by.ID})
+	if err != nil {
 		return err
 	}
-	return emit(ctx, q, events.ListChanged, ListEvent{ChannelID: uuid(c.ID).String(), ListID: uuid(l.ID).String()})
+	if err := emit(ctx, q, events.ListChanged, ListEvent{ChannelID: uuid(c.ID).String(), ListID: uuid(l.ID).String()}); err != nil {
+		return err
+	}
+	return listRowTriggered(ctx, q, ref, it, by, "added")
 }

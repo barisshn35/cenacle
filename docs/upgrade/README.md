@@ -120,6 +120,9 @@ them migrations (00046 took 29) ([QA report](../qa/report-0.99.1.md)).
 
 ### Next release (after 0.99.5)
 
+- Migration 00097 lets workflows start from list rows and forms (ADR 0071). Rolling it back
+  archives those workflows and turns them off (the older version cannot run them); remove
+  their branch, stop, list and channel steps first if other workflows use them.
 - Migration 00096 adds list views, comments on list rows and the forms' list setting (ADR
   0070). Rolling it back deletes the views, the row comments and which list a form fills.
 - Migration 00095 adds canvas templates and pages (ADR 0069). Rolling it back deletes the

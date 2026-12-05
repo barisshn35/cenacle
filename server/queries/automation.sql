@@ -177,3 +177,10 @@ WHERE m.workspace_id = @workspace_id AND m.user_id = @user_id AND u.deactivated_
 
 -- name: CountRecentWorkflowRuns :one
 SELECT count(*)::int FROM workflow_runs WHERE workflow_id = @workflow_id AND created_at > now() - interval '1 hour';
+
+-- name: ListFormWorkflows :many
+-- ListFormWorkflows returns the enabled workflows that watch forms filled in
+-- a channel, or anywhere in the workspace (ADR 0071).
+SELECT * FROM workflows
+WHERE workspace_id = @workspace_id AND trigger_kind = 'form_submitted' AND archived_at IS NULL AND enabled
+  AND (channel_id IS NULL OR channel_id = @channel_id);

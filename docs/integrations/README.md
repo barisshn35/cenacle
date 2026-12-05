@@ -226,6 +226,14 @@ curl -X POST "$WORKFLOW_URL" -H "Content-Type: application/json" \
 It answers `202` (started), `400` (not a JSON object), `404` (unknown address or turned
 off) or `429` (more than 120 runs in the last hour).
 
+A workflow can also start when a **list row** is added or marked done (its values are
+`{{row.title}}` and `{{row.<column id>}}`) or when a **form** is filled in from the composer
+(`{{form.<field id>}}`). **Go on by a condition** compares a value (for example
+`{{approval.status}}`) and goes on at a later step; **Stop** ends the run. **Add a list row**,
+**Change the row** (the row that started the run) and **Add to a channel** act as the
+workspace's Cenacle bot; what a bot does never starts a workflow. **New workflow** offers
+templates to start from (ADR 0071).
+
 A **Send to a web address** step posts
 `{"workflow": "…", "run_id": "…", "variables": {…}}`, signed with the workflow's secret
 exactly like the requests below.

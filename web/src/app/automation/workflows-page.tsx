@@ -45,7 +45,8 @@ import {
   type WorkflowTrigger,
 } from './automation';
 import { dateLocale } from '../../i18n/time-format';
-import { workspaceListsQuery } from '../collab/collab';
+import { workspaceListsQuery, type WorkspaceList } from '../collab/collab';
+import { WORKFLOW_TEMPLATES, workflowTemplate, type WorkflowTemplate } from './workflow-templates';
 
 const control =
   'min-h-target w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -484,17 +485,52 @@ const VARIABLES = [
   'approval.comment',
   'webhook.<field>',
   'ai.<step>',
+  'row.title',
+  'row.<column>',
   'workflow.name',
 ];
 
-const TRIGGERS = ['manual', 'member_joined', 'reaction', 'keyword', 'schedule', 'webhook'] as const;
-const STEP_KINDS = ['message', 'dm', 'form', 'approval', 'delay', 'http', 'ai'] as const;
+const TRIGGERS = [
+  'manual',
+  'member_joined',
+  'reaction',
+  'keyword',
+  'schedule',
+  'webhook',
+  'list_row',
+  'form_submitted',
+] as const;
+const STEP_KINDS = [
+  'message',
+  'dm',
+  'form',
+  'approval',
+  'branch',
+  'stop',
+  'delay',
+  'http',
+  'ai',
+  'list_row',
+  'update_row',
+  'add_to_channel',
+] as const;
+const CONDITION_OPS = [
+  'equals',
+  'not_equals',
+  'contains',
+  'empty',
+  'not_empty',
+  'greater',
+  'less',
+] as const;
 
 function newStep(kind: WorkflowStep['kind'], taken: string[]): WorkflowStep {
   let n = taken.length + 1;
   while (taken.includes(`step_${n}`)) n++;
   const step: WorkflowStep = { id: `step_${n}`, kind };
   if (kind === 'delay') step.minutes = 60;
+  if (kind === 'branch')
+    step.condition = { left: '{{approval.status}}', op: 'equals', right: 'approved' };
   return step;
 }
 
@@ -502,13 +538,20 @@ function TriggerFields({
   trigger,
   onChange,
   channels,
+  forms,
+  lists,
 }: {
   trigger: WorkflowTrigger;
   onChange: (t: WorkflowTrigger) => void;
   channels: { id: string; name: string }[];
+  forms: Form[];
+  lists: WorkspaceList[];
 }) {
   const { t } = useTranslation();
-  const needsChannel = trigger.kind !== 'manual' && trigger.kind !== 'webhook';
+  const needsChannel =
+    trigger.kind !== 'manual' && trigger.kind !== 'webhook' && trigger.kind !== 'form_submitted';
+  // A list row's channel is the list's (the server sets it).
+  const showChannel = trigger.kind !== 'list_row';
   const zones = (() => {
     try {
       return Intl.supportedValuesOf('timeZone');
@@ -539,6 +582,7 @@ function TriggerFields({
                       },
                     }
                   : {}),
+                ...(kind === 'list_row' ? { on: 'added' as const, channel_id: null } : {}),
               });
             }}
           >
@@ -550,30 +594,89 @@ function TriggerFields({
           </select>
         )}
       </Row>
-      <Row
-        label={needsChannel ? t('automation.admin.channel') : t('automation.admin.channelOptional')}
-      >
-        {(id) => (
-          <select
-            id={id}
-            className={control}
-            value={trigger.channel_id ?? ''}
-            required={needsChannel}
-            onChange={(e) => onChange({ ...trigger, channel_id: e.target.value || null })}
-          >
-            <option value="">
-              {trigger.kind === 'manual'
-                ? t('automation.admin.anyChannel')
-                : t('automation.admin.chooseChannel')}
-            </option>
-            {channels.map((c) => (
-              <option key={c.id} value={c.id}>
-                #{c.name}
+      {trigger.kind === 'list_row' && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Row label={t('automation.admin.list')}>
+            {(id) => (
+              <select
+                id={id}
+                className={control}
+                required
+                value={trigger.list_id ?? ''}
+                onChange={(e) => onChange({ ...trigger, list_id: e.target.value || undefined })}
+              >
+                <option value="">{t('automation.admin.chooseList')}</option>
+                {lists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {`${l.channel_name} › ${l.title}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Row>
+          <Row label={t('automation.admin.when')}>
+            {(id) => (
+              <select
+                id={id}
+                className={control}
+                value={trigger.on ?? 'added'}
+                onChange={(e) => onChange({ ...trigger, on: e.target.value as 'added' | 'done' })}
+              >
+                <option value="added">{t('automation.admin.rowAdded')}</option>
+                <option value="done">{t('automation.admin.rowDone')}</option>
+              </select>
+            )}
+          </Row>
+        </div>
+      )}
+      {trigger.kind === 'form_submitted' && (
+        <Row label={t('automation.admin.form')}>
+          {(id) => (
+            <select
+              id={id}
+              className={control}
+              required
+              value={trigger.form_id ?? ''}
+              onChange={(e) => onChange({ ...trigger, form_id: e.target.value || undefined })}
+            >
+              <option value="">{t('automation.admin.chooseForm')}</option>
+              {forms.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Row>
+      )}
+      {showChannel && (
+        <Row
+          label={
+            needsChannel ? t('automation.admin.channel') : t('automation.admin.channelOptional')
+          }
+        >
+          {(id) => (
+            <select
+              id={id}
+              className={control}
+              value={trigger.channel_id ?? ''}
+              required={needsChannel}
+              onChange={(e) => onChange({ ...trigger, channel_id: e.target.value || null })}
+            >
+              <option value="">
+                {trigger.kind === 'manual' || trigger.kind === 'form_submitted'
+                  ? t('automation.admin.anyChannel')
+                  : t('automation.admin.chooseChannel')}
               </option>
-            ))}
-          </select>
-        )}
-      </Row>
+              {channels.map((c) => (
+                <option key={c.id} value={c.id}>
+                  #{c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Row>
+      )}
       {trigger.kind === 'reaction' && (
         <Row label={t('automation.admin.emoji')}>
           {(id) => (
@@ -690,18 +793,68 @@ function TriggerFields({
   );
 }
 
+/** Column values of a list step, written with variables. */
+function ValueFields({
+  step,
+  list,
+  onChange,
+}: {
+  step: WorkflowStep;
+  list: WorkspaceList | undefined;
+  onChange: (s: WorkflowStep) => void;
+}) {
+  const { t } = useTranslation();
+  if (!list) return null;
+  return (
+    <fieldset className="grid gap-2 sm:grid-cols-2">
+      <legend className="mb-1 text-sm font-medium">{t('automation.admin.values')}</legend>
+      {list.columns.map((c) => (
+        <Row key={c.id} label={c.name}>
+          {(id) => (
+            <Input
+              id={id}
+              value={step.values?.[c.id] ?? ''}
+              maxLength={2000}
+              placeholder={
+                c.kind === 'status'
+                  ? 'todo, doing, done'
+                  : c.kind === 'date'
+                    ? 'YYYY-MM-DD'
+                    : c.kind === 'person'
+                      ? '{{trigger.user}}'
+                      : ''
+              }
+              onChange={(e) =>
+                onChange({ ...step, values: { ...(step.values ?? {}), [c.id]: e.target.value } })
+              }
+            />
+          )}
+        </Row>
+      ))}
+    </fieldset>
+  );
+}
+
 function StepFields({
   step,
   onChange,
   channels,
   people,
   forms,
+  lists,
+  later,
+  triggerList,
 }: {
   step: WorkflowStep;
   onChange: (s: WorkflowStep) => void;
   channels: { id: string; name: string }[];
   people: { id: string; display_name: string }[];
   forms: Form[];
+  lists: WorkspaceList[];
+  /** The steps after this one (a branch goes on at one of them). */
+  later: { id: string; label: string }[];
+  /** The list a list-row trigger watches. */
+  triggerList: WorkspaceList | undefined;
 }) {
   const { t } = useTranslation();
   const textRow = (label: string) => (
@@ -858,6 +1011,182 @@ function StepFields({
           </p>
         </>
       );
+    case 'branch': {
+      const cond = step.condition ?? { left: '', op: 'equals' as const, right: '' };
+      const noValue = cond.op === 'empty' || cond.op === 'not_empty';
+      return (
+        <>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Row label={t('automation.admin.ifValue')}>
+              {(id) => (
+                <Input
+                  id={id}
+                  required
+                  maxLength={500}
+                  value={cond.left}
+                  onChange={(e) =>
+                    onChange({ ...step, condition: { ...cond, left: e.target.value } })
+                  }
+                />
+              )}
+            </Row>
+            <Row label={t('automation.admin.ifOp')}>
+              {(id) => (
+                <select
+                  id={id}
+                  className={control}
+                  value={cond.op}
+                  onChange={(e) =>
+                    onChange({
+                      ...step,
+                      condition: { ...cond, op: e.target.value as (typeof CONDITION_OPS)[number] },
+                    })
+                  }
+                >
+                  {CONDITION_OPS.map((op) => (
+                    <option key={op} value={op}>
+                      {t(`automation.ops.${op}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Row>
+            {!noValue && (
+              <Row label={t('automation.admin.ifRight')}>
+                {(id) => (
+                  <Input
+                    id={id}
+                    maxLength={500}
+                    value={cond.right ?? ''}
+                    onChange={(e) =>
+                      onChange({ ...step, condition: { ...cond, right: e.target.value } })
+                    }
+                  />
+                )}
+              </Row>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Row label={t('automation.admin.then')}>
+              {(id) => (
+                <select
+                  id={id}
+                  className={control}
+                  required
+                  value={step.then ?? ''}
+                  onChange={(e) => onChange({ ...step, then: e.target.value })}
+                >
+                  <option value="">{t('automation.admin.chooseStep')}</option>
+                  {later.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Row>
+            <Row label={t('automation.admin.otherwise')}>
+              {(id) => (
+                <select
+                  id={id}
+                  className={control}
+                  value={step.else ?? ''}
+                  onChange={(e) => onChange({ ...step, else: e.target.value || undefined })}
+                >
+                  <option value="">{t('automation.admin.nextStep')}</option>
+                  {later.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Row>
+          </div>
+        </>
+      );
+    }
+    case 'stop':
+      return <p className="text-xs text-muted-foreground">{t('automation.admin.stopHint')}</p>;
+    case 'list_row':
+      return (
+        <>
+          <Row label={t('automation.admin.list')}>
+            {(id) => (
+              <select
+                id={id}
+                className={control}
+                required
+                value={step.list_id ?? ''}
+                onChange={(e) =>
+                  onChange({ ...step, list_id: e.target.value || undefined, values: {} })
+                }
+              >
+                <option value="">{t('automation.admin.chooseList')}</option>
+                {lists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {`${l.channel_name} › ${l.title}`}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Row>
+          {textRow(t('automation.admin.rowTitle'))}
+          <ValueFields
+            step={step}
+            list={lists.find((l) => l.id === step.list_id)}
+            onChange={onChange}
+          />
+        </>
+      );
+    case 'update_row':
+      return triggerList ? (
+        <ValueFields step={step} list={triggerList} onChange={onChange} />
+      ) : (
+        <p className="text-xs text-muted-foreground" role="status">
+          {t('automation.admin.updateRowHint')}
+        </p>
+      );
+    case 'add_to_channel':
+      return (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Row label={t('automation.admin.addTo')}>
+            {(id) => (
+              <select
+                id={id}
+                className={control}
+                required
+                value={step.channel_id ?? ''}
+                onChange={(e) => onChange({ ...step, channel_id: e.target.value || null })}
+              >
+                <option value="">{t('automation.admin.chooseChannel')}</option>
+                {channels.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    #{c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Row>
+          <Row label={t('automation.admin.whoToAdd')}>
+            {(id) => (
+              <select
+                id={id}
+                className={control}
+                value={step.to ?? ''}
+                onChange={(e) => onChange({ ...step, to: e.target.value || null })}
+              >
+                <option value="">{t('automation.admin.starter')}</option>
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.display_name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Row>
+        </div>
+      );
     case 'http':
       return (
         <Row label={t('automation.admin.url')}>
@@ -896,6 +1225,7 @@ function WorkflowEditor({
     .filter((m) => !m.user.is_bot)
     .map((m) => ({ id: m.user.id, display_name: m.user.display_name }));
   const forms = useQuery(formsQuery(workspaceId)).data ?? [];
+  const lists = useQuery(workspaceListsQuery(workspaceId)).data ?? [];
   const [name, setName] = useState(workflow?.name ?? '');
   const [description, setDescription] = useState(workflow?.description ?? '');
   const [enabled, setEnabled] = useState(workflow?.enabled ?? true);
@@ -941,6 +1271,40 @@ function WorkflowEditor({
             save.mutate();
           }}
         >
+          {!workflow && (
+            <Row label={t('automation.admin.template')}>
+              {(id) => (
+                <>
+                  <select
+                    id={id}
+                    className={control}
+                    defaultValue=""
+                    aria-describedby={`${id}-hint`}
+                    onChange={(e) => {
+                      const key = e.target.value as WorkflowTemplate | '';
+                      if (!key) return;
+                      const tpl = workflowTemplate(key, t);
+                      setName(tpl.name);
+                      setDescription(tpl.description ?? '');
+                      setEnabled(tpl.enabled ?? true);
+                      setTrigger(tpl.trigger);
+                      setSteps(tpl.steps);
+                    }}
+                  >
+                    <option value="">{t('automation.admin.blank')}</option>
+                    {WORKFLOW_TEMPLATES.map((k) => (
+                      <option key={k} value={k}>
+                        {t(`automation.templates.${k}.name`)}
+                      </option>
+                    ))}
+                  </select>
+                  <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+                    {t('automation.admin.templateHint')}
+                  </p>
+                </>
+              )}
+            </Row>
+          )}
           <Row label={t('automation.admin.name')}>
             {(id) => (
               <Input
@@ -972,7 +1336,13 @@ function WorkflowEditor({
             />
             {t('automation.admin.enabled')}
           </label>
-          <TriggerFields trigger={trigger} onChange={setTrigger} channels={channels} />
+          <TriggerFields
+            trigger={trigger}
+            onChange={setTrigger}
+            channels={channels}
+            forms={forms}
+            lists={lists}
+          />
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 text-sm font-semibold">{t('automation.admin.steps')}</legend>
             <ol className="flex flex-col gap-3">
@@ -1002,6 +1372,16 @@ function WorkflowEditor({
                     channels={channels}
                     people={people}
                     forms={forms}
+                    lists={lists}
+                    later={steps.slice(i + 1).map((x, j) => ({
+                      id: x.id,
+                      label: `${i + j + 2}. ${t(`automation.steps.${x.kind}`)}`,
+                    }))}
+                    triggerList={
+                      trigger.kind === 'list_row'
+                        ? lists.find((l) => l.id === trigger.list_id)
+                        : undefined
+                    }
                     onChange={(next) => setSteps((cur) => cur.map((x, j) => (j === i ? next : x)))}
                   />
                 </li>
