@@ -51,7 +51,7 @@ export function GettingStartedEntry() {
       >
         <span className="flex w-full items-baseline justify-between gap-2 text-[13px]">
           <span className="font-medium">{t('gettingStarted.title')}</span>
-          <span className="text-xs text-sidebar-muted-foreground tabular-nums">
+          <span className="text-xs text-sidebar-muted-foreground">
             {t('gettingStarted.progress', { done, count: all.length })}
           </span>
         </span>

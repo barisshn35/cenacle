@@ -32,6 +32,7 @@ import {
   type Channel,
   type Person,
 } from './data';
+import { PANEL_HEADING } from '../shell/panel-heading';
 
 export function PersonLine({
   person,
@@ -125,7 +126,7 @@ export function MembersSection({ channel }: { channel: Channel }) {
   return (
     <section aria-labelledby={`members-${channel.id}`} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 id={`members-${channel.id}`} className="text-[13px] font-semibold text-foreground">
+        <h3 id={`members-${channel.id}`} className={`${PANEL_HEADING} flex-1`}>
           {members.data
             ? t('channels.membersCount', { count: members.data.length })
             : t('channels.members')}

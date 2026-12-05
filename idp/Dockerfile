@@ -25,8 +25,9 @@ COPY LICENSE /out-licenses/LICENSE
 # The notices: the production dependencies, and what the sign-in pages serve
 # from development dependencies (fonts, the browser half of SimpleWebAuthn).
 RUN pnpm --filter @cenacle/idp build \
- && node scripts/third-party-notices.mjs pnpm @cenacle/idp @fontsource-variable/geist \
-      @fontsource-variable/geist-mono @simplewebauthn/browser > /out-licenses/THIRD_PARTY_NOTICES.txt \
+ && node scripts/third-party-notices.mjs pnpm @cenacle/idp @fontsource-variable/schibsted-grotesk \
+      @fontsource-variable/jetbrains-mono @fontsource-variable/bodoni-moda @simplewebauthn/browser \
+      > /out-licenses/THIRD_PARTY_NOTICES.txt \
  && pnpm --filter @cenacle/idp deploy --prod /out \
  && rm -rf /out/src /out/test /out/tsconfig*.json /out/vitest.config.ts /out/Dockerfile \
       /out/node_modules/.modules.yaml /out/node_modules/.pnpm-workspace-state-v1.json

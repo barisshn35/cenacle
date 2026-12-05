@@ -122,7 +122,7 @@ export function EventsList() {
     return `${day.format(end)} ${time.format(end)}`;
   };
   const timeCell = (e: CommunityEvent) => (
-    <span className="flex flex-col tabular-nums">
+    <span className="flex flex-col">
       <time dateTime={e.starts_at} className="text-[14px] font-medium">
         {time.format(new Date(e.starts_at))}
       </time>
@@ -244,7 +244,7 @@ export function EventsList() {
           )}
         >
           {e.me === s && (
-            <CheckIcon aria-hidden className="size-3.5 text-primary" strokeWidth={2} />
+            <CheckIcon aria-hidden className="size-3.5 text-accent-brand" strokeWidth={2} />
           )}
           {t(`community.events.rsvp.${s}`)}
         </button>

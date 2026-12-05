@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import {
-  LockIcon,
-  MegaphoneIcon,
-  NewspaperIcon,
-  UserIcon,
-  UsersIcon,
-  type LucideProps,
-} from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import type { LucideProps } from 'lucide-react';
 import type { Channel } from './data';
+import { useChannelKind } from './channel-kind';
 
 /**
  * The speech bubble of the Cenacle logo, drawn like a lucide icon (24px grid,
@@ -49,19 +42,7 @@ export function ChannelIcon({
   labelled?: boolean;
   className?: string;
 }) {
-  const { t } = useTranslation();
-  const [Icon, label] =
-    channel.kind === 'announcement'
-      ? [MegaphoneIcon, t('channels.kinds.announcement')]
-      : channel.kind === 'direct'
-        ? [UserIcon, t('channels.kinds.direct')]
-        : channel.kind === 'group'
-          ? [UsersIcon, t('channels.kinds.group')]
-          : channel.kind === 'forum'
-            ? [NewspaperIcon, t('channels.kinds.forum')]
-            : channel.visibility === 'private'
-              ? [LockIcon, t('channels.kinds.private')]
-              : [BubbleIcon, t('channels.kinds.standard')];
+  const [Icon, label] = useChannelKind(channel);
   return labelled ? (
     <Icon aria-label={label} role="img" strokeWidth={1.75} className={className} />
   ) : (

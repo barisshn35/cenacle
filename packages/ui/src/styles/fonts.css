@@ -4,24 +4,26 @@
  * Fonts are bundled from npm (Fontsource, SIL OFL-1.1) and served by our own
  * origin. No CDN, no Google Fonts.
  */
-/* Defaults: Inter (text) and JetBrains Mono (code). Geist and Geist Mono stay in the
-   font library; a declared but unused face is never downloaded. */
+/* Defaults (ADR 0073): Schibsted Grotesk (text) and JetBrains Mono (code only).
+   The rest of the library stays declared; a declared but unused face is never
+   downloaded. */
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
 @import '@fontsource-variable/inter/wght.css';
 @import '@fontsource-variable/jetbrains-mono/wght.css';
 @import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/geist-mono/wght.css';
 
 /*
- * Fraunces (SIL OFL-1.1): brand headlines only. The "full" files are the only
- * ones with both the opsz and SOFT axes; Latin and Latin Extended cover
- * Turkish (ğ ş ı İ ö ü ç). Vietnamese and italics are not loaded.
+ * Bodoni Moda (SIL OFL-1.1): headings of 20px and up only (room titles, panel
+ * headings, empty states). The "standard" files carry the weight and optical
+ * size axes; Latin and Latin Extended cover Turkish (ğ ş ı İ ö ü ç). No italics.
  */
 @font-face {
-  font-family: 'Fraunces Variable';
+  font-family: 'Bodoni Moda Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url('../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-ext-full-normal.woff2')
+  font-weight: 400 900;
+  src: url('../../node_modules/@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-ext-standard-normal.woff2')
     format('woff2-variations');
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
@@ -29,11 +31,11 @@
     U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Fraunces Variable';
+  font-family: 'Bodoni Moda Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url('../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2')
+  font-weight: 400 900;
+  src: url('../../node_modules/@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-standard-normal.woff2')
     format('woff2-variations');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,

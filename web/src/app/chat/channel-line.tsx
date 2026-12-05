@@ -83,7 +83,7 @@ export function ChannelLineRow({
           <time
             dateTime={row.message.created_at}
             title={fmt.full.format(at)}
-            className="text-xs whitespace-nowrap tabular-nums"
+            className="text-xs whitespace-nowrap"
           >
             {fmt.time.format(at)}
           </time>

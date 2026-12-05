@@ -10,10 +10,10 @@ import { SidebarTrigger } from '@cenacle/ui/components/sidebar';
 import { Logo } from '@cenacle/ui/brand';
 import { useLayout } from '../../stores/layout';
 import { useActiveChannel } from '../chat/active-channel';
-import { ChannelIcon } from '../chat/channel-icon';
+import { useChannelKind } from '../chat/channel-kind';
 import { ArchivedNotice, ChannelSettingsDialog } from '../chat/channel-settings';
 import { Composer } from '../chat/composer';
-import { channelsQuery, isConversation } from '../chat/data';
+import { channelsQuery, isConversation, membersQuery, type Channel } from '../chat/data';
 import { NotMember } from '../chat/not-member';
 import { usePermalink } from '../chat/permalink';
 import { useActiveWorkspace } from '../chat/active-workspace';
@@ -79,83 +79,79 @@ export function ChannelView({ mobile = false }: { mobile?: boolean }) {
       className="flex h-full min-w-0 flex-col bg-background outline-none"
       aria-labelledby="channel-title"
     >
-      {/* The 56px band shared by the rail, the sidebar head and the panels. */}
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 max-sm:px-2">
-        {mobile && (
-          <>
-            <SidebarTrigger />
-            <Logo variant="icon" size={24} />
-          </>
-        )}
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {channel && (
-            <ChannelIcon
-              channel={channel}
-              labelled
-              className="size-4 shrink-0 text-muted-foreground"
-            />
+      {/* The room's actions sit quietly at the top end; its title is centred
+          under them, a room one enters (ADR 0073). */}
+      <header className="shrink-0 px-4 pt-2 max-sm:px-2">
+        <div className="flex min-h-10 items-center gap-1">
+          {mobile && (
+            <>
+              <SidebarTrigger />
+              <Logo variant="icon" size={24} />
+            </>
           )}
+          <div className="flex-1" />
+          {id && channel && !channel.encrypted && <SummarizeButton channelId={id} />}
+          {channel && <PlanMeetingAction channel={channel} />}
+          {channel && <CallAction channel={channel} />}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('search.open')}
+            aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
+            aria-pressed={showing('search')}
+            className={HEADER_TOGGLE}
+            onClick={() => toggle('search')}
+          >
+            <SearchIcon strokeWidth={1.75} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('shell.toggleDetails')}
+            aria-pressed={showing('details')}
+            className={HEADER_TOGGLE}
+            onClick={() => toggle('details')}
+          >
+            <PanelRightIcon strokeWidth={1.75} />
+          </Button>
+        </div>
+        <div
+          key={id}
+          className="room-title mx-auto flex max-w-[700px] min-w-0 flex-col items-center px-2 pb-1 text-center"
+        >
           <h1
             id="channel-title"
-            className="max-w-[60%] shrink-0 truncate text-[17px] leading-5 font-semibold tracking-[-0.01em]"
+            className="max-w-full font-display text-[46px] leading-[1.08] font-semibold tracking-[-0.01em] text-display max-sm:text-[28px] [@media(max-height:760px)]:text-[34px]"
           >
             {channel && !isConversation(channel) ? (
               // The channel's name opens its settings: details, members and roles,
-              // notifications (they were only in the details panel). It reaches
-              // past the title by its padding (-mx-1), so its limit does too.
+              // notifications.
               <button
                 type="button"
-                className="-mx-1 flex max-w-[calc(100%+0.5rem)] min-h-target items-center gap-1 rounded-md px-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex max-w-full min-h-target items-center gap-1.5 rounded-md px-1 outline-none hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50"
                 aria-haspopup="dialog"
                 title={t('channels.settingsWindow')}
                 onClick={() => setSettingsOpen(true)}
               >
-                <span className="truncate">{name}</span>
+                <span className="truncate pb-1">{name}</span>
                 <ChevronDownIcon
                   aria-hidden
-                  className="size-4 shrink-0 text-muted-foreground"
+                  className="size-5 shrink-0 text-muted-foreground max-sm:size-4"
                   strokeWidth={1.75}
                 />
               </button>
             ) : (
-              name
+              <span className="block truncate pb-1">{name}</span>
             )}
           </h1>
           {channel?.topic && (
-            <p className="min-w-0 truncate text-[13.5px] text-muted-foreground max-sm:hidden">
+            <p className="mt-1 line-clamp-2 max-w-[60ch] text-[15px] leading-[1.45] text-muted-foreground max-sm:line-clamp-1 max-sm:text-sm">
               {channel.topic}
             </p>
           )}
+          {channel && <RoomFacts channel={channel} onOpen={() => show('details')} />}
+          <span aria-hidden className="room-rule mt-3.5 h-px w-14 bg-title-rule max-sm:mt-2.5" />
         </div>
-        {channel && (
-          <div className="flex min-w-0 shrink max-md:hidden">
-            <GovernanceChip channel={channel} onOpen={() => show('details')} />
-          </div>
-        )}
-        {id && channel && !channel.encrypted && <SummarizeButton channelId={id} />}
-        {channel && <PlanMeetingAction channel={channel} />}
-        {channel && <CallAction channel={channel} />}
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t('search.open')}
-          aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
-          aria-pressed={showing('search')}
-          className={HEADER_TOGGLE}
-          onClick={() => toggle('search')}
-        >
-          <SearchIcon strokeWidth={1.75} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t('shell.toggleDetails')}
-          aria-pressed={showing('details')}
-          className={HEADER_TOGGLE}
-          onClick={() => toggle('details')}
-        >
-          <PanelRightIcon strokeWidth={1.75} />
-        </Button>
       </header>
       {channel && settingsOpen && (
         <ChannelSettingsDialog
@@ -193,7 +189,7 @@ export function ChannelView({ mobile = false }: { mobile?: boolean }) {
               <p
                 role="status"
                 data-testid="timed-out-notice"
-                className="mx-auto max-w-3xl rounded-[10px] border border-dashed border-rule-strong px-4 py-3 text-sm text-muted-foreground"
+                className="mx-auto max-w-(--reading-column) rounded-[10px] border border-dashed border-rule-strong px-4 py-3 text-sm text-muted-foreground"
               >
                 {t('community.moderation.timedOutNotice', {
                   time: new Intl.DateTimeFormat(dateLocale(), {
@@ -221,7 +217,7 @@ export function ChannelView({ mobile = false }: { mobile?: boolean }) {
             <footer className="shrink-0 px-4 pb-4">
               <p
                 data-testid="read-only-notice"
-                className="mx-auto max-w-3xl rounded-[10px] border border-dashed border-rule-strong px-4 py-3 text-sm text-muted-foreground"
+                className="mx-auto max-w-(--reading-column) rounded-[10px] border border-dashed border-rule-strong px-4 py-3 text-sm text-muted-foreground"
               >
                 {t('channels.readOnly', { channel: name })}
               </p>
@@ -236,6 +232,37 @@ export function ChannelView({ mobile = false }: { mobile?: boolean }) {
         <NoChannel />
       )}
     </main>
+  );
+}
+
+/** The kind of the room, its governance and its size, as quiet pills under its title. */
+function RoomFacts({ channel, onOpen }: { channel: Channel; onOpen: () => void }) {
+  const { t } = useTranslation();
+  const [Icon, kind] = useChannelKind(channel, true);
+  const members = useQuery({ ...membersQuery(channel.id), enabled: !isConversation(channel) }).data;
+  const pill =
+    'inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-2.5 text-[12.5px] whitespace-nowrap text-muted-foreground';
+  return (
+    <div className="mt-3 flex max-w-full flex-wrap justify-center gap-2 max-sm:mt-2">
+      {/* The icon names the kind for screen readers, once. */}
+      <span className={pill}>
+        <Icon role="img" aria-label={kind} className="size-3.5 shrink-0" strokeWidth={1.75} />
+        <span aria-hidden>{kind}</span>
+      </span>
+      {/* On phones governance and size stay in the room panel. */}
+      <span className="contents max-sm:hidden">
+        <GovernanceChip channel={channel} onOpen={onOpen} />
+      </span>
+      {members && (
+        <button
+          type="button"
+          onClick={onOpen}
+          className={`${pill} hit-target outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:hidden`}
+        >
+          {t('channels.membersCount', { count: members.length })}
+        </button>
+      )}
+    </div>
   );
 }
 

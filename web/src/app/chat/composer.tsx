@@ -381,7 +381,7 @@ export function Composer({
         // In a channel the composer starts at the text column of the speaker grid.
         thread
           ? 'px-3 pb-3'
-          : 'grid px-3 pb-4 max-sm:px-4 sm:grid-cols-[var(--speaker-margin)_minmax(0,1fr)] sm:gap-x-(--margin-gap)',
+          : 'mx-auto grid w-full max-w-(--reading-column) px-3 pb-4 max-sm:px-4 sm:grid-cols-[var(--speaker-margin)_minmax(0,1fr)] sm:gap-x-(--margin-gap)',
       )}
     >
       {!thread && (
@@ -565,7 +565,7 @@ export function Composer({
                         variant="ghost"
                         aria-label={t('composer.more')}
                         data-active={priority.level || priority.requestAck ? true : undefined}
-                        className="data-[active]:text-primary"
+                        className="data-[active]:text-accent-brand"
                       />
                     }
                   >
@@ -660,10 +660,7 @@ export function Composer({
           {body.length > MAX_LENGTH - 200 && (
             <p
               id={ids.count}
-              className={cn(
-                'px-1 text-xs tabular-nums',
-                tooLong ? 'text-destructive' : 'text-muted-foreground',
-              )}
+              className={cn('px-1 text-xs', tooLong ? 'text-destructive' : 'text-muted-foreground')}
             >
               {t('chat.charactersLeft', { count: MAX_LENGTH - body.length })}
             </p>

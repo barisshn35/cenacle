@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { PlusIcon, SettingsIcon } from 'lucide-react';
@@ -28,14 +28,12 @@ export function WorkspaceRail() {
   return (
     <nav
       aria-label={t('shell.workspaceNav')}
-      className="flex h-full w-16 shrink-0 flex-col items-center gap-2 bg-rail pb-3"
+      className="flex h-full w-16 shrink-0 flex-col items-center gap-2 border-e border-sidebar-border bg-rail pb-3"
     >
       {/* The mark heads the rail, on the 56px band of every header. */}
       <Link
         to="/"
         aria-label={t('notFound.home')}
-        // On the Night rail the arch is drawn in Bone in both themes.
-        style={{ '--logo-ink': 'var(--brand-ink-on-dark)' } as CSSProperties}
         className="flex h-14 w-full shrink-0 items-center justify-center border-b border-sidebar-border outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset"
       >
         <Logo variant="icon" size={28} decorative />
@@ -64,8 +62,8 @@ export function WorkspaceRail() {
                       className={cn(
                         'relative flex size-10 items-center justify-center overflow-hidden rounded-[10px] text-[13px] font-semibold transition-[box-shadow,background-color] duration-(--duration-base) ease-(--ease-out) outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                         isActive
-                          ? 'bg-sidebar-accent text-sidebar-foreground ring-2 ring-sidebar-primary ring-offset-2 ring-offset-rail'
-                          : 'bg-sidebar-hover text-sidebar-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                          ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                          : 'border border-sidebar-border bg-sidebar text-sidebar-muted-foreground hover:bg-sidebar-hover hover:text-sidebar-foreground',
                       )}
                     />
                   }

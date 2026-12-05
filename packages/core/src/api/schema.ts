@@ -8587,7 +8587,8 @@ export interface components {
       radius: 'sharp' | 'default' | 'round';
     };
     /** @enum {string} */
-    FontTemplate: 'corporate' | 'classic' | 'modern' | 'product' | 'reading' | 'legible';
+    FontTemplate:
+      'cenacle' | 'corporate' | 'classic' | 'modern' | 'product' | 'reading' | 'legible';
     WorkspaceAppearance: {
       preset: components['schemas']['ThemePreset'];
       font_template: components['schemas']['FontTemplate'];

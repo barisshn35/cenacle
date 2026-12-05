@@ -86,10 +86,7 @@ export function DraftsView() {
                 {t('drafts.inThread')}
               </span>
             )}
-            <time
-              dateTime={new Date(d.updatedAt).toISOString()}
-              className="text-muted-foreground tabular-nums"
-            >
+            <time dateTime={new Date(d.updatedAt).toISOString()} className="text-muted-foreground">
               {when(d.updatedAt)}
             </time>
           </p>

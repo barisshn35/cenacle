@@ -76,7 +76,7 @@ function useBatch() {
     return { ok, failed, detail };
   };
   const status = progress && (
-    <p role="status" className="text-xs text-muted-foreground tabular-nums">
+    <p role="status" className="text-xs text-muted-foreground">
       {t('richer.manage.uploading', progress)}
     </p>
   );
@@ -341,7 +341,7 @@ function PackGroup({
       <div className="flex items-center gap-2">
         <p id={titleId} className="min-w-0 flex-1 truncate text-sm font-medium">
           {title}
-          <span className="ms-2 font-normal text-muted-foreground tabular-nums">
+          <span className="ms-2 font-normal text-muted-foreground">
             {t('richer.manage.packs.count', { count: stickers.length })}
           </span>
         </p>

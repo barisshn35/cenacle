@@ -1,6 +1,6 @@
 # 0031. The interface rewrite: the record (v0.29)
 
-- Status: accepted
+- Status: accepted; its look (layout colours and type) is superseded by [ADR 0073](0073-the-room-interface.md)
 - Date: 2026-10-23
 
 ## Context

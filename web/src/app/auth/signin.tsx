@@ -69,7 +69,7 @@ function Steps() {
             <span
               aria-hidden
               className={cn(
-                'grid size-6 place-items-center rounded-full border text-xs tabular-nums',
+                'grid size-6 place-items-center rounded-full border text-xs',
                 i === 0 ? 'border-foreground text-foreground' : 'border-rule-strong',
               )}
             >

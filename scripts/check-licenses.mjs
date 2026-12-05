@@ -44,7 +44,8 @@ const excepted = (pkg, license) => PACKAGE_EXCEPTIONS.get(pkg.name) === license;
 const FONT_PACKAGES = new Set([
   '@fontsource-variable/geist',
   '@fontsource-variable/geist-mono',
-  '@fontsource-variable/fraunces',
+  '@fontsource-variable/bodoni-moda',
+  '@fontsource-variable/schibsted-grotesk',
   '@fontsource-variable/inter',
   '@fontsource-variable/jetbrains-mono',
   // The font library (ADR 0013, v0.16).

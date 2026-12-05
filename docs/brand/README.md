@@ -40,10 +40,12 @@ as the logo bubble**, never as text, links, outlines or buttons. On light UI use
 
 ## Typography
 
-- Interface text: **Geist**. Code: **Geist Mono**.
-- Brand headlines only (sign-in title, workspace welcome, empty states): **Fraunces**
-  (`font-display`), medium weight, `SOFT 50`, `WONK 0`, optical size following the font
-  size. Fallback: Georgia, serif.
+- Interface text: **Schibsted Grotesk**. Code: **JetBrains Mono** (code, keys and
+  identifiers only). See [ADR 0073](../adr/0073-the-room-interface.md).
+- Headings of 20px and up (room titles, panel headings, sign-in titles, empty states):
+  **Bodoni Moda** (`font-display`), semibold, optical size following the font size, never
+  italic. Fallback: Didot, Georgia, serif.
+- The wordmark stays Fraunces, as outlines in the logo files (the font is not bundled).
 
 ## Logo
 

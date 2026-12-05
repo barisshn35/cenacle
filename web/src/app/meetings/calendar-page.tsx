@@ -207,7 +207,7 @@ export function CalendarView() {
             <ChevronRightIcon strokeWidth={1.75} />
           </Button>
         </div>
-        <h2 className="min-w-0 text-base font-semibold tabular-nums" aria-live="polite">
+        <h2 className="min-w-0 text-base font-semibold" aria-live="polite">
           {title}
         </h2>
         <div className="ms-auto flex flex-wrap items-center gap-2">
@@ -462,14 +462,14 @@ function AgendaView({
           className="grid grid-cols-[152px_minmax(0,1fr)_auto] items-center gap-5 rounded-[10px] border bg-card px-5 py-4 max-sm:grid-cols-1 max-sm:gap-2"
         >
           <div className="text-end max-sm:text-start">
-            <div className="text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums">
+            <div className="text-[28px] leading-8 font-semibold tracking-[-0.02em]">
               {time.format(next.start)}
             </div>
             <div className="text-[13px] font-semibold text-accent-brand">{when(next)}</div>
           </div>
           <div className="min-w-0 border-s ps-5 max-sm:border-0 max-sm:ps-0">
             <div className="truncate text-[17px] font-semibold">{next.item.title}</div>
-            <div className="text-sm text-muted-foreground tabular-nums">
+            <div className="text-sm text-muted-foreground">
               {dayDate.format(next.start)}, {time.format(next.start)}–{time.format(next.end)}
               {placeOf(next) && `, ${placeOf(next)}`}
             </div>
@@ -508,7 +508,7 @@ function AgendaView({
                       onClick={() => onOpen(s)}
                       className="grid min-h-12 w-full grid-cols-[152px_minmax(0,1fr)_auto] items-baseline gap-5 py-2.5 text-start text-sm outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:grid-cols-[72px_minmax(0,1fr)] max-sm:gap-3"
                     >
-                      <span className="text-end text-muted-foreground tabular-nums">
+                      <span className="text-end text-muted-foreground">
                         <strong className="font-semibold text-foreground">
                           {time.format(s.start)}
                         </strong>{' '}
@@ -573,7 +573,7 @@ function MiniMonth({
       <div className="mb-2 text-sm font-semibold">
         {new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(anchor)}
       </div>
-      <div className="grid grid-cols-7 gap-0.5 text-center text-xs tabular-nums">
+      <div className="grid grid-cols-7 gap-0.5 text-center text-xs">
         {days.slice(0, 7).map((d) => (
           <span key={d.getDay()} aria-hidden className="py-1 text-muted-foreground">
             {head.format(d)}
@@ -652,7 +652,7 @@ function BoardView({
               {Array.from({ length: span }, (_, h) => (
                 <span
                   key={h}
-                  className="border-s px-1.5 py-2.5 font-mono text-[11.5px] text-muted-foreground tabular-nums"
+                  className="border-s px-1.5 py-2.5 text-[11.5px] text-muted-foreground"
                 >
                   {hour.format(new Date(2026, 0, 1, first + h))}
                 </span>
@@ -716,7 +716,7 @@ function BoardView({
                         }}
                       >
                         <span className="block truncate font-semibold">{s.item.title}</span>{' '}
-                        <span className="block truncate text-muted-foreground tabular-nums">
+                        <span className="block truncate text-muted-foreground">
                           {time.format(s.start)}
                         </span>
                       </button>
@@ -796,7 +796,7 @@ function PlannerView({
               <header className="flex items-baseline gap-2 border-b pb-2">
                 <span
                   className={cn(
-                    'text-[26px] leading-8 font-semibold tracking-[-0.02em] tabular-nums',
+                    'text-[26px] leading-8 font-semibold tracking-[-0.02em]',
                     today && 'text-accent-brand',
                   )}
                 >
@@ -827,7 +827,7 @@ function PlannerView({
                       itemClass(s),
                     )}
                   >
-                    <span className="text-xs text-muted-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground">
                       {time.format(s.start)} – {time.format(s.end)}
                     </span>
                     <span className="leading-snug font-semibold">{s.item.title}</span>
@@ -909,7 +909,7 @@ function TodayMonthView({
               >
                 <span
                   className={cn(
-                    'grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums',
+                    'grid size-6 place-items-center rounded-full text-xs font-semibold',
                     sameDay(d, today) && 'bg-accent-brand text-accent-brand-foreground',
                   )}
                 >
@@ -986,7 +986,7 @@ function DayColumn({
             {t('meetings.nextUp')}, {when(next)}
           </span>
           <strong className="text-[17px] leading-snug font-semibold">{next.item.title}</strong>
-          <span className="text-[13px] tabular-nums opacity-80 forced-colors:opacity-100">
+          <span className="text-[13px] opacity-80 forced-colors:opacity-100">
             {time.format(next.start)} – {time.format(next.end)}
           </span>
           <div className="flex gap-2">
@@ -1006,7 +1006,7 @@ function DayColumn({
               className="absolute inset-x-0 border-t border-border/70"
               style={{ top: h * HOUR_PX }}
             >
-              <span className="block w-12 pt-0.5 text-[11px] text-muted-foreground tabular-nums">
+              <span className="block w-12 pt-0.5 text-[11px] text-muted-foreground">
                 {hour.format(new Date(2026, 0, 1, h))}
               </span>
             </div>
@@ -1034,7 +1034,7 @@ function DayColumn({
                 }}
               >
                 <span className="font-semibold">{s.item.title}</span>{' '}
-                <span className="text-muted-foreground tabular-nums">{time.format(s.start)}</span>
+                <span className="text-muted-foreground">{time.format(s.start)}</span>
               </button>
             );
           })}

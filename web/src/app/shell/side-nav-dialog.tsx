@@ -108,7 +108,7 @@ export function SideNavDialog<K extends string>({
                   />
                   {label}
                   {count !== undefined && (
-                    <span className="ms-auto ps-2 text-xs tabular-nums font-normal text-muted-foreground">
+                    <span className="ms-auto ps-2 text-xs font-normal text-muted-foreground">
                       {format(count)}
                     </span>
                   )}
@@ -131,7 +131,7 @@ export function SideNavDialog<K extends string>({
         className="flex min-h-0 flex-col"
       >
         <header className="border-b px-8 pt-5 pb-4 max-md:hidden">
-          <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.01em]">
+          <h2 className="font-display text-[24px] leading-8 font-semibold tracking-[-0.01em] text-display">
             {current?.label}
           </h2>
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}

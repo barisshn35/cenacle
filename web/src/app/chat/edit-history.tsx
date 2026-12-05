@@ -86,11 +86,7 @@ function EditHistoryDialog({
     },
     onError: () => toast.error(t('chat.editFailed')),
   });
-  const time = (iso: string) => (
-    <time dateTime={iso} className="tabular-nums">
-      {fmt.full.format(new Date(iso))}
-    </time>
-  );
+  const time = (iso: string) => <time dateTime={iso}>{fmt.full.format(new Date(iso))}</time>;
 
   return (
     <Dialog open onOpenChange={onOpenChange}>

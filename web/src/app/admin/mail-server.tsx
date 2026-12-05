@@ -129,7 +129,7 @@ function MailServerForm({
           <Label htmlFor={`${id}-port`}>{t('console.mailServer.port')}</Label>
           <Input
             id={`${id}-port`}
-            className="font-mono tabular-nums"
+            className="font-mono"
             inputMode="numeric"
             value={port}
             onChange={(e) => setPort(e.target.value.replace(/\D/g, '').slice(0, 5))}

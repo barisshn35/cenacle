@@ -192,7 +192,7 @@ export function Recorder({
         hidden={kind !== 'clip'}
         className="h-16 rounded-md bg-black"
       />
-      <span className="flex items-center gap-1.5 px-1 text-sm tabular-nums" role="status">
+      <span className="flex items-center gap-1.5 px-1 text-sm" role="status">
         <span aria-hidden className="size-2 rounded-full bg-foreground motion-safe:animate-pulse" />
         {t('richer.record.recording', { time: formatTime(elapsed) })}
       </span>
@@ -259,7 +259,7 @@ export function VoicePlayer({ file }: { file: FileInfo }) {
           />
         ))}
       </div>
-      <span className="text-xs text-muted-foreground tabular-nums">
+      <span className="text-xs text-muted-foreground">
         {formatTime(playing || at > 0 ? at : duration)}
       </span>
       {/* eslint-disable-next-line jsx-a11y/media-has-caption -- recorded in the app: no captions exist */}

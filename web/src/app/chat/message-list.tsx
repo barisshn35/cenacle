@@ -133,7 +133,7 @@ export function MessageRow({
       dateTime={m.created_at}
       title={fmt.full.format(at)}
       className={cn(
-        'text-xs leading-4 tabular-nums',
+        'text-xs leading-4',
         mentionsMe ? 'font-semibold text-mention' : 'text-muted-foreground',
         className,
       )}
@@ -142,20 +142,31 @@ export function MessageRow({
     </time>
   );
   return (
-    <div>
+    // A hairline between turns of different people (not above a day or the first).
+    <div
+      className={cn(
+        row.first &&
+          !row.day &&
+          !row.firstUnread &&
+          !inThread &&
+          'mx-auto max-w-(--reading-column) border-t border-rule-soft pt-0.5',
+      )}
+    >
       {row.day && (
+        // The day, centred between two rules.
         <div
           role="separator"
           aria-label={row.day}
-          className={cn(SPEAKER_GRID(inThread), 'pt-4 pb-1')}
+          className={cn(
+            'flex items-center gap-3.5 px-3 pt-5 pb-1.5 max-sm:px-4',
+            !inThread && 'mx-auto w-full max-w-(--reading-column)',
+          )}
         >
-          <span aria-hidden />
-          <span
-            aria-hidden
-            className="border-b border-border pb-1.5 text-sm font-semibold text-foreground"
-          >
+          <span aria-hidden className="h-px flex-1 bg-border" />
+          <span aria-hidden className="text-[12.5px] text-muted-foreground">
             {row.day}
           </span>
+          <span aria-hidden className="h-px flex-1 bg-border" />
         </div>
       )}
       {row.firstUnread && (
@@ -371,7 +382,8 @@ export const SPEAKER_GRID = (panel = false) =>
     'grid px-3 max-sm:grid-cols-1 max-sm:gap-y-0.5 max-sm:px-4',
     panel
       ? 'grid-cols-[var(--speaker-margin-panel)_minmax(0,1fr)] gap-x-(--margin-gap-panel)'
-      : 'grid-cols-[var(--speaker-margin)_minmax(0,1fr)] gap-x-(--margin-gap)',
+      : // The reading column of a room: centred, never wider than 700px of words.
+        'mx-auto w-full max-w-(--reading-column) grid-cols-[var(--speaker-margin)_minmax(0,1fr)] gap-x-(--margin-gap)',
   );
 
 /** A message of the current user that the server has not confirmed yet. */
@@ -732,8 +744,8 @@ export function MessageList({ channel }: { channel: Channel }) {
   }
 
   const intro = (
-    <div className="flex flex-col gap-1 px-4 pt-8 pb-4">
-      <p className="font-display text-2xl font-medium">
+    <div className="mx-auto flex w-full max-w-(--reading-column) flex-col items-center gap-1 px-4 pt-6 pb-4 text-center">
+      <p className="font-display text-[22px] font-semibold text-display">
         {channel.kind === 'direct' || channel.kind === 'group'
           ? t('dm.intro', { people: channelName })
           : t('shell.channelStart', { channel: channelName })}
@@ -773,6 +785,8 @@ export function MessageList({ channel }: { channel: Channel }) {
         }}
         // "At the end" with a little slack, so a row still growing does not let go.
         atBottomThreshold={48}
+        // Rows above the view are drawn ahead, so scrolling back reads without gaps.
+        increaseViewportBy={{ top: 600, bottom: 200 }}
         alignToBottom
         startReached={() => {
           if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();

@@ -284,7 +284,7 @@ function DeviceFingerprint({ device }: { device: E2EDevice }) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="flex min-w-0 items-center gap-1.5">
         {isVerified ? (
-          <BadgeCheckIcon aria-hidden className="size-4 text-primary" strokeWidth={1.75} />
+          <BadgeCheckIcon aria-hidden className="size-4 text-accent-brand" strokeWidth={1.75} />
         ) : (
           <ShieldAlertIcon
             aria-hidden

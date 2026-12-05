@@ -226,7 +226,7 @@ export function BrandSection() {
                 <td className="py-1.5 pe-3 font-mono text-xs">
                   {fg} / {bg}
                 </td>
-                <td className="py-1.5 tabular-nums" data-ratio={ratios[i]?.toFixed(2)}>
+                <td className="py-1.5" data-ratio={ratios[i]?.toFixed(2)}>
                   {ratios[i] !== undefined &&
                     t('gallery.sections.brandRatio', { ratio: ratios[i]!.toFixed(2), min })}
                 </td>

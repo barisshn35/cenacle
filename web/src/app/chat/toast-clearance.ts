@@ -32,11 +32,14 @@ export function useToastClearance(ref: RefObject<HTMLElement | null>) {
       window.addEventListener('resize', update);
     }
     elements.add(element);
-    observer?.observe(element);
+    // The composer also moves without changing size when what is above it
+    // grows or shrinks (a room's title, the list settling): watch those too.
+    const watched = [element, ...Array.from(element.parentElement?.children ?? [])];
+    for (const el of watched) observer?.observe(el);
     update();
     return () => {
       elements.delete(element);
-      observer?.unobserve(element);
+      for (const el of watched) observer?.unobserve(el);
       if (elements.size === 0) {
         observer?.disconnect();
         observer = undefined;

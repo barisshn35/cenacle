@@ -1,6 +1,6 @@
 # 0013. Typography: default fonts, font library and font templates
 
-- Status: accepted; the default (decision 1) is superseded by [ADR 0031](0031-interface-rewrite.md) (v0.29)
+- Status: accepted; the default (decision 1) is superseded by [ADR 0031](0031-interface-rewrite.md) (v0.29) and [ADR 0073](0073-the-room-interface.md)
 - Date: 2026-10-22
 
 ## Context

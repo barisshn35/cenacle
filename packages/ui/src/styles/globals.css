@@ -140,3 +140,29 @@ select:focus-visible {
   ) {
   transform: scaleX(-1);
 }
+
+/* A room's title rises in and its Brass rule draws when the room opens (ADR 0073). */
+@keyframes room-title-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes room-rule-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+.room-title {
+  animation: room-title-rise var(--duration-slow) var(--ease-out);
+}
+.room-rule {
+  transform-origin: center;
+  animation: room-rule-draw 480ms 120ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-title,
+  .room-rule {
+    animation: none;
+  }
+}

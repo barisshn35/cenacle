@@ -7,6 +7,7 @@ import { useJump } from '../chat/jump';
 import { plainText } from '../search/search';
 import { pinsQuery } from './threads';
 import { dateLocale } from '../../i18n/time-format';
+import { PANEL_HEADING } from '../shell/panel-heading';
 
 /** In the channel details: the pinned messages; one jumps to its place. */
 export function PinsSection({ channelId }: { channelId: string }) {
@@ -17,7 +18,7 @@ export function PinsSection({ channelId }: { channelId: string }) {
   const date = new Intl.DateTimeFormat(dateLocale(i18n.language), { dateStyle: 'medium' });
   return (
     <section aria-labelledby="pins-title" className="flex flex-col gap-2" data-testid="pins">
-      <h3 id="pins-title" className="text-[13px] font-semibold text-foreground">
+      <h3 id="pins-title" className={PANEL_HEADING}>
         {t('pins.title')}
       </h3>
       {pins.isPending ? (

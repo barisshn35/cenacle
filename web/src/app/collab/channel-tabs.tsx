@@ -100,7 +100,7 @@ export function ChannelTabs({ channel, active }: { channel: Channel; active?: st
   return (
     <nav
       aria-label={t('collab.tabs.label')}
-      className="flex shrink-0 items-end gap-3 overflow-x-auto border-b px-4"
+      className="mx-auto flex w-full max-w-(--reading-column) shrink-0 items-end justify-center-safe gap-3 overflow-x-auto border-b border-rule-soft px-4"
     >
       <Link
         to="/c/$channelId"

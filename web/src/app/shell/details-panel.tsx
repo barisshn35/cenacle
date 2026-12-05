@@ -36,8 +36,8 @@ export function DetailsPanel() {
       aria-labelledby="details-title"
       className="flex h-full flex-col overflow-y-auto border-s bg-secondary"
     >
-      <header className="flex h-14 shrink-0 items-center justify-between border-b px-5">
-        <h2 id="details-title" className="text-[15px] font-semibold">
+      <header className="flex h-14 shrink-0 items-center justify-between px-5">
+        <h2 id="details-title" className="text-[13px] font-medium text-muted-foreground">
           {t('shell.toggleDetails')}
         </h2>
         <Button
@@ -49,11 +49,49 @@ export function DetailsPanel() {
           <XIcon strokeWidth={1.75} />
         </Button>
       </header>
-      {channel && !isConversation(channel) && (
-        <div className="px-5 pt-4">
-          <TitleBlock channel={channel} />
-        </div>
-      )}
+      {/* The room's statement first, then its people and what it keeps pinned (ADR 0073). */}
+      <div className="flex flex-col gap-7 px-5 pb-6">
+        {channel && !isConversation(channel) && <TitleBlock channel={channel} />}
+        {channel && isConversation(channel) && (
+          <div className="flex flex-col gap-3 text-sm">
+            <p className="text-muted-foreground">{t(`dm.about.${channel.kind}`)}</p>
+            {channel.kind === 'group' && !channel.archived && <GroupTitleField channel={channel} />}
+            {channel.kind === 'group' && (
+              <div>
+                <LeaveButton channel={channel} />
+              </div>
+            )}
+          </div>
+        )}
+        {channel && <MembersSection channel={channel} />}
+        {channel && <PinsSection channelId={channel.id} />}
+        {channel && !isConversation(channel) && (
+          <dl className="flex flex-col gap-4 text-sm">
+            <div className="flex flex-col gap-1">
+              <dt className="text-[13px] font-semibold">{t('shell.about')}</dt>
+              <dd>{channel.topic || t('shell.noTopic')}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-[13px] font-semibold">{t('channels.visibility.label')}</dt>
+              <dd>
+                <VisibilitySetting channel={channel} />
+              </dd>
+            </div>
+            <div className="flex flex-col gap-2">
+              <dt className="sr-only">{t('channels.membership')}</dt>
+              <dd>
+                {channel.is_mandatory ? (
+                  <p className="text-muted-foreground">{t('channels.mandatory')}</p>
+                ) : channel.group_managed ? (
+                  <p className="text-muted-foreground">{t('channels.groupManaged')}</p>
+                ) : (
+                  <LeaveButton channel={channel} />
+                )}
+              </dd>
+            </div>
+          </dl>
+        )}
+      </div>
       {channel?.mls ? (
         <MLSInfo channel={channel} />
       ) : (
@@ -61,68 +99,15 @@ export function DetailsPanel() {
       )}
       {channel && !channel.encrypted && <EnableEncryption channel={channel} />}
       {channel && <ChannelShares channel={channel} />}
-      {channel && isConversation(channel) && (
-        <div className="flex flex-col gap-3 p-4 text-sm">
-          <p className="text-muted-foreground">{t(`dm.about.${channel.kind}`)}</p>
-          {channel.kind === 'group' && !channel.archived && <GroupTitleField channel={channel} />}
-          {channel.kind === 'group' && (
-            <div>
-              <LeaveButton channel={channel} />
-            </div>
-          )}
-        </div>
-      )}
-      {channel && !isConversation(channel) && (
-        <dl className="flex flex-col gap-4 px-5 py-4 text-sm">
-          <div className="flex flex-col gap-1">
-            <dt className="text-[13px] font-semibold">{t('shell.about')}</dt>
-            <dd>{channel.topic || t('shell.noTopic')}</dd>
+      <div className="flex flex-col gap-7 px-5 pt-2 pb-8">
+        {channel && !isConversation(channel) && (
+          <div className="empty:hidden">
+            <RunsSection channelId={channel.id} canPost={channel.can_post} />
           </div>
-          <div className="flex flex-col gap-1">
-            <dt className="text-[13px] font-semibold">{t('channels.visibility.label')}</dt>
-            <dd>
-              <VisibilitySetting channel={channel} />
-            </dd>
-          </div>
-          <div className="flex flex-col gap-2">
-            <dt className="sr-only">{t('channels.membership')}</dt>
-            <dd>
-              {channel.is_mandatory ? (
-                <p className="text-muted-foreground">{t('channels.mandatory')}</p>
-              ) : channel.group_managed ? (
-                <p className="text-muted-foreground">{t('channels.groupManaged')}</p>
-              ) : (
-                <LeaveButton channel={channel} />
-              )}
-            </dd>
-          </div>
-        </dl>
-      )}
-      {channel && (
-        <div className="border-t px-5 py-4">
-          <PinsSection channelId={channel.id} />
-        </div>
-      )}
-      {channel && !isConversation(channel) && (
-        <div className="border-t px-5 py-4 empty:hidden">
-          <RunsSection channelId={channel.id} canPost={channel.can_post} />
-        </div>
-      )}
-      {channel && (
-        <div className="border-t px-5 py-4">
-          <ChannelNotificationsSection channel={channel} />
-        </div>
-      )}
-      {channel && (
-        <div className="border-t px-5 py-4">
-          <MembersSection channel={channel} />
-        </div>
-      )}
-      {channel && (
-        <div className="border-t px-5 py-4">
-          <ChannelFiles channelId={channel.id} />
-        </div>
-      )}
+        )}
+        {channel && <ChannelNotificationsSection channel={channel} />}
+        {channel && <ChannelFiles channelId={channel.id} />}
+      </div>
     </aside>
   );
 }

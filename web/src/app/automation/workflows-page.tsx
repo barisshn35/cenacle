@@ -1353,7 +1353,7 @@ function WorkflowEditor({
                   data-testid="step-editor"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                       {i + 1}
                     </span>
                     <span className="flex-1 text-sm font-medium">
@@ -1672,7 +1672,7 @@ export function WorkflowsPage() {
                       {triggerText(w)}
                     </span>
                   </td>
-                  <td className={cn(boardCell, 'tabular-nums')}>{w.steps.length}</td>
+                  <td className={boardCell}>{w.steps.length}</td>
                   <td className={boardCell}>{state(w)}</td>
                   <td className={boardCell}>{wfActions(w)}</td>
                 </tr>

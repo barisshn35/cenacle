@@ -19,7 +19,8 @@ const input =
 const label = 'text-[13.5px] font-semibold';
 const textLink =
   'inline-flex min-h-target items-center rounded-sm underline underline-offset-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
-const heading = 'text-[34px] leading-[1.15] font-semibold tracking-[-0.02em] text-balance';
+const heading =
+  'font-display text-[34px] leading-[1.15] font-semibold tracking-[-0.01em] text-balance text-display';
 const lede = 'mt-2 text-[15.5px] leading-[1.55] text-muted-foreground';
 
 // Own artwork: a rounded square with an exclamation mark (no icon library needed).
@@ -81,7 +82,7 @@ function signinRecord(locale: Locale, p: SigninProgress): SafeHtml {
     >
       <span
         aria-hidden="true"
-        class="grid size-6 place-items-center rounded-full border text-xs tabular-nums ${
+        class="grid size-6 place-items-center rounded-full border text-xs ${
           state === 'done'
             ? 'border-well bg-well text-success'
             : state === 'current'

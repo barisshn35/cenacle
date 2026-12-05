@@ -136,7 +136,7 @@ export function HomeLinks() {
                   ) : tally > 0 ? (
                     <SidebarMenuBadge
                       aria-hidden
-                      className="font-normal text-sidebar-muted-foreground tabular-nums"
+                      className="font-normal text-sidebar-muted-foreground"
                     >
                       {tally > 99 ? '99+' : tally}
                     </SidebarMenuBadge>

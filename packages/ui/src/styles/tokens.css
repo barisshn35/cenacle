@@ -17,12 +17,14 @@
 @custom-variant comfortable (&:where([data-density='comfortable'] *));
 
 @theme inline {
-  /* v0.29 (ADR 0031): one family, Geist; Geist Mono for record values. */
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  /* ADR 0073: Schibsted Grotesk for everything a person reads and works with,
+     a code face for code only. The person's font choice replaces these two. */
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   --font-heading: var(--font-sans);
-  /* Headlines (sign-in statement, empty states) are Geist set heavier. */
-  --font-display: var(--font-sans);
+  /* Bodoni Moda for headings of 20px and up (room titles, panel headings,
+     empty states); it does not follow the person's text font. */
+  --font-display: 'Bodoni Moda Variable', 'Bodoni 72', Didot, Georgia, serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -69,6 +71,9 @@
   --color-well: var(--well);
   --color-hover: var(--hover);
   --color-rule-strong: var(--rule-strong);
+  --color-rule-soft: var(--rule-soft);
+  --color-title-rule: var(--title-rule);
+  --color-display: var(--display);
   --color-avatar-1: var(--avatar-1);
   --color-avatar-2: var(--avatar-2);
   --color-avatar-3: var(--avatar-3);
@@ -154,12 +159,14 @@
   --speaker-margin-panel: 28px;
   --margin-gap: 12px;
   --margin-gap-panel: 10px;
+  /* The reading column of a room: 700px of words plus the row's padding. */
+  --reading-column: 724px;
 
   /* --- Brand (Forest & Brass) -------------------------------------- */
   /* Fixed brand colors; never used for status (online, warning, destructive). */
   --brand-forest: #14342b;
   --brand-brass: #c9a24b; /* logo bubble; accent on dark UI only */
-  --brand-brass-ink: #8f6b1f; /* accent on light UI (bright brass fails on light) */
+  --brand-brass-ink: #7e5a1e; /* accent on light UI (bright brass fails on light) */
   --brand-paper: #faf7f0;
   --brand-night: #0c1a16;
   --brand-bone: #f3eee2;
@@ -168,73 +175,78 @@
   --brand-ink-on-dark: #f2f2f2;
   --brand-tile-dark: #121212;
 
-  /* --- Light theme: the record on paper, a Forest sidebar ------------ */
-  /* Roles: sheet (work area), panel (side
-     panels), well (code, chips, lit rows), rule and rule-strong (hairlines and
-     frames). Brass only for selection, focus and the primary action; red only
-     for the person's own mentions, errors and destructive actions. */
+  /* --- Light theme: warm paper, Forest for selection and actions ------ */
+  /* Roles (ADR 0073): ground (the room), panel (side panels), well (code,
+     chips, lit rows), rule, rule-soft and rule-strong (hairlines and frames).
+     Forest fills the selected room and primary actions; Brass draws the title
+     rule and marks what waits for the person; red only for the person's own
+     mentions, errors and destructive actions. */
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #16201d;
+  --background: #f6f3ec;
+  --foreground: #16201b;
   --card: #ffffff;
   --card-foreground: var(--foreground);
-  --popover: #ffffff;
+  --popover: #fffdf8;
   --popover-foreground: var(--foreground);
-  --accent-brand: var(--brand-brass-ink);
+  --accent-brand: #7e5a1e;
   --accent-brand-foreground: #ffffff;
-  --primary: var(--accent-brand);
-  --primary-foreground: var(--accent-brand-foreground);
-  --secondary: var(--brand-paper);
+  --primary: var(--brand-forest);
+  --primary-foreground: #ffffff;
+  --secondary: #faf8f3;
   --secondary-foreground: var(--foreground);
-  --muted: #f1ebdd;
-  --muted-foreground: #55605b;
-  --accent: #f1ebdd;
+  --muted: #ece8dd;
+  --muted-foreground: #556058;
+  --accent: #ece8dd;
   --accent-foreground: var(--foreground);
-  --destructive: #b42318;
+  --destructive: #b23a2b;
   --destructive-foreground: #ffffff;
-  --border: #e4ddcf;
-  /* Form control outlines: >= 3:1 against the sheet (WCAG 1.4.11). */
-  --input: #8e8a7e;
+  --border: #ddd7ca;
+  /* Form control outlines: >= 3:1 against the ground (WCAG 1.4.11). */
+  --input: #878274;
   --ring: var(--accent-brand);
   --logo-ink: var(--brand-ink);
   --logo-accent: var(--brand-brass);
+  /* Headings in Bodoni wear Forest; the drawn rule under a room's title is Brass. */
+  --display: var(--brand-forest);
+  --title-rule: #b8893b;
 
   --panel: var(--secondary);
   --well: var(--muted);
-  --hover: color-mix(in oklab, var(--muted) 45%, var(--background));
+  --hover: color-mix(in oklab, var(--muted) 55%, var(--background));
+  --rule-soft: #e9e4d8;
   --rule-strong: color-mix(in oklab, var(--border), var(--foreground) 12%);
   --popover-shadow: 0 6px 20px rgb(20 52 43 / 0.1), 0 0 0 1px rgb(20 52 43 / 0.1);
 
-  --sidebar: var(--brand-forest);
-  --sidebar-foreground: var(--brand-bone);
-  --sidebar-muted-foreground: #c3cfc7;
-  --sidebar-primary: var(--brand-brass);
+  --sidebar: #efebe1;
+  --sidebar-foreground: #16201b;
+  --sidebar-muted-foreground: #3d4943;
+  --sidebar-primary: #d2a65a;
   --sidebar-primary-foreground: var(--brand-night);
-  --sidebar-accent: #22503f;
-  --sidebar-accent-foreground: var(--brand-bone);
-  --sidebar-hover: #1b4135;
-  --sidebar-border: #22493c;
-  --sidebar-ring: var(--brand-brass);
-  --rail: var(--brand-night);
+  --sidebar-accent: var(--brand-forest);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-hover: #e5e0d4;
+  --sidebar-border: #ddd7ca;
+  --sidebar-ring: var(--accent-brand);
+  --rail: #e9e4d8;
 
-  --success: #2f8a5b;
+  --success: #2e7d5b;
   --success-foreground: #ffffff;
-  --warning: #b08420;
-  --warning-foreground: #1b1507;
+  --warning: #9a7419;
+  --warning-foreground: #ffffff;
   --info: oklch(0.52 0.13 250);
   --info-foreground: oklch(0.99 0 0);
 
   /* Away is a ring, online a filled dot: state is never carried by hue alone. */
-  --presence-online: #2f8a5b;
-  --presence-away: #b08420;
-  --presence-dnd: #b42318;
-  --presence-offline: #8e8a7e;
-  --mention: #b42318;
-  --mention-bg: #fcebe8;
+  --presence-online: #2e7d5b;
+  --presence-away: #9a7419;
+  --presence-dnd: #b23a2b;
+  --presence-offline: #878274;
+  --mention: #b23a2b;
+  --mention-bg: #f8e6e1;
   --mention-foreground: #ffffff;
   --unread: var(--foreground);
   --bot-badge: var(--brand-forest);
-  --bot-badge-foreground: var(--brand-bone);
+  --bot-badge-foreground: #ffffff;
   /* Chart series, in this fixed order (validated for colour vision deficiency
      on the card surface; light pairs below 3:1 always come with a legend and
      the numbers as a table). */
@@ -258,63 +270,66 @@
 }
 
 [data-theme='dark'] {
-  /* --- Dark theme: Night-tinted sheets, Bone ink, Brass accent --------- */
+  /* --- Dark theme: deep forest ground, bone ink, lighter Brass ------- */
   color-scheme: dark;
-  --background: #111c18;
-  --foreground: #ece8dd;
-  --card: #14221d;
+  --background: #0f1a16;
+  --foreground: #eceee9;
+  --card: #17251f;
   --card-foreground: var(--foreground);
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
   --chart-4: #c98500;
-  --popover: #16251f;
+  --popover: #17251f;
   --popover-foreground: var(--foreground);
-  --accent-brand: var(--brand-brass);
+  --accent-brand: #d9b46a;
   --accent-brand-foreground: #1b1507;
-  --primary: var(--accent-brand);
-  --primary-foreground: var(--accent-brand-foreground);
-  --secondary: #14221d;
+  --primary: #3a7560;
+  --primary-foreground: #ffffff;
+  --secondary: #111d19;
   --secondary-foreground: var(--foreground);
-  --muted: #1b2b25;
-  --muted-foreground: #a9b5ae;
-  --accent: #1b2b25;
+  --muted: #1c2b25;
+  --muted-foreground: #a3b1a9;
+  --accent: #1c2b25;
   --accent-foreground: var(--foreground);
-  --destructive: #ff8a80;
+  --destructive: #ff8a78;
   --destructive-foreground: #2a0d0a;
-  --border: #24352e;
+  --border: #2a3a33;
   --input: #6f8279;
   --ring: var(--accent-brand);
   --logo-ink: var(--brand-ink-on-dark);
   --logo-accent: var(--brand-brass);
+  --display: #f1ede2;
+  --title-rule: #d2a65a;
+  --rule-soft: #21302a;
 
   --popover-shadow: 0 8px 24px rgb(0 0 0 / 0.45), 0 0 0 1px #34483f;
 
-  --sidebar: #0f231d;
-  --sidebar-foreground: #ece8dd;
-  --sidebar-muted-foreground: #a9b5ae;
-  --sidebar-primary: var(--brand-brass);
+  --sidebar: #0b1512;
+  --sidebar-foreground: #eceee9;
+  --sidebar-muted-foreground: #b9c4bd;
+  --sidebar-primary: #d2a65a;
   --sidebar-primary-foreground: #1b1507;
-  --sidebar-accent: #1d3d32;
-  --sidebar-accent-foreground: #ece8dd;
-  --sidebar-hover: #173129;
-  --sidebar-border: #1e3a30;
-  --sidebar-ring: var(--brand-brass);
-  --rail: var(--brand-night);
+  --sidebar-accent: #2f6452;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-hover: #15231e;
+  --sidebar-border: #21302a;
+  --sidebar-ring: var(--accent-brand);
+  --rail: #08110e;
 
-  --success: #5cc48d;
+  --success: #6fcf9f;
   --success-foreground: #0c1a16;
   --warning: #d9a93a;
   --warning-foreground: #1b1507;
   --info: oklch(0.72 0.12 250);
   --info-foreground: oklch(0.18 0.03 250);
 
-  --presence-online: #5cc48d;
+  --presence-online: #6fcf9f;
   --presence-away: #d9a93a;
-  --presence-dnd: #ff8a80;
+  --presence-dnd: #ff8a78;
   --presence-offline: #6f8279;
-  --mention: #ff8a80;
-  --mention-bg: #3a1f1d;
+  --mention: #ff8a78;
+  --mention-bg: #3a1f1b;
   --mention-foreground: #2a0d0a;
   --unread: var(--foreground);
   --bot-badge: var(--brand-bone);

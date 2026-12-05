@@ -18,9 +18,18 @@ const require = createRequire(join(root, 'package.json'));
 rmSync(join(root, 'public'), { recursive: true, force: true });
 mkdirSync(join(out, 'fonts'), { recursive: true });
 
-for (const pkg of ['geist', 'geist-mono']) {
+// ADR 0073: Schibsted Grotesk for text, JetBrains Mono for codes, Bodoni Moda
+// (weight and optical size axes) for headings.
+for (const [pkg, axes] of [
+  ['schibsted-grotesk', 'wght'],
+  ['jetbrains-mono', 'wght'],
+  ['bodoni-moda', 'standard'],
+]) {
   const dir = dirname(require.resolve(`@fontsource-variable/${pkg}/package.json`));
-  for (const file of [`${pkg}-latin-wght-normal.woff2`, `${pkg}-latin-ext-wght-normal.woff2`]) {
+  for (const file of [
+    `${pkg}-latin-${axes}-normal.woff2`,
+    `${pkg}-latin-ext-${axes}-normal.woff2`,
+  ]) {
     copyFileSync(join(dir, 'files', file), join(out, 'fonts', file));
   }
 }

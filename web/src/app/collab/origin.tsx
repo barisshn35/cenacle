@@ -38,7 +38,7 @@ export function Origin({
     <span className={className} data-testid={`origin-${verb}`}>
       {t(`collab.origin.${verb}`, { name })}
       {', '}
-      <time dateTime={at} title={full.format(when)} className="tabular-nums">
+      <time dateTime={at} title={full.format(when)}>
         {fmt.format(when)}
       </time>
     </span>

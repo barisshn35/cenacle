@@ -369,7 +369,7 @@ export function SettingsDialog({
                     <dt className="mt-1.5 text-xs text-muted-foreground">
                       {t('settings.appVersion')}
                     </dt>
-                    <dd className="text-sm tabular-nums">{desktop.version}</dd>
+                    <dd className="text-sm">{desktop.version}</dd>
                   </dl>
                   <p className="text-sm text-muted-foreground">{t('settings.pairedHint')}</p>
                   <DesktopPrefsPanel />
@@ -574,7 +574,7 @@ function LanguagePanel() {
               }}
             />
             {t(`settings.timeFormat.${f}`)}
-            <span className="text-xs text-muted-foreground tabular-nums">{sample(f)}</span>
+            <span className="text-xs text-muted-foreground">{sample(f)}</span>
           </label>
         ))}
         <p className="text-xs text-muted-foreground">{t('settings.timeFormat.hint')}</p>

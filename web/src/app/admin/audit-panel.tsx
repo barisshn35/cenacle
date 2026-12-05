@@ -117,7 +117,7 @@ export function AuditPanel() {
               <tbody>
                 {rows.map((e) => (
                   <tr key={e.id} className="border-b last:border-b-0 align-top">
-                    <td className="px-3 py-1.5 whitespace-nowrap tabular-nums text-muted-foreground">
+                    <td className="px-3 py-1.5 whitespace-nowrap text-muted-foreground">
                       {when.format(new Date(e.at))}
                     </td>
                     <td className="px-3 py-1.5 font-mono text-xs">{e.action}</td>

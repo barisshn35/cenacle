@@ -165,7 +165,7 @@ export function NotesDialog({
           <ol className="grid gap-1.5 text-sm">
             {lines.map((l, i) => (
               <li key={i} data-note-line className="grid grid-cols-[4rem_1fr] gap-2">
-                <time dateTime={l.said_at} className="text-muted-foreground tabular-nums">
+                <time dateTime={l.said_at} className="text-muted-foreground">
                   {clock.format(new Date(l.said_at))}
                 </time>
                 <span>

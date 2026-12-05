@@ -29,6 +29,7 @@
     "preset": "Tema",
     "presets": {
       "workspace": "Çalışma alanınınki",
+      "cenacle": "Cenacle (Schibsted Grotesk, JetBrains Mono)",
       "cenacle": "Cenacle",
       "graphite": "Grafit",
       "ocean": "Okyanus",
@@ -281,6 +282,7 @@
   },
   "channels": {
     "kinds": {
+      "public": "Herkese açık kanal",
       "standard": "Kanal",
       "announcement": "Duyuru kanalı",
       "private": "Özel kanal",
@@ -349,6 +351,7 @@
     "managerToggle": "Kanal yöneticisi: {{person}}",
     "groupManaged": "Üyeler dizin gruplarından gelir.",
     "titleBlock": {
+      "summary": "Kanal özeti",
       "channel": "Kanal",
       "owner": "Sahibi",
       "noOwner": "Çalışma alanı yöneticileri",

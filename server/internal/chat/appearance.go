@@ -120,10 +120,10 @@ func (h *Handlers) SetMyAppearance(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, in)
 }
 
-// workspaceAppearance reads a workspace's defaults (Modern, Geist, in Cenacle's
-// own colors unless its admins chose; v0.29).
+// workspaceAppearance reads a workspace's defaults (Cenacle's own fonts and
+// colors unless its admins chose; ADR 0073).
 func workspaceAppearance(raw []byte) api.WorkspaceAppearance {
-	a := api.WorkspaceAppearance{Preset: api.ThemePresetCenacle, FontTemplate: api.FontTemplateModern}
+	a := api.WorkspaceAppearance{Preset: api.ThemePresetCenacle, FontTemplate: api.FontTemplateCenacle}
 	stored := a
 	if json.Unmarshal(raw, &stored) == nil && stored.Preset.Valid() && stored.FontTemplate.Valid() &&
 		validCustomTheme(stored.Preset == api.ThemePresetCustom, stored.CustomTheme) {

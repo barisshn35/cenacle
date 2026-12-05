@@ -126,14 +126,26 @@ function Shell({
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-8 pt-6 pb-10 max-sm:px-0 max-sm:pt-4">
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-2 max-sm:px-4">
-            <div className="min-w-0">
-              <h1 id="view-title" className="text-2xl leading-8 font-semibold tracking-[-0.015em]">
+          {/* Titled like a room: centred Bodoni over a Brass rule (ADR 0073). */}
+          <div className="flex flex-col items-center gap-y-3 max-sm:px-4">
+            <div
+              key={title}
+              className="room-title flex max-w-[700px] min-w-0 flex-col items-center text-center"
+            >
+              <h1
+                id="view-title"
+                className="font-display text-[40px] leading-[1.1] font-semibold tracking-[-0.01em] text-display max-sm:text-[30px]"
+              >
                 {title}
               </h1>
-              {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
+              {subtitle && (
+                <p className="mt-1.5 text-[15px] leading-[1.45] text-muted-foreground">
+                  {subtitle}
+                </p>
+              )}
+              <span aria-hidden className="room-rule mt-3.5 h-px w-14 bg-title-rule" />
             </div>
-            {actions && <div className="ms-auto flex gap-2">{actions}</div>}
+            {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
           </div>
           {children}
         </div>
@@ -298,9 +310,7 @@ function ThreadsList() {
                 {summary && (
                   <span className="text-[12.5px] text-muted-foreground">
                     {t('threads.lastReplyLabel')}{' '}
-                    <time dateTime={summary.last_reply_at} className="tabular-nums">
-                      {when(summary.last_reply_at)}
-                    </time>
+                    <time dateTime={summary.last_reply_at}>{when(summary.last_reply_at)}</time>
                   </span>
                 )}
                 <span className="ms-auto flex items-center gap-2">
@@ -357,7 +367,7 @@ function ThreadsList() {
                       </span>
                       <time
                         dateTime={root.created_at}
-                        className="text-xs leading-4 text-muted-foreground tabular-nums"
+                        className="text-xs leading-4 text-muted-foreground"
                       >
                         {when(root.created_at)}
                       </time>
@@ -483,7 +493,7 @@ function SavedList() {
     const group = savedGroup(s);
     return (
       <span className="flex flex-col">
-        <span className="flex items-center gap-1.5 text-[14px] font-medium tabular-nums">
+        <span className="flex items-center gap-1.5 text-[14px] font-medium">
           {group === 'overdue' && (
             <AlarmClockIcon aria-hidden className="size-4" strokeWidth={1.75} />
           )}
@@ -545,7 +555,7 @@ function SavedList() {
                 >
                   <ClockIcon strokeWidth={1.75} />
                   {t(`saved.reminders.${r}`)}
-                  <span className="ms-auto text-xs text-muted-foreground tabular-nums">
+                  <span className="ms-auto text-xs text-muted-foreground">
                     {r === 'tomorrow' || r === 'week'
                       ? date.format(new Date(at))
                       : clock.format(new Date(at))}

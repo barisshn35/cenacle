@@ -19,6 +19,7 @@ import { Lightbox } from './lightbox';
 import { FileTypeIcon } from './message-files';
 import { PdfViewer } from './pdf-viewer';
 import { dateLocale } from '../../i18n/time-format';
+import { PANEL_HEADING } from '../shell/panel-heading';
 
 type Kind = 'image' | 'document' | 'media' | 'other';
 
@@ -52,7 +53,7 @@ export function ChannelFiles({ channelId }: { channelId: string }) {
   const date = new Intl.DateTimeFormat(dateLocale(i18n.language), { dateStyle: 'medium' });
   return (
     <section aria-labelledby="channel-files-title" className="flex flex-col gap-2">
-      <h3 id="channel-files-title" className="text-[13px] font-semibold text-foreground">
+      <h3 id="channel-files-title" className={PANEL_HEADING}>
         {t('files.title')}
       </h3>
       {files.isPending ? (
@@ -78,7 +79,7 @@ export function ChannelFiles({ channelId }: { channelId: string }) {
                   )}
                 >
                   {t(`files.kinds.${k}`)}
-                  <span className="font-normal tabular-nums">
+                  <span className="font-normal">
                     {k === 'all' ? all.length : all.filter((f) => kindOf(f) === k).length}
                   </span>
                 </button>

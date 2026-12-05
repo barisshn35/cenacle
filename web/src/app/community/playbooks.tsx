@@ -44,6 +44,7 @@ import {
   type PlaybookInput,
   type Run,
 } from './community';
+import { PANEL_HEADING } from '../shell/panel-heading';
 
 const selectClass =
   'min-h-target h-8 w-full rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -227,9 +228,7 @@ export function PlaybooksList() {
                         )}
                       </td>
                       <td className={boardCell}>
-                        <span className="block tabular-nums">
-                          {t('community.playbooks.progressShort', p)}
-                        </span>
+                        <span className="block">{t('community.playbooks.progressShort', p)}</span>
                         <span className="block text-xs text-muted-foreground">
                           {t('community.playbooks.itemsDone')}
                         </span>
@@ -892,7 +891,7 @@ export function RunsSection({ channelId, canPost }: { channelId: string; canPost
   if (list.length === 0) return null;
   return (
     <section aria-labelledby="runs-title" className="flex flex-col gap-2" data-testid="runs">
-      <h3 id="runs-title" className="text-[13px] font-semibold text-foreground">
+      <h3 id="runs-title" className={PANEL_HEADING}>
         {t('community.playbooks.runs')}
       </h3>
       {list.map((r) => (
@@ -941,7 +940,7 @@ function RunCard({ run, canPost, onOpen }: { run: Run; canPost: boolean; onOpen:
         className="flex min-h-target items-center gap-2 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="min-w-0 flex-1 truncate font-medium">{run.name}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="text-xs text-muted-foreground">
           {active
             ? t('community.playbooks.progress', { done, total })
             : t('community.playbooks.finished')}

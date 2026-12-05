@@ -184,7 +184,7 @@ function Part({
     <section aria-label={title} className="flex flex-col gap-2.5">
       <div className="flex min-h-8 items-center gap-2.5">
         <h2 className="text-[15px] font-semibold">{title}</h2>
-        <span className="text-[13px] text-muted-foreground tabular-nums">{count}</span>
+        <span className="text-[13px] text-muted-foreground">{count}</span>
         {all && (
           <Link
             to={all.to}
@@ -213,12 +213,12 @@ function NeedRow({ channel: c }: { channel: Channel }) {
         {c.name}
       </Link>
       {c.mention_count > 0 && (
-        <span className="rounded-full bg-mention px-2 py-0.5 text-xs font-semibold text-mention-foreground tabular-nums">
+        <span className="rounded-full bg-mention px-2 py-0.5 text-xs font-semibold text-mention-foreground">
           {t('today.mentions', { count: c.mention_count })}
         </span>
       )}
       {c.unread_count > 0 && (
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="text-xs text-muted-foreground">
           {t('today.unread', { count: c.unread_count })}
         </span>
       )}

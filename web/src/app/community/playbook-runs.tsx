@@ -477,13 +477,13 @@ export function PlaybookStatsDialog({
         ) : (
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted-foreground">{t('community.runs.statRuns')}</dt>
-            <dd className="text-end tabular-nums">{s.runs}</dd>
+            <dd className="text-end">{s.runs}</dd>
             <dt className="text-muted-foreground">{t('community.runs.statActive')}</dt>
-            <dd className="text-end tabular-nums">{s.active}</dd>
+            <dd className="text-end">{s.active}</dd>
             <dt className="text-muted-foreground">{t('community.runs.statFinished')}</dt>
-            <dd className="text-end tabular-nums">{s.finished}</dd>
+            <dd className="text-end">{s.finished}</dd>
             <dt className="text-muted-foreground">{t('community.runs.statDuration')}</dt>
-            <dd className="text-end tabular-nums">
+            <dd className="text-end">
               {s.average_minutes !== undefined
                 ? metricText('duration', s.average_minutes, locale)
                 : '—'}
@@ -495,7 +495,7 @@ export function PlaybookStatsDialog({
                   {m.target !== undefined &&
                     ` (${t('community.runs.target', { value: metricText(m.kind, m.target, locale) })})`}
                 </dt>
-                <dd className="text-end tabular-nums">
+                <dd className="text-end">
                   {m.average !== undefined
                     ? t('community.runs.average', {
                         value: metricText(m.kind, m.average, locale),

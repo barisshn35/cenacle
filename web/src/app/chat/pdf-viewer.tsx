@@ -76,7 +76,7 @@ export function PdfViewer({ file, onClose }: { file: FileInfo | null; onClose: (
                 <output
                   aria-live="polite"
                   aria-label={t('files.preview.zoom')}
-                  className="w-12 text-center text-xs tabular-nums"
+                  className="w-12 text-center text-xs"
                 >
                   {Math.round(zoom * 100)}%
                 </output>

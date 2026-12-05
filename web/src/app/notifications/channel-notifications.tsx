@@ -17,6 +17,7 @@ import {
 } from './notifications';
 import { BUILTIN_SOUNDS } from './sounds';
 import { dateLocale } from '../../i18n/time-format';
+import { PANEL_HEADING } from '../shell/panel-heading';
 
 const selectClass =
   'min-h-target h-8 w-full rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
@@ -88,7 +89,7 @@ export function ChannelNotificationsSection({ channel }: { channel: Channel }) {
       className="flex flex-col gap-2"
       data-testid="channel-notifications"
     >
-      <h3 id={`${ids.level}-title`} className="text-[13px] font-semibold text-foreground">
+      <h3 id={`${ids.level}-title`} className={PANEL_HEADING}>
         {t('notifications.title')}
       </h3>
       <div className="grid gap-1">

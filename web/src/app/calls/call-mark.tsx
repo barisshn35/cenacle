@@ -14,7 +14,7 @@ export function CallMark({ channelId, workspaceId }: { channelId: string; worksp
   const count = call.participants.filter((p) => p.state !== 'left').length;
   return (
     <span
-      className="flex shrink-0 items-center gap-0.5 rounded-full bg-sidebar-accent px-1.5 text-[11px] font-semibold text-sidebar-accent-foreground tabular-nums"
+      className="flex shrink-0 items-center gap-0.5 rounded-full bg-sidebar-accent px-1.5 text-[11px] font-semibold text-sidebar-accent-foreground"
       data-testid="call-mark"
     >
       <PhoneIcon aria-hidden className="size-3" strokeWidth={2} />

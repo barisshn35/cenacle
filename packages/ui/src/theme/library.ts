@@ -51,6 +51,7 @@ const code = (id: string, name: string, family = `${name} Variable`): LibraryFon
 });
 
 export const FONT_LIBRARY: LibraryFont[] = [
+  text('schibsted-grotesk', 'Schibsted Grotesk'),
   text('inter', 'Inter'),
   text('ibm-plex-sans', 'IBM Plex Sans'),
   text('geist', 'Geist'),
@@ -74,6 +75,7 @@ export const FONT_LIBRARY: LibraryFont[] = [
 ];
 
 export const FONT_TEMPLATES = {
+  cenacle: { text: 'schibsted-grotesk', code: 'jetbrains-mono' },
   corporate: { text: 'inter', code: 'jetbrains-mono' },
   classic: { text: 'ibm-plex-sans', code: 'ibm-plex-mono' },
   modern: { text: 'geist', code: 'geist-mono' },
@@ -114,7 +116,9 @@ export interface ResolvedAppearance {
 export function familyOf(id: string, kind: 'text' | 'code'): string {
   if (id.startsWith('user:')) return `cenacle-user-${id.slice(5)}`;
   const font = FONT_LIBRARY.find((f) => f.id === id && f.kind === kind);
-  return font?.family ?? (kind === 'text' ? 'Inter Variable' : 'JetBrains Mono Variable');
+  return (
+    font?.family ?? (kind === 'text' ? 'Schibsted Grotesk Variable' : 'JetBrains Mono Variable')
+  );
 }
 
 /** Applies an appearance to <html>: preset, fonts, size and line height. */

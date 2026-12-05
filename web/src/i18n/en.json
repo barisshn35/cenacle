@@ -29,6 +29,7 @@
     "preset": "Theme",
     "presets": {
       "workspace": "Workspace's",
+      "cenacle": "Cenacle (Schibsted Grotesk, JetBrains Mono)",
       "cenacle": "Cenacle",
       "graphite": "Graphite",
       "ocean": "Ocean",
@@ -281,6 +282,7 @@
   },
   "channels": {
     "kinds": {
+      "public": "Public channel",
       "standard": "Channel",
       "announcement": "Announcement channel",
       "private": "Private channel",
@@ -349,6 +351,7 @@
     "managerToggle": "Channel manager: {{person}}",
     "groupManaged": "Members come from directory groups.",
     "titleBlock": {
+      "summary": "Channel summary",
       "channel": "Channel",
       "owner": "Owner",
       "noOwner": "Workspace admins",

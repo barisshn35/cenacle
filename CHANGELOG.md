@@ -300,6 +300,16 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
 
 ### Changed
 
+- A new look of its own (ADR 0073): a room is entered under its title, centred in Bodoni
+  with its topic, kind, governance and size, and a Brass rule that draws when it opens; the
+  conversation is a centred reading column with dates between rules and hairlines between
+  people; the rooms column is warm paper with the selected room in Forest; the room panel
+  starts with the channel's summary (values set right), then its people and pins. Views
+  across channels are titled the same way. Text is set in Schibsted Grotesk and headings of
+  20px and up in Bodoni Moda (both bundled, SIL OFL-1.1), in the web app and in Cenacle ID;
+  the new **Cenacle** font template (`FontTemplate` `cenacle`) is the workspace default, and
+  workspaces that chose another template keep it. Figures are no longer tabular. Fraunces is
+  no longer bundled.
 - A canvas no longer takes a turn to edit: `POST`/`DELETE /api/canvases/{id}/editing` and
   `Canvas.editing_by` are gone, `PUT /api/canvases/{id}` replaces the text (with a new shared
   document), and `canvas.updated` carries the canvas's id, document and version instead of

@@ -93,11 +93,13 @@ export function PollCard({ message, channel }: { message: Message; channel: Chan
               />
             )}
             <span className="relative flex size-4 shrink-0 items-center justify-center">
-              {o.me && <CheckIcon aria-hidden className="size-4 text-primary" strokeWidth={2} />}
+              {o.me && (
+                <CheckIcon aria-hidden className="size-4 text-accent-brand" strokeWidth={2} />
+              )}
             </span>
             <span className="relative min-w-0 flex-1">{o.text}</span>
             {(voted || poll.closed) && (
-              <span className="relative text-xs text-muted-foreground tabular-nums">
+              <span className="relative text-xs text-muted-foreground">
                 {t('community.poll.votes', { count: o.votes })} · {share}%
               </span>
             )}

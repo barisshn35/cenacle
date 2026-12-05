@@ -11968,7 +11968,7 @@ components:
         radius: { type: string, enum: [sharp, default, round], description: How round corners are. }
     FontTemplate:
       type: string
-      enum: [corporate, classic, modern, product, reading, legible]
+      enum: [cenacle, corporate, classic, modern, product, reading, legible]
     WorkspaceAppearance:
       type: object
       required: [preset, font_template]

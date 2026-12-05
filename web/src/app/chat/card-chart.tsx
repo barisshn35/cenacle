@@ -79,7 +79,7 @@ export function CardChart({ chart }: { chart: Chart }) {
               y={y(v)}
               textAnchor="end"
               dominantBaseline="middle"
-              className="fill-muted-foreground text-[10px] tabular-nums"
+              className="fill-muted-foreground text-[10px]"
             >
               {fmt.format(v)}
             </text>
@@ -168,7 +168,7 @@ export function CardChart({ chart }: { chart: Chart }) {
           {t('chart.table')}
         </summary>
         <div className="mt-1 max-w-full overflow-x-auto">
-          <table id={`${id}-table`} className="text-start tabular-nums">
+          <table id={`${id}-table`} className="text-start">
             <thead>
               <tr>
                 <th scope="col" className="pe-3 text-start font-medium">

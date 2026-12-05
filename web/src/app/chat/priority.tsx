@@ -70,7 +70,7 @@ export function PriorityMenu({
               variant="ghost"
               aria-label={t('priority.open')}
               data-active={value.level || value.requestAck ? true : undefined}
-              className="data-[active]:text-primary"
+              className="data-[active]:text-accent-brand"
             />
           }
         >

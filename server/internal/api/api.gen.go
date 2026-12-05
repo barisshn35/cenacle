@@ -1379,6 +1379,7 @@ func (e FileInfoMediaKind) Valid() bool {
 
 // Defines values for FontTemplate.
 const (
+	FontTemplateCenacle   FontTemplate = "cenacle"
 	FontTemplateClassic   FontTemplate = "classic"
 	FontTemplateCorporate FontTemplate = "corporate"
 	FontTemplateLegible   FontTemplate = "legible"
@@ -1390,6 +1391,8 @@ const (
 // Valid indicates whether the value is a known member of the FontTemplate enum.
 func (e FontTemplate) Valid() bool {
 	switch e {
+	case FontTemplateCenacle:
+		return true
 	case FontTemplateClassic:
 		return true
 	case FontTemplateCorporate:

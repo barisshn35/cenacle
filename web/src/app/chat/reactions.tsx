@@ -191,7 +191,7 @@ export function ReactionBar({
             })}
             onClick={() => toggle(r.emoji)}
             className={cn(
-              'inline-flex min-h-target min-w-target items-center gap-1 rounded-full border px-2 text-sm tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              'inline-flex min-h-target min-w-target items-center gap-1 rounded-full border px-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
               r.me
                 ? 'border-accent-brand/50 bg-accent text-accent-foreground'
                 : 'border-border bg-background hover:bg-muted disabled:hover:bg-background',

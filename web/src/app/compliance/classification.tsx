@@ -61,7 +61,7 @@ export function GovernanceChip({ channel, onOpen }: { channel: Channel; onOpen: 
       title={c?.description || undefined}
       aria-label={t('compliance.governance', { label })}
       onClick={onOpen}
-      className="inline-flex h-7 min-w-0 shrink items-center gap-1.5 rounded-md border border-rule-strong px-2.5 text-[12.5px] whitespace-nowrap text-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="hit-target inline-flex h-7 min-w-0 shrink items-center gap-1.5 rounded-full border border-border px-2.5 text-[12.5px] whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <ShieldCheckIcon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
       <span className="truncate">{label}</span>

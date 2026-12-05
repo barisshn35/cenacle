@@ -117,7 +117,7 @@ export function MeetingDetails({
                   </span>
                 )}
               </DialogTitle>
-              <DialogDescription className="flex flex-col gap-0.5 tabular-nums">
+              <DialogDescription className="flex flex-col gap-0.5">
                 <span className="text-foreground">
                   {day}, {time.format(start)} – {time.format(end)}
                 </span>

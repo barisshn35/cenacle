@@ -37,7 +37,7 @@ export function ThreadSummaryButton({ message }: { message: Message }) {
           />
         ))}
       </span>
-      <span className="font-medium text-primary">
+      <span className="font-medium text-accent-brand">
         {t('threads.replies', { count: thread.reply_count })}
       </span>
       <span className="text-xs text-muted-foreground">{t('threads.lastReply', { when })}</span>
