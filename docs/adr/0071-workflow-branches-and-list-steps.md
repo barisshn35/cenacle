@@ -32,7 +32,10 @@ working example rather than a blank editor.
 - **A form** (`form_submitted`): someone fills in a chosen form from the composer; its
   answers are `{{form.<field>}}` and the channel is where they filled it in.
 - As for every trigger, nothing a bot does starts a workflow (rows a workflow adds
-  included), so workflows cannot set each other off; at most 120 runs an hour each.
+  included), so workflows cannot set each other off; at most 120 runs an hour each. The one
+  exception is deliberate: someone a workflow adds to a channel is greeted like any join
+  (member-joined workflows start for them). It cannot loop: adding someone already in the
+  channel does nothing.
 
 ### Steps
 

@@ -231,7 +231,8 @@ A workflow can also start when a **list row** is added or marked done (its value
 (`{{form.<field id>}}`). **Go on by a condition** compares a value (for example
 `{{approval.status}}`) and goes on at a later step; **Stop** ends the run. **Add a list row**,
 **Change the row** (the row that started the run) and **Add to a channel** act as the
-workspace's Cenacle bot; what a bot does never starts a workflow. **New workflow** offers
+workspace's Cenacle bot; what a bot does never starts a workflow, except that someone a
+workflow adds to a channel is greeted like any join. **New workflow** offers
 templates to start from (ADR 0071).
 
 A **Send to a web address** step posts
