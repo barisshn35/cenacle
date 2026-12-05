@@ -295,6 +295,8 @@ Upgrade instructions live in [docs/upgrade](docs/upgrade/README.md).
   code).
 - Go 1.26.11 for the chat server, the media server, the proxy and the backup tool
   (GO-2026-6859 in `net/http`, which the chat server reaches).
+- The proxy, web and Cenacle ID images take Alpine's latest package fixes when built
+  (busybox and OpenSSL fixes published after Alpine 3.24.4).
 
 ### Changed
 
